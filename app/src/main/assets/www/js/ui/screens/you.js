@@ -108,7 +108,7 @@ export function renderYou(ctx) {
       </div>
 
       <div class="card credits">
-        <b style="color:var(--text)">SnowFood Radar ${esc(info.version || '')} · Accuracy patch 1</b><br>
+        <b style="color:var(--text)">SnowFood Radar ${esc(info.version || '')}</b><br>
         Map data © <a href="#" data-act="open-url" data-url="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Map tiles by <a href="#" data-act="open-url" data-url="https://openfreemap.org">OpenFreeMap</a>. Place search by <a href="#" data-act="open-url" data-url="https://photon.komoot.io">Photon (komoot)</a>. Map engine <a href="#" data-act="open-url" data-url="https://maplibre.org">MapLibre GL JS</a>. On-device text reading by Google ML Kit. Optional AI by Google Gemini with your own key. Fonts: Bricolage Grotesque and DM Sans (SIL OFL).<br><br>
         Privacy: your map, notes and videos stay on this phone. To read a post, the phone opens the public link you shared. Restaurant names go to the place-search server. With a Gemini key, the post's text, cover image and any video you share go to Google to be read.
       </div>

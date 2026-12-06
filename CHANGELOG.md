@@ -1,3 +1,11 @@
+## 0.6.0 (development candidate)
+
+- Require unique complete source address and locality for automatic pinning; preserve ambiguous candidates in review.
+- Fix one-letter street name recognition, branch deduplication, backup ID remapping and CSV formula injection.
+- Persist processing checkpoints, add optional search failover, and import locally generated transcripts without cloud AI.
+- Add candidate-only CI, private-signing verification against the supplied v0.5.2 certificate, and stricter emulator state checks.
+- Native offline speech recognition remains planned. No public release is implied by this branch.
+
 # Changelog
 
 ## 0.5.2 (December 2026): tested on a real Android build

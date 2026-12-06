@@ -121,29 +121,28 @@ test('name similarity', () => {
 
 const F = (name, lat, lng, extra = {}) => featureToPlace({ type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] }, properties: { name, osm_type: 'N', osm_id: Math.floor(lat * 1e6 + lng * 1e3), osm_key: 'amenity', osm_value: 'restaurant', city: 'Houston', state: 'Texas', countrycode: 'US', ...extra } });
 
-test('decide: confident single match pins', () => {
+test('decide: unique complete source address pins', () => {
   const houston = lookupCity('Houston');
-  const want = { name: 'Tacos El Rey' };
-  const list = [F('Tacos El Rey', 29.76, -95.37), F('El Rey Burgers', 29.7, -95.3)].map((p) => ({ place: p, ...scoreCandidate(want, p, { cityRef: houston }) }));
+  const want = { name: 'Tacos El Rey', address: '100 Main St, Houston, TX' };
+  const list = [F('Tacos El Rey', 29.76, -95.37, {street:'Main Street',housenumber:'100'}), F('El Rey Burgers', 29.7, -95.3)].map((p) => ({ place: p, ...scoreCandidate(want, p, { cityRef: houston, text: 'Tacos El Rey at 100 Main St, Houston, TX' }) }));
   const d = decide(list);
   assert.ok(d.auto, d.why);
   assert.equal(d.best.place.name, 'Tacos El Rey');
 });
 
-test('decide: a chain in one city pins one branch and keeps the rest; spread-out chains ask', () => {
+test('decide: all ambiguous chains require confirmation', () => {
   const want = { name: 'Joe\'s Pizza' };
   const ny = lookupCity('New York');
   const list = [F("Joe's Pizza", 40.73, -73.99, { city: 'New York', state: 'New York' }), F("Joe's Pizza", 40.76, -73.98, { city: 'New York', state: 'New York' })].map((p) => ({ place: p, ...scoreCandidate(want, p, { cityRef: ny }) }));
   const d = decide(list);
-  assert.equal(d.auto, true);
-  assert.equal(d.branchGuess, true);
-  assert.equal(d.branches.length, 1);
-  assert.match(d.why, /one of 2 locations/);
+  assert.equal(d.auto, false);
+  assert.equal(d.list.length, 2);
+  assert.match(d.why, /multiple possible branches/);
   // Same name 300 km apart with no city to go on: ask.
   const spread = [F("Joe's Pizza", 40.73, -73.99), F("Joe's Pizza", 42.36, -71.06)].map((p) => ({ place: p, ...scoreCandidate(want, p, {}) }));
   const d2 = decide(spread);
   assert.equal(d2.auto, false);
-  assert.match(d2.why, /locations|close/);
+  assert.match(d2.why, /branches|evidence|confidence/);
 });
 
 test('decide: non-food and far-away results do not pin', () => {
@@ -157,8 +156,9 @@ test('decide: non-food and far-away results do not pin', () => {
 
 test('same restaurant detection', () => {
   const places = [{ id: 'a', name: "Ben's Chili Bowl", lat: 38.91696, lng: -77.02874, osm: 'N1' }];
-  assert.equal(findSamePlace(places, { name: 'Bens Chili Bowl', lat: 38.9170, lng: -77.0288 }).id, 'a');
-  assert.equal(findSamePlace(places, { name: 'Other', lat: 38.9170, lng: -77.0288, osm: 'N1' }).id, 'a');
+  assert.equal(findSamePlace(places, { name: 'Bens Chili Bowl', lat: 38.9170, lng: -77.0288 }), null);
+  assert.equal(findSamePlace(places, { name: 'Bens Chili Bowl', lat: 38.9170, lng: -77.0288, osm:'N1' }).id, 'a');
+  assert.equal(findSamePlace(places, { name: 'Other', lat: 38.9170, lng: -77.0288, osm: 'N1' }), null);
   assert.equal(findSamePlace(places, { name: "Ben's Chili Bowl", lat: 38.88, lng: -77.10 }), null);
 });
 
