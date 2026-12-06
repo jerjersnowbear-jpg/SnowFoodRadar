@@ -134,6 +134,16 @@ function tagIsVenue(location) {
   return !lookupCity(first) && !STATE_NAMES.has(l) && !/^(united states|usa|us|canada|mexico|united kingdom|uk)$/.test(l);
 }
 
+// A short name-like line: 1 to 5 words, capitalized, not just food words or filler.
+const TITLE_FILLER = /^(must|try|trying|best|the|this|is|a|an|of|in|at|my|our|new|worth|it|review|honest|part|day|vs|or|and|half|full|guide|top|\d+)$/i;
+function looksLikeTitle(line) {
+  const words = line.split(/\s+/).filter(Boolean);
+  if (words.length < 1 || words.length > 5 || line.length < 4 || line.length > 48) return false;
+  if (!words.every((w) => /^[\p{Lu}\d&]/u.test(w) || /^(of|the|and|de|la|el|on|n)$/i.test(w))) return false;
+  const meaningful = words.filter((w) => !TITLE_FILLER.test(w) && !isFoodTerm(w));
+  return meaningful.length >= 1 && !words.every((w) => isFoodTerm(w) || TITLE_FILLER.test(w));
+}
+
 function isFoodTerm(x) {
   const k = String(x || '').toLowerCase();
   return FOOD_TERM_SET.has(k) || FOOD_TERM_SET.has(k.replace(/s$/, '')) || FOOD_TERM_SET.has(k.replace(/es$/, ''));
@@ -202,6 +212,18 @@ export function analyzeText({ caption = '', sharedText = '', ocr = '', author = 
   };
 
   const addresses = [];
+
+  // Covers and signs: "Restaurant Name" right above or below "Washington DC" is the classic food-video title card.
+  for (const src of sources.filter((x) => x.kind === 'screen')) {
+    const lines = src.text.split(/\r?\n/).map((l) => normalizeSpaces(l.replace(/[^\p{L}\p{N}&'’ .-]/gu, ' '))).filter(Boolean);
+    lines.forEach((line, i) => {
+      const nearCity = [lines[i - 1], lines[i + 1]].some((x) => x && lookupCity(x));
+      if (!nearCity || lookupCity(line) || !looksLikeTitle(line)) return;
+      const tp = trimPhrase(line);
+      voteCity(tp.city, 1);
+      add(tp.name, 0.62 * src.weight + 0.08, line);
+    });
+  }
 
   for (const src of sources) {
     for (const rawLine of src.text.split(/\r?\n/)) {
@@ -298,9 +320,9 @@ export function analyzeText({ caption = '', sharedText = '', ocr = '', author = 
   // "Lou's Kitchen" inside "Mama Lou's Kitchen": keep the full name only.
   const keyOf = (c) => c.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   const all6 = [...cands.values()];
-  const list = all6
-    .filter((c) => !all6.some((d) => d !== c && keyOf(d).length > keyOf(c).length && keyOf(d).includes(keyOf(c)) && d.confidence >= c.confidence - 0.1))
-    .sort((a, b) => b.confidence - a.confidence).slice(0, 6);
+  const inside = (c) => all6.find((d) => d !== c && keyOf(d).length > keyOf(c).length && keyOf(d).includes(keyOf(c)) && d.confidence >= c.confidence - 0.1);
+  for (const c of all6) { const d = inside(c); if (d) d.confidence = Math.max(d.confidence, c.confidence); }
+  const list = all6.filter((c) => !inside(c)).sort((a, b) => b.confidence - a.confidence).slice(0, 6);
   for (const c of list) {
     if (!c.city) c.city = city;
     if (!c.address && addresses.length && list.length === 1) c.address = addresses[0];

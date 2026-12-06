@@ -3,7 +3,7 @@
 #         review = must ask first (e.g. a home recipe); any = just record what happens
 pin    https://www.tiktok.com/@bilaldawson/video/7601262793374829844
 pin    https://www.tiktok.com/@tonycufoodtravel/video/7510251536283405610
-any    https://www.tiktok.com/@mr.chimetime/video/7296235137312836895
+pin    https://www.tiktok.com/@mr.chimetime/video/7296235137312836895
 review https://www.tiktok.com/@uncledibbz/video/7460533553625910574
 pin    https://www.youtube.com/shorts/kOWGnO-3_o0
 any    https://www.youtube.com/shorts/updfQs9ZRN8

@@ -154,3 +154,12 @@ test('a recipe tagged with a city is still a recipe; one tagged at a venue is a 
   assert.equal(analyzeText({ caption, location: 'Texas' }).recipe, true);
   assert.equal(analyzeText({ caption: 'Best homemade-style pie at Grandma Kitchen', location: "Grandma's Kitchen, 12 Main St, Austin, TX" }).recipe, false);
 });
+
+test('a cover title card ("Bens Chili Bowl" over "Washington DC") names the restaurant', () => {
+  const a = analyzeText({ caption: 'This Was The WORST ‼️🤬 #ncfoodie #washingtondc #dmvfood', ocr: 'Bens Chili Bowl\nWashington DC' });
+  assert.deepEqual(a.places.map((p) => p.name), ['Bens Chili Bowl']);
+  assert.equal(a.places[0].city, 'Washington');
+  // Food words and filler over a city are not a name.
+  assert.deepEqual(analyzeText({ caption: 'Best tacos', ocr: 'Must Try\nWashington DC\nHalf Smoke' }).places, []);
+  assert.deepEqual(analyzeText({ caption: 'x', ocr: 'This Is A Must Have\n"DC" Half Smoke' }).places, []);
+});
