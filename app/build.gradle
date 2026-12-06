@@ -44,5 +44,6 @@ android {
 
 dependencies {
     // On-device text recognition for screenshots and video frames (no account or key).
-    implementation 'com.google.mlkit:text-recognition:16.0.1'
+    // Play-services variant: the model is installed by Google Play, keeping the APK small.
+    implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'
 }
