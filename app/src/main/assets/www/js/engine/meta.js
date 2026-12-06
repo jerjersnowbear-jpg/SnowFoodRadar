@@ -1,0 +1,188 @@
+// Reads public post details (caption, creator, cover image) for a shared link.
+// Uses official oEmbed endpoints where they exist (TikTok, YouTube) and the public
+// page / embed markup otherwise. Nothing here logs in or bypasses a login wall:
+// if a post is private or walled, we keep the link and ask the user for a hint.
+
+import { platformOf, instagramShortcode } from './links.js';
+
+export const BROWSER_UA = 'Mozilla/5.0 (Linux; Android 14; SM-S928U) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+export const APP_UA = 'SnowFoodRadar/0.5 (Android; personal food map; +https://github.com/jerjersnowbear-jpg/SnowFoodRadar)';
+
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'", hellip: '…', mdash: '-', ndash: '-', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”' };
+
+export function decodeEntities(s) {
+  return String(s || '').replace(/&(#x[0-9a-f]+|#\d+|[a-z0-9]+);/gi, (m, e) => {
+    const k = e.toLowerCase();
+    if (k.startsWith('#x')) { const n = parseInt(k.slice(2), 16); return Number.isFinite(n) ? String.fromCodePoint(n) : m; }
+    if (k.startsWith('#')) { const n = parseInt(k.slice(1), 10); return Number.isFinite(n) ? String.fromCodePoint(n) : m; }
+    return ENTITIES[k] ?? m;
+  });
+}
+
+export function stripTags(html) {
+  return decodeEntities(String(html || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|h\d)>/gi, '\n')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<[^>]+>/g, ''))
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function metaContent(html, names) {
+  for (const name of names) {
+    const re = new RegExp(`<meta\\b[^>]*?(?:property|name|itemprop)\\s*=\\s*["']${name.replace(/[:.]/g, '\\$&')}["'][^>]*>`, 'i');
+    const tag = html.match(re);
+    if (tag) {
+      const c = tag[0].match(/\bcontent\s*=\s*"([^"]*)"/i) || tag[0].match(/\bcontent\s*=\s*'([^']*)'/i);
+      if (c && c[1].trim()) return decodeEntities(c[1]).trim();
+    }
+  }
+  return '';
+}
+
+export function parseMeta(html) {
+  html = String(html || '');
+  const title = metaContent(html, ['og:title', 'twitter:title']) || decodeEntities((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').trim();
+  return {
+    title,
+    description: metaContent(html, ['og:description', 'twitter:description', 'description']),
+    image: metaContent(html, ['og:image', 'og:image:url', 'twitter:image', 'twitter:image:src']),
+    siteName: metaContent(html, ['og:site_name']),
+    url: metaContent(html, ['og:url']),
+    address: metaContent(html, ['place:location:address', 'business:contact_data:street_address', 'restaurant:contact_info:street_address']),
+    lat: parseFloat(metaContent(html, ['place:location:latitude', 'og:latitude'])) || null,
+    lng: parseFloat(metaContent(html, ['place:location:longitude', 'og:longitude'])) || null,
+  };
+}
+
+function unescapeJsonString(s) {
+  try { return JSON.parse('"' + s + '"'); } catch { return s.replace(/\\n/g, '\n').replace(/\\"/g, '"'); }
+}
+
+// Instagram's public embed page (the same markup used for embedding posts on websites).
+export function parseInstagramEmbed(html) {
+  html = String(html || '');
+  const out = { caption: '', author: '', image: '' };
+  const cap = html.match(/class="Caption"[^>]*>([\s\S]*?)(?:<div class="CaptionComments"|<\/div>)/i);
+  if (cap) {
+    const block = cap[1];
+    const user = block.match(/class="CaptionUsername"[^>]*>([^<]+)</i);
+    if (user) out.author = decodeEntities(user[1]).trim();
+    out.caption = stripTags(block.replace(/<a[^>]*class="CaptionUsername"[^>]*>[^<]*<\/a>/i, '')).trim();
+  }
+  if (!out.caption) {
+    const j = html.match(/"edge_media_to_caption"\s*:\s*\{\s*"edges"\s*:\s*\[\s*\{\s*"node"\s*:\s*\{\s*"text"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+    if (j) out.caption = unescapeJsonString(j[1]);
+  }
+  if (!out.author) {
+    const u = html.match(/class="UsernameText"[^>]*>([^<]+)</i) || html.match(/"owner"\s*:\s*\{[^}]*"username"\s*:\s*"([^"]+)"/);
+    if (u) out.author = decodeEntities(u[1]).trim();
+  }
+  const img = html.match(/class="EmbeddedMediaImage"[^>]*\ssrc="([^"]+)"/i) || html.match(/<img[^>]+class="EmbeddedMediaImage"[^>]*>/i);
+  if (img && img[1]) out.image = decodeEntities(img[1]);
+  return out;
+}
+
+// "123 likes, 4 comments - tastyeats on May 2, 2025: "Best birria in Houston 📍 ..."."
+export function parseInstagramOg(meta) {
+  const out = { caption: '', author: '' };
+  const d = meta.description || '';
+  let m = d.match(/-\s*([A-Za-z0-9._]+)\s+on\s+[^:]{3,40}:\s*["“]([\s\S]*)["”]\.?\s*$/);
+  if (m) { out.author = m[1]; out.caption = m[2]; return out; }
+  m = (meta.title || '').match(/^(.*?)\s+on Instagram:\s*["“]([\s\S]*)["”]\s*$/);
+  if (m) { out.author = m[1]; out.caption = m[2]; return out; }
+  if (d && !/^\d[\d,.]*\s*(likes|followers)/i.test(d)) out.caption = d;
+  return out;
+}
+
+function isLoginWall(meta) {
+  const t = `${meta.title} ${meta.description}`.toLowerCase();
+  return /log in|login|sign up to see|you must log in|content isn.t available|page isn.t available/.test(t) && t.length < 200;
+}
+
+export function oembedUrl(platform, url) {
+  if (platform === 'tiktok') return 'https://www.tiktok.com/oembed?url=' + encodeURIComponent(url);
+  if (platform === 'youtube') return 'https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(url);
+  return null;
+}
+
+// Fetch whatever public details exist for a post. http(req) -> {ok,status,url,body}
+export async function fetchPostMeta(http, url, platform = platformOf(url)) {
+  const res = { title: '', caption: '', author: '', authorUrl: '', thumb: '', address: '', lat: null, lng: null, notes: [] };
+  const page = async (u, ua = BROWSER_UA) => {
+    const r = await http({ url: u, headers: { 'User-Agent': ua, 'Accept-Language': 'en-US,en;q=0.9', Accept: 'text/html,application/xhtml+xml' }, maxBytes: 1500000, timeoutMs: 15000 });
+    return r && r.ok ? r.body || '' : '';
+  };
+
+  try {
+    if (platform === 'tiktok' || platform === 'youtube') {
+      const r = await http({ url: oembedUrl(platform, url), headers: { 'User-Agent': APP_UA, Accept: 'application/json' }, timeoutMs: 12000 });
+      if (r && r.ok) {
+        const j = JSON.parse(r.body);
+        res.title = j.title || '';
+        res.caption = j.title || '';
+        res.author = j.author_name || '';
+        res.authorUrl = j.author_url || '';
+        res.thumb = j.thumbnail_url || '';
+        if (platform === 'tiktok' && j.author_url) {
+          const h = j.author_url.match(/@([^/?]+)/);
+          if (h) res.handle = h[1];
+        }
+      } else {
+        res.notes.push(`${platform} details unavailable (${r ? r.status || r.error : 'no response'})`);
+      }
+      if (platform === 'youtube' && res.caption) {
+        // oEmbed has no description; the public page usually does.
+        const html = await page(url);
+        const meta = parseMeta(html);
+        if (meta.description && !meta.description.startsWith('Enjoy the videos')) res.caption = `${res.title}\n${meta.description}`;
+      }
+    } else if (platform === 'instagram') {
+      const code = instagramShortcode(url);
+      if (code) {
+        const html = await page(`https://www.instagram.com/reel/${code}/embed/captioned/`);
+        const e = parseInstagramEmbed(html);
+        Object.assign(res, { caption: e.caption, author: e.author, thumb: e.image });
+      }
+      if (!res.caption) {
+        const html = await page(url);
+        const meta = parseMeta(html);
+        if (!isLoginWall(meta)) {
+          const og = parseInstagramOg(meta);
+          res.caption = og.caption || res.caption;
+          res.author = res.author || og.author;
+          res.thumb = res.thumb || meta.image;
+          res.title = meta.title;
+        }
+      }
+      if (!res.caption) res.notes.push('Instagram did not share the caption for this post');
+    } else if (platform === 'facebook') {
+      const html = await page(url);
+      const meta = parseMeta(html);
+      if (!isLoginWall(meta)) {
+        res.title = meta.title;
+        res.caption = [meta.title, meta.description].filter((x, i, a) => x && a.indexOf(x) === i).join('\n');
+        res.thumb = meta.image;
+        const by = meta.title.match(/^(.*?)\s+(?:\||-)\s+/);
+        if (by) res.author = by[1];
+      }
+      if (!res.caption) res.notes.push('Facebook did not share the caption for this post');
+    } else {
+      const html = await page(url);
+      const meta = parseMeta(html);
+      res.title = meta.title;
+      res.caption = [meta.title, meta.description].filter(Boolean).join('\n');
+      res.thumb = meta.image;
+      res.address = meta.address;
+      res.lat = meta.lat; res.lng = meta.lng;
+      res.siteName = meta.siteName;
+    }
+  } catch (e) {
+    res.notes.push('Could not read post details: ' + (e && e.message ? e.message : e));
+  }
+  res.caption = (res.caption || '').slice(0, 6000);
+  return res;
+}

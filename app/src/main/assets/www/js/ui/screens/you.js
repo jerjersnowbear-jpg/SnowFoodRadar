@@ -1,0 +1,181 @@
+// You: food passport, stats, lists, and settings (AI key, map, backups, credits).
+
+import { $, esc, icon, toast, dialog, confirmDialog, promptDialog } from '../dom.js';
+import { cuisineById } from '../../data/food.js';
+import { PLATFORMS } from '../../engine/links.js';
+import { backupJson, parseBackup, kml, csv } from '../exports.js';
+import { loadSamples, clearSamples } from '../sample.js';
+
+function hashDeg(id) { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0; return (Math.abs(h) % 17) - 8; }
+
+export function renderYou(ctx) {
+  const db = ctx.store.db;
+  const s = db.settings;
+  const been = db.places.filter((p) => p.status === 'been').sort((a, b) => (b.visitedAt || 0) - (a.visitedAt || 0));
+  const cities = new Set(db.places.map((p) => [p.city, p.region].filter(Boolean).join(',')).filter(Boolean));
+  const cuisines = {};
+  for (const p of db.places) if (p.cuisine) cuisines[p.cuisine] = (cuisines[p.cuisine] || 0) + 1;
+  const topC = Object.entries(cuisines).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const maxC = topC.length ? topC[0][1] : 1;
+  const creators = {};
+  for (const src of db.sources) if (src.author && src.placeIds.length && !src.sample) {
+    const k = src.author;
+    creators[k] = creators[k] || { n: 0, plat: src.platform };
+    creators[k].n++;
+  }
+  const topCreators = Object.entries(creators).sort((a, b) => b[1].n - a[1].n).slice(0, 5);
+  const videos = db.sources.filter((x) => x.placeIds.length).length;
+  const stamps = been.slice(0, 30);
+  const slots = Math.max(10, Math.ceil((stamps.length + 1) / 5) * 5);
+  const key = ctx.native.getSecret('gemini');
+  const info = ctx.native.info();
+
+  $('#view-you').innerHTML = `
+    <div class="kicker">Your food passport</div>
+    <h1 style="margin-top:4px">${db.places.length} ${db.places.length === 1 ? 'spot' : 'spots'} on your radar</h1>
+    <div class="stats" style="margin-top:16px">
+      <div class="stat"><b>${db.places.length - been.length}</b><span>Want to go</span></div>
+      <div class="stat"><b style="color:var(--amber)">${been.length}</b><span>Been there</span></div>
+      <div class="stat"><b>${videos}</b><span>Videos</span></div>
+      <div class="stat"><b>${cities.size}</b><span>Cities</span></div>
+      <div class="stat"><b>${Object.keys(cuisines).length}</b><span>Cuisines</span></div>
+      <div class="stat"><b>${Object.keys(creators).length}</b><span>Creators</span></div>
+    </div>
+
+    <div class="section"><div class="section-h"><h2>Stamps</h2><span class="muted small">${been.length} visited</span></div>
+      <div class="passport">${Array.from({ length: slots }, (_, i) => {
+        const p = stamps[i];
+        return p ? `<button class="stamp" style="--r:${hashDeg(p.id)}deg" data-act="open-place" data-id="${p.id}" aria-label="${esc(p.name)}">${esc(p.emoji)}</button>` : `<div class="stamp empty">${i === stamps.length ? '＋' : ''}</div>`;
+      }).join('')}</div>
+      <div class="tiny dim" style="margin-top:8px">Mark a spot "Been here" to stamp it.</div>
+    </div>
+
+    ${topC.length ? `<div class="section"><h2 style="margin-bottom:12px">What you crave</h2>${topC.map(([id, n]) => {
+      const c = cuisineById(id);
+      return `<div class="row" style="margin-bottom:10px"><span style="width:28px;font-size:20px">${c.emoji}</span><span class="small" style="width:110px">${esc(c.label)}</span><div class="bar grow"><i style="width:${Math.round((n / maxC) * 100)}%"></i></div><span class="small muted" style="width:24px;text-align:right">${n}</span></div>`;
+    }).join('')}</div>` : ''}
+
+    ${topCreators.length ? `<div class="section"><h2 style="margin-bottom:10px">Creators you trust</h2>${topCreators.map(([name, c]) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="plat"><i style="background:${(PLATFORMS[c.plat] || PLATFORMS.web).color}"></i>${esc((PLATFORMS[c.plat] || PLATFORMS.web).label)}</span><b class="grow ell">${esc(name)}</b><span class="small muted">${c.n} ${c.n === 1 ? 'spot' : 'spots'}</span></div>`).join('')}</div>` : ''}
+
+    <div class="section"><div class="section-h"><h2>Lists</h2><button class="btn small ghost" data-act="new-list-you">${icon('plus')} New</button></div>
+      <div class="chips wrap">${db.lists.map((l) => {
+        const n = db.places.filter((p) => p.lists.includes(l.id)).length;
+        return `<button class="chip" data-act="show-list" data-v="${l.id}">${esc(l.emoji)} ${esc(l.name)} <span class="dim">${n}</span></button>`;
+      }).join('')}</div>
+    </div>
+
+    <div class="section" id="settings"><div class="kicker">Settings</div>
+      <div class="card" style="margin-top:10px">
+        <h3>✨ AI that watches your videos</h3>
+        <p class="small muted" style="margin:6px 0 10px">Optional. With a free Google Gemini key, SnowFood Radar reads captions and cover images with AI, and for videos you share as files it watches the clip and listens to the voiceover. Without a key, the free reader uses captions and on-screen text on your phone.</p>
+        <div class="row">${key ? `<span class="chip on">Key saved ••••${esc(key.slice(-4))}</span><button class="btn small" data-act="ai-test">Test</button><button class="btn small danger" data-act="ai-remove">Remove</button>` : `<button class="btn small primary" data-act="ai-key">Add Gemini key</button><button class="btn small ghost" data-act="ai-help">How to get one</button>`}</div>
+        ${key ? `<div class="setting"><div class="grow"><b>Use AI</b><span>Turn off to use only the free reader.</span></div><label class="toggle"><input type="checkbox" data-act="set-bool" data-k="useAi" ${s.useAi ? 'checked' : ''}><span></span></label></div>
+        <div class="setting"><div class="grow"><b>Model</b><span>${esc(s.aiModel || 'Automatic (latest Flash)')}</span></div><button class="btn small" data-act="ai-model">Change</button></div>` : ''}
+      </div>
+
+      <div class="card">
+        <div class="setting"><div class="grow"><b>Pin automatically</b><span>Pin right away when the match is clear. Otherwise every find waits for your OK.</span></div><label class="toggle"><input type="checkbox" data-act="set-bool" data-k="autoPin" ${s.autoPin ? 'checked' : ''}><span></span></label></div>
+        <div class="setting"><div class="grow"><b>Map look</b></div><div class="seg" style="width:170px"><button class="${s.mapStyle !== 'day' ? 'on' : ''}" data-act="map-style" data-v="night">Night</button><button class="${s.mapStyle === 'day' ? 'on' : ''}" data-act="map-style" data-v="day">Day</button></div></div>
+        <div class="setting"><div class="grow"><b>Distance</b></div><div class="seg" style="width:170px"><button class="${s.units !== 'km' ? 'on' : ''}" data-act="set-units" data-v="mi">Miles</button><button class="${s.units === 'km' ? 'on' : ''}" data-act="set-units" data-v="km">Km</button></div></div>
+        <div class="setting"><div class="grow"><b>Place search</b><span>${s.placeSearch === 'off' ? 'Off: you place every pin yourself.' : s.photonUrl ? 'Your server: ' + esc(s.photonUrl) : 'Photon (OpenStreetMap), free public server'}</span></div><button class="btn small" data-act="place-search">Change</button></div>
+      </div>
+
+      <div class="card">
+        <h3>Backups</h3>
+        <p class="small muted" style="margin:6px 0 10px">Your map lives on this phone. Save a backup before switching phones or uninstalling.</p>
+        <div class="add-tools" style="margin-top:0">
+          <button class="btn" data-act="export-json">Save backup</button>
+          <button class="btn" data-act="import-json">Restore</button>
+          <button class="btn" data-act="export-kml">Google My Maps</button>
+          <button class="btn" data-act="export-csv">Spreadsheet</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="setting"><div class="grow"><b>Sample spots</b><span>Made-up places for exploring the app.</span></div>${db.places.some((p) => p.sample) ? '<button class="btn small" data-act="clear-samples">Remove</button>' : '<button class="btn small" data-act="load-samples">Add</button>'}</div>
+        <div class="setting"><div class="grow"><b>Erase everything</b><span>Deletes every spot and video on this phone.</span></div><button class="btn small danger" data-act="erase-all">Erase</button></div>
+      </div>
+
+      <div class="card credits">
+        <b style="color:var(--text)">SnowFood Radar ${esc(info.version || '')}</b><br>
+        Map data © <a href="#" data-act="open-url" data-url="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Map tiles by <a href="#" data-act="open-url" data-url="https://openfreemap.org">OpenFreeMap</a>. Place search by <a href="#" data-act="open-url" data-url="https://photon.komoot.io">Photon (komoot)</a>. Map engine <a href="#" data-act="open-url" data-url="https://maplibre.org">MapLibre GL JS</a>. On-device text reading by Google ML Kit. Optional AI by Google Gemini with your own key. Fonts: Bricolage Grotesque and DM Sans (SIL OFL).<br><br>
+        Privacy: your map, notes and videos stay on this phone. To read a post, the phone opens the public link you shared. Restaurant names go to the place-search server. With a Gemini key, the post's text, cover image and any video you share go to Google to be read.
+      </div>
+    </div>`;
+}
+
+async function saveExport(ctx, name, mime, text) {
+  const r = await ctx.native.saveFile(name, mime, text);
+  if (r && r.ok) toast('Saved');
+  else if (r && r.error && r.error !== 'cancelled') toast(r.error);
+}
+
+const stamp = () => new Date().toISOString().slice(0, 10);
+
+export const youActions = {
+  'show-list'(ctx, el) { ctx.state.filter = { status: 'all', cuisine: null, list: el.dataset.v }; ctx.go('map'); ctx.refreshMap(); setTimeout(() => ctx.mapView?.fit(ctx.visiblePlaces()), 200); },
+  async 'new-list-you'(ctx) {
+    const name = await promptDialog('New list', { placeholder: 'e.g. Anniversary dinner', okLabel: 'Create' });
+    if (name && name.trim()) ctx.store.addList(name.trim().slice(0, 40), '⭐');
+  },
+  async 'ai-key'(ctx) {
+    const v = await promptDialog('Gemini API key', { body: 'Paste the key from <b>aistudio.google.com</b> → Get API key. It stays on this phone and is never included in backups.', placeholder: 'AIza…', okLabel: 'Save' });
+    if (!v || !v.trim()) return;
+    ctx.native.setSecret('gemini', v.trim());
+    renderYou(ctx);
+    youActions['ai-test'](ctx);
+  },
+  async 'ai-help'() {
+    await dialog(`<h2>Get a free Gemini key</h2><ol class="steps" style="max-width:none">
+      <li><i>1</i><span>Open <b>aistudio.google.com</b> and sign in with a Google account.</span></li>
+      <li><i>2</i><span>Tap <b>Get API key</b>, then <b>Create API key</b>.</span></li>
+      <li><i>3</i><span>Copy it and paste it here.</span></li></ol>
+      <p class="small muted">Google's free tier has daily limits. If you hit them, SnowFood Radar falls back to the free reader until the limit resets.</p>`, { actions: [{ label: 'Got it', value: true, kind: 'primary' }] });
+  },
+  async 'ai-test'(ctx) {
+    toast('Checking the key…');
+    try { const m = await ctx.ai.test(); toast(`AI ready (${m})`); } catch (e) { toast(String(e.message || e), 4000); }
+  },
+  async 'ai-remove'(ctx) {
+    if (!(await confirmDialog('Remove the Gemini key?', 'SnowFood Radar will use the free reader.', 'Remove', 'danger'))) return;
+    ctx.native.setSecret('gemini', '');
+    renderYou(ctx);
+  },
+  async 'ai-model'(ctx) {
+    const v = await promptDialog('Gemini model', { body: 'Leave empty for automatic (recommended). Example: gemini-flash-latest', value: ctx.store.settings.aiModel || '', placeholder: 'Automatic' });
+    if (v !== null) ctx.store.setSetting('aiModel', v.trim());
+  },
+  'set-bool'(ctx, el) { ctx.store.setSetting(el.dataset.k, el.checked); },
+  'map-style'(ctx, el) { ctx.store.setSetting('mapStyle', el.dataset.v); ctx.mapView?.setMode(el.dataset.v); },
+  'set-units'(ctx, el) { ctx.store.setSetting('units', el.dataset.v); },
+  async 'place-search'(ctx) {
+    const s = ctx.store.settings;
+    const v = await dialog(`<h2>Place search</h2><p class="small muted">SnowFood Radar finds restaurants on OpenStreetMap through a Photon server. The free public server asks for fair use, which a personal app easily meets. You can point to your own Photon server instead, or turn search off and place pins yourself.</p>
+      <label class="lbl">Custom Photon server (optional)</label><input class="field selectable" id="ps-url" placeholder="https://photon.example.com" value="${esc(s.photonUrl || '')}">`,
+    { actions: [{ label: 'Turn off', value: 'off', kind: 'danger' }, { label: 'Save', kind: 'primary', value: (d) => ({ url: d.querySelector('#ps-url').value.trim() }) }] });
+    if (!v) return;
+    if (v === 'off') { ctx.store.setSetting('placeSearch', 'off'); return; }
+    if (v.url && !/^https:\/\//.test(v.url)) { toast('Server must start with https://'); return; }
+    ctx.store.setSetting('photonUrl', v.url);
+    ctx.store.setSetting('placeSearch', 'photon');
+  },
+  'export-json'(ctx) { saveExport(ctx, `snowfood-backup-${stamp()}.json`, 'application/json', backupJson(ctx.store.db, ctx.native.info())); },
+  'export-kml'(ctx) { saveExport(ctx, `snowfood-map-${stamp()}.kml`, 'application/vnd.google-earth.kml+xml', kml(ctx.store.db)); },
+  'export-csv'(ctx) { saveExport(ctx, `snowfood-spots-${stamp()}.csv`, 'text/csv', csv(ctx.store.db)); },
+  async 'import-json'(ctx) {
+    const r = await ctx.native.openFile('application/json');
+    if (!r || !r.ok) { if (r && r.error && r.error !== 'cancelled') toast(r.error); return; }
+    let data;
+    try { data = parseBackup(r.text); } catch (e) { toast(String(e.message || e)); return; }
+    const how = await dialog(`<h2>Restore backup</h2><p class="muted">${data.places.length} spots and ${data.sources.length} videos in this file.</p><p class="small muted"><b>Merge</b> adds anything missing. <b>Replace</b> swaps your current map for the backup.</p>`,
+      { actions: [{ label: 'Cancel', value: null, kind: 'ghost' }, { label: 'Replace', value: 'replace', kind: 'danger' }, { label: 'Merge', value: 'merge', kind: 'primary' }] });
+    if (how === 'merge') toast(`Added ${ctx.store.mergeBackup(data)} items`);
+    else if (how === 'replace') { ctx.store.replaceAll(data); toast('Backup restored'); }
+  },
+  'clear-samples'(ctx) { toast(`Removed ${clearSamples(ctx.store)} sample spots`); },
+  async 'erase-all'(ctx) {
+    if (!(await confirmDialog('Erase everything?', 'Every spot, video and note on this phone is deleted. Save a backup first if you might want it back.', 'Erase', 'danger'))) return;
+    ctx.store.clearAll();
+    toast('Erased');
+  },
+};

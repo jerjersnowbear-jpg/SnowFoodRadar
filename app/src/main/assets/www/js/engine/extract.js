@@ -1,0 +1,249 @@
+// Free, offline understanding of a food post: finds restaurant name candidates,
+// the city, dishes and cuisine from captions, shared text and on-screen text.
+// Every candidate keeps the line that produced it so the user can see why.
+
+import { FOOD_TERMS, FOOD_SIGNALS, VENUE_SUFFIXES, NOT_A_PLACE_HANDLES, cuisineById } from '../data/food.js';
+import { lookupCity, cityFromHashtag, US_STATES } from '../data/cities.js';
+
+const STREET_RE = /\b\d{1,6}\s+(?:[NSEW]\.?\s+)?[A-Za-z0-9.'’\- ]{2,50}?\s(?:street|st|road|rd|avenue|ave|boulevard|blvd|drive|dr|lane|ln|way|court|ct|highway|hwy|parkway|pkwy|place|pl|pike|plaza|circle|cir|terrace|ter|square|sq|trail|turnpike|row)\b\.?(?:\s+(?:NW|NE|SW|SE|N|S|E|W)\b)?(?:\s*(?:#|suite|ste\.?|unit)\s*[\w-]+)?(?:,\s*[A-Za-z .'-]{2,40})?(?:,\s*[A-Z]{2})?(?:\s+\d{5}(?:-\d{4})?)?/i;
+const LABEL_RE = /^\s*(?:[-•*]\s*)?(restaurant|spot|place|name|location|where|address|addy|dish|dishes|order|food|cuisine|price|city)\s*[:=\-–]\s*(.+?)\s*$/i;
+const PIN_RE = /^\s*(?:📍|📌|🗺️|🏠|📫|🏪|📌️)\s*[:\-–]?\s*(.{2,120})$/u;
+const AT_RE = /(?:^|[\s(])(?:ate at|eating at|eat at|dinner at|lunch at|brunch at|breakfast at|went to|go to|stopped by|check out|checked out|visited|we tried|tried|found|from|at|@)\s+((?:the\s+)?[A-Z0-9][\p{L}\p{N}'’&.\-]*(?:\s+(?:&|and|of|the|de|la|el|on|[A-Z0-9][\p{L}\p{N}'’&.\-]*)){0,6})/gu;
+const IN_CITY_RE = /\b(?:in|located in|based in|right here in|over in|down in|out in)\s+((?:[A-Z][\p{L}.'’-]+)(?:\s+[A-Z][\p{L}.'’-]+){0,3})(?:,\s*([A-Z]{2}|[A-Z][a-z]+))?/gu;
+const CITY_ST_RE = /\b([A-Z][\p{L}.'’-]+(?:\s+[A-Z][\p{L}.'’-]+){0,3}),\s*([A-Z]{2})\b/gu;
+const MENTION_RE = /(^|[^\w@])@([A-Za-z0-9._]{3,40})/g;
+const CAP_SEQ_RE = /(?<![#@\p{L}])((?:[A-Z0-9][\p{L}\p{N}'’.-]*\s+(?:(?:&|and|of|the|de|la|el)\s+)?){0,4}[A-Z][\p{L}'’.-]*)/gu;
+const HASHTAG_RE = /#([\p{L}\p{N}_]{2,60})/gu;
+
+const STOP_NAMES = new Set(['the', 'this', 'that', 'here', 'there', 'home', 'my', 'our', 'it', 'a', 'an', 'i', 'we', 'they', 'you',
+  'today', 'tonight', 'lunch', 'dinner', 'brunch', 'breakfast', 'least', 'first', 'last', 'all', 'once', 'night', 'work',
+  'best', 'link', 'bio', 'link in bio', 'tiktok', 'instagram', 'facebook', 'youtube', 'google', 'yelp', 'amazon', 'costco',
+  'walmart', 'target', 'trader joes', 'trader joe’s', 'whole foods', 'the end', 'the time', 'the moment', 'the way']);
+
+const FOOD_TERM_SET = new Set(FOOD_TERMS.map((t) => t.term));
+
+const LEAD_TRIM = /^(?:the\s+(?=(?:best|most|only|new)\b)|best\s+|new\s+|famous\s+|viral\s+)/i;
+
+export function normalizeSpaces(s) {
+  return String(s || '').replace(/[​-‍﻿]/g, '').replace(/[ \t]+/g, ' ').trim();
+}
+
+function cleanName(raw) {
+  let s = normalizeSpaces(raw)
+    .replace(/^[\s"'“”‘’(\[]+|[\s"'“”‘’)\].,!?;:|–-]+$/gu, '')
+    .replace(/\s*[|•·]\s*.*$/, '')
+    .replace(/\s+(?:in|on|near|for|located|and they|and we|with|this|today|tonight|where|because|which|who|that)\b.*$/i, '')
+    .replace(/[#@].*$/, '')
+    .replace(/\p{Extended_Pictographic}.*$/u, '')
+    .trim();
+  s = s.replace(LEAD_TRIM, '').trim();
+  if (s.length < 2 || s.length > 60) return '';
+  if (STOP_NAMES.has(s.toLowerCase())) return '';
+  if (/^\d+$/.test(s)) return '';
+  if (!/\p{L}/u.test(s)) return '';
+  return s;
+}
+
+// "@bensChiliBowl" / "@joes_pizza_nyc" -> "bens Chili Bowl" / "joes pizza nyc"
+export function handleToWords(handle) {
+  return String(handle || '')
+    .replace(/^@/, '')
+    .replace(/[._]+/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/([A-Za-z])(\d)/g, '$1 $2')
+    .trim();
+}
+
+function findFoodTerms(text) {
+  const lower = ' ' + text.toLowerCase().replace(/[^\p{L}\p{N}&' -]+/gu, ' ') + ' ';
+  const dishes = [];
+  const cuisineScore = {};
+  let masked = lower;
+  for (const t of FOOD_TERMS) {
+    const needle = ' ' + t.term + ' ';
+    let idx = masked.indexOf(needle);
+    let hits = 0;
+    while (idx !== -1) {
+      hits++;
+      masked = masked.slice(0, idx + 1) + ' '.repeat(t.term.length) + masked.slice(idx + 1 + t.term.length);
+      idx = masked.indexOf(needle);
+    }
+    if (hits) {
+      cuisineScore[t.cuisine] = (cuisineScore[t.cuisine] || 0) + hits * (t.kind === 'dish' ? 2 : 3);
+      if (t.kind === 'dish' && !dishes.some((d) => d.includes(t.term))) dishes.push(t.term);
+    }
+  }
+  const ranked = Object.entries(cuisineScore).sort((a, b) => b[1] - a[1]);
+  return { dishes, cuisine: ranked.length ? ranked[0][0] : null, cuisineScore };
+}
+
+function foodScore(text, terms) {
+  const lower = text.toLowerCase();
+  let s = 0;
+  for (const w of FOOD_SIGNALS) if (lower.includes(w)) s += 1;
+  s += terms.dishes.length * 2;
+  s += Object.keys(terms.cuisineScore).length;
+  return Math.min(1, s / 6);
+}
+
+function splitNameAndPlace(text) {
+  // "Ben's Chili Bowl, Washington DC" | "Ben's Chili Bowl - DC" | "Houston, TX"
+  const t = normalizeSpaces(text);
+  const street = t.match(STREET_RE);
+  const parts = t.split(/\s*(?:,|\s-\s|\s–\s|\s\|\s|\s@\s|\sin\s)\s*/).map((p) => p.trim()).filter(Boolean);
+  let name = parts[0] || '';
+  let city = null;
+  let region = '';
+  for (let i = 1; i < parts.length; i++) {
+    const p = parts[i].replace(/\s+\d{5}(?:-\d{4})?$/, '');
+    const st = p.match(/^([A-Z]{2})$/);
+    if (st && US_STATES[st[1]]) { region = st[1]; continue; }
+    const c = lookupCity(p, region || (parts[i + 1] && parts[i + 1].match(/^[A-Z]{2}$/) ? parts[i + 1] : ''));
+    if (c && !city) city = c;
+  }
+  // The whole pin line might just be a city ("📍 Houston, TX").
+  const whole = lookupCity(parts[0], parts[1] && /^[A-Z]{2}$/.test(parts[1]) ? parts[1] : '');
+  if (whole && parts.length <= 2) return { name: '', city: whole, region, address: '' };
+  if (street && street.index === 0) name = '';
+  return { name: cleanName(name), city, region, address: street ? normalizeSpaces(street[0]) : '' };
+}
+
+function endsWithVenueWord(s) {
+  const l = s.toLowerCase();
+  return VENUE_SUFFIXES.some((w) => l.endsWith(' ' + w) || l === w);
+}
+
+export function analyzeText({ caption = '', sharedText = '', ocr = '', author = '', handle = '', hint = '' } = {}) {
+  const sources = [
+    { kind: 'hint', text: hint, weight: 1.0 },
+    { kind: 'shared', text: sharedText, weight: 0.9 },
+    { kind: 'caption', text: caption, weight: 0.85 },
+    { kind: 'screen', text: ocr, weight: 0.7 },
+  ].filter((s) => s.text && s.text.trim())
+    // Captions are often one line: put each location pin on its own line.
+    .map((s) => ({ ...s, text: s.text.replace(/\s*(📍|📌)/gu, '\n$1') }));
+  const all = sources.map((s) => s.text).join('\n');
+  const terms = findFoodTerms(all);
+  const authorKey = String(handle || author || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+  const cands = new Map();
+  const cityVotes = new Map();
+  const voteCity = (c, w) => { if (c) cityVotes.set(c, (cityVotes.get(c) || 0) + w); };
+  const add = (name, conf, evidence, extra = {}) => {
+    name = titleCase(cleanName(name));
+    if (!name) return;
+    const asCity = lookupCity(name);
+    if (asCity) { voteCity(asCity, 1); return; }
+    if (FOOD_TERM_SET.has(name.toLowerCase())) return;
+    const k = name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+    if (!k || k === authorKey) return;
+    const prev = cands.get(k);
+    if (prev) {
+      prev.confidence = Math.min(1, Math.max(prev.confidence, conf) + 0.08);
+      if (!prev.address && extra.address) prev.address = extra.address;
+      if (!prev.city && extra.city) prev.city = extra.city;
+      return;
+    }
+    cands.set(k, { name, confidence: conf, evidence: normalizeSpaces(evidence).slice(0, 160), city: extra.city || null, address: extra.address || '', fromHandle: !!extra.fromHandle });
+  };
+
+  const addresses = [];
+
+  for (const src of sources) {
+    for (const rawLine of src.text.split(/\r?\n/)) {
+      const line = normalizeSpaces(rawLine);
+      if (!line) continue;
+      let m;
+      if ((m = line.match(LABEL_RE))) {
+        const k = m[1].toLowerCase();
+        const v = m[2];
+        if (['restaurant', 'spot', 'place', 'name'].includes(k)) {
+          const sp = splitNameAndPlace(v);
+          add(sp.name || v, 0.92 * src.weight + 0.05, line, sp);
+          voteCity(sp.city, 3);
+        } else if (['location', 'where', 'address', 'addy', 'city'].includes(k)) {
+          const sp = splitNameAndPlace(v);
+          if (sp.address) addresses.push(sp.address);
+          voteCity(sp.city, 3);
+          if (sp.name && !sp.address && !sp.city && k !== 'city') add(sp.name, 0.7 * src.weight, line, sp);
+        }
+        continue;
+      }
+      if ((m = line.match(PIN_RE))) {
+        const sp = splitNameAndPlace(m[1]);
+        if (sp.name) add(sp.name, 0.9 * src.weight + 0.05, line, sp);
+        if (sp.address) addresses.push(sp.address);
+        voteCity(sp.city, 3);
+        continue;
+      }
+      const street = line.match(STREET_RE);
+      if (street) addresses.push(normalizeSpaces(street[0]));
+      for (const am of line.matchAll(AT_RE)) {
+        const name = am[1];
+        if (/^(?:\d|the\s+(?:end|moment|time))/i.test(name)) continue;
+        add(name, (endsWithVenueWord(cleanName(name)) ? 0.72 : 0.55) * src.weight, line);
+      }
+      // Capitalized names that end like a business: "Joe's Pizza", "Mama Lou's Kitchen".
+      for (const cm of line.matchAll(CAP_SEQ_RE)) {
+        const phrase = cm[1];
+        if (phrase.split(/\s+/).length >= 2 && endsWithVenueWord(phrase)) add(phrase, 0.6 * src.weight, line);
+      }
+      if (src.kind === 'screen' || src.kind === 'hint') {
+        // Signs and overlays: "SMOKE & EMBER BBQ"
+        const s = cleanName(line.replace(/[^\p{L}\p{N}&'’ .-]/gu, ' '));
+        if (s && s.split(' ').length <= 6 && endsWithVenueWord(s)) add(titleCase(s), 0.62 * src.weight + (src.kind === 'hint' ? 0.2 : 0), line);
+        else if (src.kind === 'hint' && s && s.split(' ').length <= 6 && !lookupCity(s)) add(s, 0.75, line);
+      }
+      for (const cm of line.matchAll(IN_CITY_RE)) voteCity(lookupCity(cm[1], cm[2] || ''), 2);
+      for (const cm of line.matchAll(CITY_ST_RE)) voteCity(lookupCity(cm[1], cm[2]), 2);
+      for (const mm of line.matchAll(MENTION_RE)) {
+        const h = mm[2].replace(/\.$/, '');
+        if (NOT_A_PLACE_HANDLES.has(h.toLowerCase()) || h.toLowerCase() === authorKey) continue;
+        const words = handleToWords(h);
+        const looksVenue = /(eat|food|kitchen|grill|bbq|pizza|taco|burger|cafe|coffee|bakery|bar|house|smoke|ramen|sushi|wing|chicken|crab|seafood|deli|diner|bistro|truck|restaurant|tavern|brew|creamery|donut|soul|jerk|pho|noodle)/i.test(h);
+        const pinned = /📍|📌|\bat\s+@/u.test(line);
+        add(words, (pinned ? 0.8 : looksVenue ? 0.6 : 0.4) * src.weight, line, { fromHandle: true });
+      }
+      for (const hm of line.matchAll(HASHTAG_RE)) voteCity(cityFromHashtag(hm[1]), 1.5);
+    }
+  }
+
+  // Plain city mentions anywhere ("... dc food ...") as a weak vote.
+  for (const word of all.toLowerCase().match(/\b[a-z][a-z.]{1,15}\b/g) || []) {
+    if (['dc', 'nyc', 'atl', 'htx', 'nola', 'philly', 'dmv', 'rva', 'chi', 'bmore'].includes(word)) voteCity(lookupCity(word), 1);
+  }
+
+  const cityRank = [...cityVotes.entries()].sort((a, b) => b[1] - a[1]);
+  const city = cityRank.length ? cityRank[0][0] : null;
+  const list = [...cands.values()].sort((a, b) => b.confidence - a.confidence).slice(0, 6);
+  for (const c of list) {
+    if (!c.city) c.city = city;
+    if (!c.address && addresses.length && list.length === 1) c.address = addresses[0];
+  }
+  return {
+    isFood: foodScore(all, terms),
+    places: list.map((c) => ({
+      name: c.name,
+      city: c.city ? c.city.name : '',
+      region: c.city ? c.city.region : '',
+      country: c.city ? c.city.country : '',
+      cityRef: c.city || null,
+      address: c.address,
+      dishes: [],
+      cuisine: terms.cuisine,
+      evidence: c.evidence,
+      confidence: Math.round(c.confidence * 100) / 100,
+      fromHandle: c.fromHandle,
+    })),
+    city,
+    addresses,
+    dishes: terms.dishes.slice(0, 8),
+    cuisine: terms.cuisine,
+    cuisineLabel: terms.cuisine ? cuisineById(terms.cuisine).label : '',
+  };
+}
+
+function titleCase(s) {
+  if (!s || s !== s.toUpperCase() || !/\p{Lu}{2}/u.test(s) || /^[A-Z]{2,5}$/.test(s)) return s;
+  return s.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, c) => a + c.toUpperCase());
+}

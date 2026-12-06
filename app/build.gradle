@@ -1,0 +1,48 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.snowmastered.foodradar'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.snowmastered.foodradar'
+        minSdk 26
+        targetSdk 35
+        versionCode 5
+        versionName '0.5.0'
+    }
+
+    // One fixed key for every build so each new APK installs over the last one.
+    // It is a personal sideloading key kept in the repo; use your own for Play Store.
+    signingConfigs {
+        shared {
+            storeFile rootProject.file('keystore/snowfood-shared.jks')
+            storePassword 'snowfood'
+            keyAlias 'snowfood'
+            keyPassword 'snowfood'
+        }
+    }
+
+    buildTypes {
+        debug { signingConfig signingConfigs.shared }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.shared
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    // On-device text recognition for screenshots and video frames (no account or key).
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+}

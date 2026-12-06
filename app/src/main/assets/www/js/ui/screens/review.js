@@ -1,0 +1,173 @@
+// "Help me pick": when a match isn't certain, show what was read and the map
+// candidates, plus every way to fix it (search, Google Maps link, drop a pin, hint).
+
+import { $, esc, icon, openSheet, updateSheet, closeSheet, toast, promptDialog, dialog, safeImg } from '../dom.js';
+import { PLATFORMS } from '../../engine/links.js';
+import { lookupCity } from '../../data/cities.js';
+import { haversine } from '../../engine/match.js';
+import { fmtDist } from '../spatial.js';
+import { mapsSearchUrl } from '../exports.js';
+
+export function openReview(ctx, sourceId, idx = 0) {
+  const s = ctx.store.source(sourceId);
+  if (!s) return;
+  if (!s.review || !s.review.length) {
+    if (s.placeIds[0]) ctx.openPlace(s.placeIds[0]);
+    return;
+  }
+  idx = Math.min(idx, s.review.length - 1);
+  openSheet(html(ctx, s, idx, []), { onClose: () => { ctx.state.openReview = null; } });
+  ctx.state.openReview = { sourceId, idx, extra: [] };
+  wire(ctx);
+}
+
+function refresh(ctx) {
+  const r = ctx.state.openReview;
+  if (!r) return;
+  const s = ctx.store.source(r.sourceId);
+  if (!s || !s.review.length) { closeSheet(); return; }
+  r.idx = Math.min(r.idx, s.review.length - 1);
+  updateSheet(html(ctx, s, r.idx, r.extra));
+  wire(ctx);
+}
+
+function wire(ctx) {
+  const q = $('#review-q');
+  if (q) q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); reviewActions['review-search'](ctx); } });
+}
+
+function refPoint(ctx, want) {
+  const c = want && want.city ? lookupCity(want.city, want.region) : null;
+  return c || ctx.state.loc || null;
+}
+
+function optionHtml(ctx, o, i, ref, origin) {
+  const pct = Math.round((o.score ?? 0.5) * 100);
+  const d = ref && o.lat != null ? haversine(ref, o) : null;
+  const kind = o.isFood ? '' : ' · not tagged as food';
+  return `<button class="option ${o.isFood ? 'food' : ''}" data-act="choose-option" data-src="${origin}" data-i="${i}">
+    <div class="score" style="--p:${pct}"><span>${pct}</span></div>
+    <div class="grow">
+      <b class="ell" style="display:block">${esc(o.name || 'Unnamed place')}</b>
+      <div class="small muted ell">${esc(o.address || [o.city, o.region].filter(Boolean).join(', '))}</div>
+      <div class="why">${esc([d != null ? fmtDist(d, ctx.store.settings.units) + (ref === ctx.state.loc ? ' from you' : ' from city center') : '', (o.reasons || []).join(', ')].filter(Boolean).join(' · ') + kind)}</div>
+    </div>
+  </button>`;
+}
+
+function html(ctx, s, idx, extra) {
+  const r = s.review[idx];
+  const want = r.want || {};
+  const ref = refPoint(ctx, want);
+  const pl = PLATFORMS[s.platform] || PLATFORMS.web;
+  const thumb = safeImg(s.thumb);
+  const evidence = want.evidence || s.caption || s.hint || s.ocr || '';
+  const opts = r.options || [];
+  return `
+  <div class="kicker">${s.review.length > 1 ? `Check ${idx + 1} of ${s.review.length}` : 'Quick check'}</div>
+  <h2 style="margin:4px 0 12px">${want.name ? `Which “${esc(want.name)}” is it?` : 'Which restaurant is this?'}</h2>
+  <div class="row" style="align-items:flex-start">
+    <div class="src" style="padding:0;border:0"><div class="thumb">${thumb ? `<img src="${esc(thumb)}" alt="">` : '🎬'}</div></div>
+    <div class="grow">
+      <span class="plat"><i style="background:${pl.color}"></i>${esc(pl.label)}</span> <span class="small muted">${esc(s.author || '')}</span>
+      ${evidence ? `<div class="evidence selectable">${esc(evidence.slice(0, 600))}</div>` : '<div class="small muted" style="margin-top:6px">The post didn\'t share any text.</div>'}
+      ${s.url ? `<button class="btn small" data-act="open-url" data-url="${esc(s.url)}">${icon('play')} Watch it again</button>` : ''}
+    </div>
+  </div>
+  <div class="small muted" style="margin:12px 0">${esc(r.why ? 'Why I asked: ' + r.why + '.' : '')} ${want.city ? `Looking around <b>${esc([want.city, want.region].filter(Boolean).join(', '))}</b>.` : ''} ${s.analysis?.by === 'ai' ? 'Read by AI.' : ''}</div>
+
+  ${opts.length || extra.length ? `<div class="section-h"><h3>Tap the right one</h3></div>` : `<div class="card small muted">No match in OpenStreetMap yet. Search a different spelling, use Google Maps, or drop the pin yourself.</div>`}
+  ${opts.map((o, i) => optionHtml(ctx, o, i, ref, 'opt')).join('')}
+  ${extra.map((o, i) => optionHtml(ctx, o, i, ref, 'extra')).join('')}
+
+  <div class="section">
+    <label class="lbl" for="review-q">Search by name</label>
+    <div class="add-bar"><input id="review-q" class="field selectable" value="${esc([want.name, want.city].filter(Boolean).join(' '))}" placeholder="Restaurant name and city" enterkeyhint="search"><button class="btn" data-act="review-search">${icon('search')}</button></div>
+    <div class="add-tools" style="margin-top:10px">
+      <button class="btn" data-act="fix-gmaps">${icon('map')} Use Google Maps</button>
+      <button class="btn" data-act="review-drop">${icon('pin')} Drop a pin</button>
+      <button class="btn" data-act="review-hint">${icon('edit')} Type a hint</button>
+      <button class="btn danger" data-act="review-dismiss">Not a restaurant</button>
+    </div>
+  </div>`;
+}
+
+function current(ctx) {
+  const r = ctx.state.openReview;
+  if (!r) return {};
+  const s = ctx.store.source(r.sourceId);
+  return { r, s, item: s && s.review[r.idx] };
+}
+
+function afterPin(ctx, place) {
+  const { s } = current(ctx);
+  toast(`Pinned ${place.name} 📍`);
+  if (s && s.review.length) refresh(ctx);
+  else { closeSheet(); ctx.openPlace(place.id); }
+}
+
+export const reviewActions = {
+  'choose-option'(ctx, el) {
+    const { r, item } = current(ctx);
+    if (!item) return;
+    const o = el.dataset.src === 'extra' ? r.extra[+el.dataset.i] : item.options[+el.dataset.i];
+    if (!o) return;
+    const name = o.isFood || !item.want?.name ? o.name : item.want.name;
+    const place = ctx.ingest.choose(r.sourceId, r.idx, { ...o, name: name || item.want?.name || 'Saved spot', by: 'picked' });
+    if (place) afterPin(ctx, place);
+  },
+  async 'review-search'(ctx) {
+    const { r, item } = current(ctx);
+    const q = $('#review-q')?.value.trim();
+    if (!q || !r) return;
+    const ref = refPoint(ctx, item?.want);
+    try {
+      const res = await ctx.geo.search(q, { lat: ref?.lat, lng: ref?.lng, limit: 8, zoom: ref ? 11 : undefined });
+      r.extra = res.map((p) => ({ ...p, score: null, reasons: [p.isFood ? 'food place' : p.kind.replace(':', ' ')] })).map((p) => ({ ...p, score: p.isFood ? 0.7 : 0.4 }));
+      if (!res.length) toast('No results. Try Google Maps or drop a pin.');
+      refresh(ctx);
+    } catch (e) { toast(String(e.message || e)); }
+  },
+  async 'fix-gmaps'(ctx) {
+    const { r, item } = current(ctx);
+    if (!r) return;
+    ctx.ingest.setMapFixTarget({ sourceId: r.sourceId, reviewIndex: r.idx });
+    const near = item?.want?.city ? [item.want.city, item.want.region].filter(Boolean).join(' ') : '';
+    const go = await dialog(`<h2>Fix it with Google Maps</h2><ol class="steps" style="max-width:none"><li><i>1</i><span>Google Maps opens with a search.</span></li><li><i>2</i><span>Open the right restaurant and tap <b>Share</b>.</span></li><li><i>3</i><span>Pick <b>SnowFood Radar</b>. The pin lands in the exact spot and this check is done.</span></li></ol>`,
+      { actions: [{ label: 'Cancel', value: false, kind: 'ghost' }, { label: 'Open Google Maps', value: true, kind: 'primary' }] });
+    if (go) ctx.native.openExternal(mapsSearchUrl(item?.want?.name || $('#review-q')?.value || '', near));
+    else ctx.ingest.setMapFixTarget(null);
+  },
+  async 'review-drop'(ctx) {
+    const { r, item } = current(ctx);
+    if (!r) return;
+    const keep = { ...r };
+    const ref = refPoint(ctx, item?.want);
+    const at = await ctx.pickOnMap(ref ? { lat: ref.lat, lng: ref.lng } : {});
+    if (!at) { ctx.openReview(keep.sourceId, keep.idx); return; }
+    let address = '';
+    try { const rev = await ctx.geo.reverse(at.lat, at.lng); if (rev) address = rev.address; } catch { /* fine */ }
+    const name = await promptDialog('Name this spot', { value: item?.want?.name || '', placeholder: 'Restaurant name', okLabel: 'Pin it' });
+    if (name === null) return;
+    ctx.state.openReview = keep;
+    const place = ctx.ingest.choose(keep.sourceId, keep.idx, { name: name.trim() || 'Saved spot', lat: at.lat, lng: at.lng, address, kind: 'manual', isFood: true, by: 'dropped' });
+    ctx.state.openReview = null;
+    if (place) { toast(`Pinned ${place.name} 📍`); ctx.openPlace(place.id, { fly: false }); }
+  },
+  async 'review-hint'(ctx) {
+    const { r } = current(ctx);
+    if (!r) return;
+    const hint = await promptDialog('What is the restaurant?', { body: 'A name and city is perfect, like <b>Joe\'s Pizza, Brooklyn</b>.', placeholder: 'Name, city', okLabel: 'Find it' });
+    if (!hint || !hint.trim()) return;
+    closeSheet();
+    ctx.ingest.retry(r.sourceId, { hint: hint.trim() });
+    toast('Looking again…');
+  },
+  'review-dismiss'(ctx) {
+    const { r } = current(ctx);
+    if (!r) return;
+    ctx.ingest.dismiss(r.sourceId, r.idx);
+    const s = ctx.store.source(r.sourceId);
+    if (s && s.review.length) refresh(ctx); else { closeSheet(); toast('Dismissed'); }
+  },
+};

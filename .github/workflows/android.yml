@@ -1,0 +1,61 @@
+name: Build SnowFood Radar APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Engine tests (link reading, place matching, pipeline)
+        run: node --test tests/*.test.mjs
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Android SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Name the APK
+        run: |
+          VERSION=$(grep -oP "versionName '\K[^']+" app/build.gradle)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          cp app/build/outputs/apk/release/app-release.apk "SnowFoodRadar-${VERSION}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SnowFoodRadar-${{ env.VERSION }}
+          path: SnowFoodRadar-*.apk
+
+      - name: Publish to Releases (download from your phone)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${VERSION}-build.${{ github.run_number }}"
+          gh release create "$TAG" "SnowFoodRadar-${VERSION}.apk" \
+            --title "SnowFood Radar ${VERSION} (build ${{ github.run_number }})" \
+            --notes "Install on Android: download the APK below on your phone, open it, and allow installs from your browser or Files app if asked. Each build is signed with the same key, so it installs over the previous one and keeps your map." \
+            --latest

@@ -1,0 +1,183 @@
+// All saved data lives in one JSON document on the phone (app-private storage,
+// written atomically with rolling backups by the Android side).
+
+import { emojiFor, cuisineById } from './data/food.js';
+
+export const SCHEMA = 5;
+
+export const DEFAULT_SETTINGS = {
+  autoPin: true,
+  units: 'mi',
+  mapStyle: 'night',
+  placeSearch: 'photon',
+  photonUrl: '',
+  aiModel: '',
+  useAi: true,
+  alertRadiusM: 400,
+  alertsOn: false,
+  onboarded: false,
+};
+
+function blank() {
+  return { schema: SCHEMA, places: [], sources: [], lists: defaultLists(), settings: { ...DEFAULT_SETTINGS }, createdAt: Date.now() };
+}
+
+function defaultLists() {
+  return [
+    { id: 'l-date', name: 'Date night', emoji: '🕯️' },
+    { id: 'l-trip', name: 'Road trip', emoji: '🚗' },
+    { id: 'l-family', name: 'With the family', emoji: '👨‍👩‍👧' },
+  ];
+}
+
+export function uid(prefix = 'x') {
+  return prefix + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+export function createStore(native) {
+  let db = blank();
+  const listeners = new Set();
+  let saveTimer = null;
+
+  function load() {
+    try {
+      const raw = native.loadData();
+      if (raw) db = migrate(JSON.parse(raw));
+    } catch (e) {
+      console.warn('Could not read saved data', e);
+    }
+    return db;
+  }
+
+  function migrate(d) {
+    const out = { ...blank(), ...d };
+    out.settings = { ...DEFAULT_SETTINGS, ...(d.settings || {}) };
+    out.places = (d.places || []).map(fixPlace);
+    out.sources = (d.sources || []).map((s) => ({ placeIds: [], review: [], notes: [], ...s, status: s.status === 'working' || s.status === 'queued' ? 'queued' : s.status }));
+    out.lists = d.lists && d.lists.length ? d.lists : defaultLists();
+    out.schema = SCHEMA;
+    return out;
+  }
+
+  function fixPlace(p) {
+    return {
+      dishes: [], notes: '', status: 'want', lists: [], sourceIds: [], verdict: null, rating: null, price: '', ...p,
+      emoji: p.emoji || emojiFor(p.cuisine || p.cuisineText),
+    };
+  }
+
+  function persist() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flush, 250);
+  }
+
+  function flush() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    try { native.saveData(JSON.stringify(db)); } catch (e) { console.warn('save failed', e); }
+  }
+
+  function changed(what) {
+    persist();
+    for (const l of listeners) { try { l(what); } catch (e) { console.error(e); } }
+  }
+
+  const api = {
+    load, flush,
+    get db() { return db; },
+    get settings() { return db.settings; },
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    changed,
+
+    setSetting(k, v) { db.settings[k] = v; changed('settings'); },
+
+    place(id) { return db.places.find((p) => p.id === id) || null; },
+    source(id) { return db.sources.find((s) => s.id === id) || null; },
+    sourceByKey(key) { return key ? db.sources.find((s) => s.key === key) || null : null; },
+
+    addSource(s) {
+      const src = { id: uid('s'), createdAt: Date.now(), updatedAt: Date.now(), status: 'queued', placeIds: [], review: [], notes: [], ...s };
+      db.sources.unshift(src);
+      changed('sources');
+      return src;
+    },
+    updateSource(id, patch) {
+      const s = api.source(id);
+      if (!s) return null;
+      Object.assign(s, patch, { updatedAt: Date.now() });
+      changed('sources');
+      return s;
+    },
+    removeSource(id) {
+      const s = api.source(id);
+      db.sources = db.sources.filter((x) => x.id !== id);
+      for (const p of db.places) {
+        p.sourceIds = p.sourceIds.filter((x) => x !== id);
+        for (const d of p.dishes) d.sourceIds = (d.sourceIds || []).filter((x) => x !== id);
+      }
+      changed('sources');
+      return s;
+    },
+
+    addPlace(data) {
+      const p = fixPlace({ id: uid('p'), createdAt: Date.now(), updatedAt: Date.now(), ...data });
+      db.places.push(p);
+      changed('places');
+      return p;
+    },
+    updatePlace(id, patch) {
+      const p = api.place(id);
+      if (!p) return null;
+      Object.assign(p, patch, { updatedAt: Date.now() });
+      if ('cuisine' in patch && !('emoji' in patch)) p.emoji = emojiFor(p.cuisine || p.cuisineText);
+      changed('places');
+      return p;
+    },
+    removePlace(id) {
+      db.places = db.places.filter((p) => p.id !== id);
+      for (const s of db.sources) s.placeIds = (s.placeIds || []).filter((x) => x !== id);
+      changed('places');
+    },
+
+    // Attach a video to a restaurant and merge its dishes.
+    link(placeId, sourceId, dishes = []) {
+      const p = api.place(placeId);
+      const s = api.source(sourceId);
+      if (!p) return;
+      if (s && !p.sourceIds.includes(sourceId)) p.sourceIds.push(sourceId);
+      if (s && !s.placeIds.includes(placeId)) s.placeIds.push(placeId);
+      for (const raw of dishes) {
+        const name = String(raw || '').trim();
+        if (!name) continue;
+        const hit = p.dishes.find((d) => d.name.toLowerCase() === name.toLowerCase());
+        if (hit) { if (s && !hit.sourceIds.includes(sourceId)) hit.sourceIds.push(sourceId); }
+        else p.dishes.push({ name: name.charAt(0).toUpperCase() + name.slice(1), tried: false, sourceIds: s ? [sourceId] : [] });
+      }
+      p.updatedAt = Date.now();
+      changed('places');
+    },
+
+    addList(name, emoji) { const l = { id: uid('l'), name, emoji: emoji || '⭐' }; db.lists.push(l); changed('lists'); return l; },
+    removeList(id) { db.lists = db.lists.filter((l) => l.id !== id); for (const p of db.places) p.lists = p.lists.filter((x) => x !== id); changed('lists'); },
+
+    replaceAll(next) { db = migrate(next); changed('all'); flush(); },
+    mergeBackup(other) {
+      const m = migrate(other);
+      const sourceIds = new Set(db.sources.map((s) => s.id));
+      const placeIds = new Set(db.places.map((p) => p.id));
+      let added = 0;
+      for (const s of m.sources) if (!sourceIds.has(s.id) && !(s.key && api.sourceByKey(s.key))) { db.sources.push(s); added++; }
+      for (const p of m.places) if (!placeIds.has(p.id)) { db.places.push(p); added++; }
+      changed('all');
+      flush();
+      return added;
+    },
+    clearAll() { const settings = db.settings; db = blank(); db.settings = { ...settings }; changed('all'); flush(); },
+  };
+  return api;
+}
+
+export function placeCuisineLabel(p) {
+  if (p.cuisine) { const c = cuisineById(p.cuisine); if (c) return c.label; }
+  return p.cuisineText || '';
+}
