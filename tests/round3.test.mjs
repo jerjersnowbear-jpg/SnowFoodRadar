@@ -125,3 +125,32 @@ test('"DC\'s Iconic Half-Smoke" is a city owning a dish, not a restaurant', () =
   assert.deepEqual(analyzeText({ caption: "America's Best Wings and NYC's Favorite Bagel" }).places, []);
   assert.deepEqual(analyzeText({ caption: "Dinner at Mama Lou's Kitchen" }).places.map((p) => p.name), ["Mama Lou's Kitchen"]);
 });
+
+test('a TikTok tagged at one branch pins that branch, next to an earlier guess', async () => {
+  const { store, ingest, idle } = setup({ routes: {
+    'https://www.tiktok.com/oembed': (r) => ({ ok: true, status: 200, url: '', body: JSON.stringify({ title: /bilal/.test(r.url) ? "Trying Half Smoke At Ben's Chili Bowl" : "Ben's Chili Bowl - Washington DC #hotdog", author_name: 'x' }) }),
+    'https://www.tiktok.com/@tony': () => ({ ok: true, status: 200, url: '', body: '{"poi":{"name":"Ben\'s Chili Bowl","address":"1001 H St NE, Washington, DC 20002, USA"},"cover":"https:\\/\\/p16.tiktokcdn.com\\/c.jpeg"}' }),
+  } });
+  await ingest.handleShare({ text: 'https://www.tiktok.com/@bilal/video/7601262793374829844' });
+  await idle();
+  await ingest.handleShare({ text: 'https://www.tiktok.com/@tony/video/7510251536283405610' });
+  await idle();
+  const tony = store.db.sources.find((s) => /tony/.test(s.url));
+  assert.equal(tony.status, 'pinned', JSON.stringify(tony.review));
+  assert.equal(tony.thumbRemote, 'https://p16.tiktokcdn.com/c.jpeg');
+  const h = store.db.places.find((p) => /H Street/.test(p.address));
+  assert.ok(h, JSON.stringify(store.db.places.map((p) => p.address)));
+  assert.ok(!h.match.branchGuess);
+  assert.deepEqual(h.sourceIds, [tony.id]);
+  // A third, untagged video joins the sure pin, not the guess.
+  await ingest.handleShare({ text: 'https://www.tiktok.com/@bilal/video/7601262793374829845' });
+  await idle();
+  assert.equal(store.db.places.find((p) => /H Street/.test(p.address)).sourceIds.length, 2);
+});
+
+test('a recipe tagged with a city is still a recipe; one tagged at a venue is a visit', () => {
+  const caption = "Copycat Ben's Chili Bowl Half Smokes. Get my recipe below";
+  assert.equal(analyzeText({ caption, location: 'Houston, Texas, United States' }).recipe, true);
+  assert.equal(analyzeText({ caption, location: 'Texas' }).recipe, true);
+  assert.equal(analyzeText({ caption: 'Best homemade-style pie at Grandma Kitchen', location: "Grandma's Kitchen, 12 Main St, Austin, TX" }).recipe, false);
+});

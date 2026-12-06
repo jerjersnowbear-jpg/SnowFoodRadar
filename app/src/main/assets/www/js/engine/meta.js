@@ -122,6 +122,8 @@ export function parseTikTokHtml(html) {
   if (a) out.author = unescapeJsonString(a[1]);
   if (!out.caption) out.caption = parseTikTokText({ ogDesc: parseMeta(html).description });
   out.location = tiktokPoi(html);
+  const cover = html.match(/"(?:cover|originCover|dynamicCover)"\s*:\s*"(https:(?:[^"\\]|\\.){10,1500})"/);
+  out.thumb = cover ? unescapeJsonString(cover[1]) : '';
   return out;
 }
 
@@ -309,6 +311,7 @@ export async function fetchPostMeta(http, url, platform = platformOf(url), { ren
         res.caption = res.caption || t.caption;
         res.author = res.author || t.author;
         res.location = res.location || t.location;
+        res.thumb = res.thumb || t.thumb;
       } else {
         const m = parseMeta(html);
         const title = (m.title || '').replace(/\s*-\s*YouTube$/, '');

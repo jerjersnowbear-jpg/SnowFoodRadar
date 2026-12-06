@@ -178,6 +178,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
         step(source, 'Reading text on the cover');
         const o = await native.ocrImage(coverB64);
         if (o && o.ok && o.text) ocr += (ocr ? '\n' : '') + o.text;
+        else if (o && o.error) notes.push(o.error);
       }
       if (source.mediaToken) {
         step(source, 'Reading signs in the video');
@@ -248,7 +249,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       want.dishes = want.dishes && want.dishes.length ? want.dishes : (wants.length === 1 ? analysis.dishes || [] : []);
       want.cuisine = want.cuisine || analysis.cuisine;
       try {
-        const text = [fresh.caption, fresh.pageText, fresh.sharedText, fresh.hint, ctx.ocr].filter(Boolean).join('\n');
+        const text = [fresh.location, fresh.caption, fresh.pageText, fresh.sharedText, fresh.hint, ctx.ocr].filter(Boolean).join('\n');
         const res = await locate(want, { cityRef: want.cityRef || analysis.city || null, userLoc: loc, recipe, text }, fresh);
         if (res.placeId) pinned.push(res.placeId); else reviews.push(res.review);
       } catch (e) {
@@ -282,7 +283,8 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     if (d.auto && auto) {
       // A chain already on the map (maybe switched to another branch): add this video to that pin.
       if (d.branchGuess) {
-        const known = [d.best, ...d.branches].map((b) => findSamePlace(store.db.places, b.place)).find(Boolean);
+        const found = [d.best, ...d.branches].map((b) => findSamePlace(store.db.places, b.place)).filter(Boolean);
+        const known = found.find((x) => !(x.match && x.match.branchGuess)) || found[0];
         if (known) { const p = pin(known, want, source.id, {}); return { placeId: p.id }; }
       }
       const p = pin(d.best.place, want, source.id, { by: 'osm', score: Math.round(d.best.score * 100) / 100, why: d.why, branchGuess: !!d.branchGuess });

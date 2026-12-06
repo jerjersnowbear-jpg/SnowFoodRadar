@@ -125,6 +125,15 @@ function isPlaceOwner(phrase) {
   return NOT_OWNERS.has(owner.toLowerCase()) || !!lookupCity(owner) || (/^[A-Z]{2,4}$/.test(owner) && (US_STATES[owner] || ['DC', 'NYC', 'LA', 'ATL', 'DMV', 'USA', 'UK', 'NOLA'].includes(owner)));
 }
 
+// A location tag can be a restaurant ("Ben's Chili Bowl, 1213 U St NW") or just a city or state ("Houston, Texas").
+const STATE_NAMES = new Set(Object.values(US_STATES).map((x) => x.toLowerCase()));
+function tagIsVenue(location) {
+  const first = String(location || '').split(',')[0].trim();
+  if (!first) return false;
+  const l = first.toLowerCase();
+  return !lookupCity(first) && !STATE_NAMES.has(l) && !/^(united states|usa|us|canada|mexico|united kingdom|uk)$/.test(l);
+}
+
 function isFoodTerm(x) {
   const k = String(x || '').toLowerCase();
   return FOOD_TERM_SET.has(k) || FOOD_TERM_SET.has(k.replace(/s$/, '')) || FOOD_TERM_SET.has(k.replace(/es$/, ''));
@@ -299,7 +308,7 @@ export function analyzeText({ caption = '', sharedText = '', ocr = '', author = 
   return {
     isFood: foodScore(all, terms),
     // A home recipe or copycat post names a restaurant without being a visit to it.
-    recipe: !location && !hint && RECIPE_RE.test([caption, sharedText, pageText].join(' ')),
+    recipe: !tagIsVenue(location) && !hint && RECIPE_RE.test([caption, sharedText, pageText].join(' ')),
     places: list.map((c) => ({
       name: c.name,
       city: c.city ? c.city.name : '',

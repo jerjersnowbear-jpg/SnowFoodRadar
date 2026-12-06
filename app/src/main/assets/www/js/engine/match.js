@@ -125,6 +125,16 @@ const STATE_ABBR = { alabama: 'AL', alaska: 'AK', arizona: 'AZ', arkansas: 'AR',
 
 export function stateAbbr(s) { return STATE_ABBR[String(s || '').toLowerCase()] || s; }
 
+// Does this text mention the place's street ("U St", "H Street NE")?
+export function streetMentioned(street, text) {
+  const core = String(street || '').toLowerCase().replace(/^\d+\s+/, '')
+    .replace(/\b(northwest|northeast|southwest|southeast|nw|ne|sw|se)\b/g, '')
+    .replace(/\b(street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|way|pike|place|pl)\b.*$/, '').trim();
+  if (!core || core.length > 30) return false;
+  const re = new RegExp(`(^|[^a-z0-9])${core.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+(st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|pike|way|pl|place)\\b`, 'i');
+  return re.test(String(text || ''));
+}
+
 // Score one map result against what the video told us. ctx: { cityRef, userLoc, address }
 export function scoreCandidate(want, place, ctx = {}) {
   const reasons = [];
@@ -147,18 +157,14 @@ export function scoreCandidate(want, place, ctx = {}) {
   const addr = want.address || ctx.address;
   if (addr && place.street) {
     const n = (addr.match(/^\s*(\d{1,6})/) || [])[1];
+    const sameStreet = streetMentioned(place.street, addr);
     if (n && n === place.housenumber) { score += 0.16; reasons.push('address matches'); }
+    else if (sameStreet) { score += 0.12; reasons.push('street named in the post'); }
     else if (n && place.housenumber && n !== place.housenumber) score -= 0.12;
   }
   // "on U Street" in the caption picks the U Street branch of a chain.
-  if (ctx.text && place.street) {
-    const core = place.street.toLowerCase().replace(/^\d+\s+/, '')
-      .replace(/\b(northwest|northeast|southwest|southeast|nw|ne|sw|se)\b/g, '')
-      .replace(/\b(street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|way|pike|place|pl)\b.*$/, '').trim();
-    if (core && core.length <= 30) {
-      const re = new RegExp(`(^|[^a-z0-9])${core.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+(st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|pike|way)\\b`, 'i');
-      if (re.test(ctx.text)) { score += 0.12; reasons.push('street named in the post'); }
-    }
+  if (ctx.text && place.street && !reasons.includes('street named in the post') && streetMentioned(place.street, ctx.text)) {
+    score += 0.12; reasons.push('street named in the post');
   }
   return { score: Math.max(0, Math.min(1, score)), raw: score, sim, reasons };
 }
@@ -172,11 +178,12 @@ export function decide(scored) {
   const second = list.find((s) => s !== best && s.place.osm !== best.place.osm);
   if (!best.place.isFood) return { auto: false, best, list, why: 'top result is not a food place' };
   // The post names this branch's street and no other branch: that settles a chain.
-  const streetHit = (x) => (x.reasons || []).includes('street named in the post');
+  const streetHit = (x) => (x.reasons || []).some((r) => r === 'street named in the post' || r === 'address matches');
+  const raw = (x) => x.raw ?? x.score;
   if (streetHit(best) && !list.some((x) => x !== best && streetHit(x)) && best.sim >= 0.68) return { auto: true, best, list, why: best.reasons.join(', ') };
   if (best.sim < 0.68) return { auto: false, best, list, why: 'names only partly match' };
   if (best.score < 0.72) return { auto: false, best, list, why: 'low confidence' };
-  if (sameName.length > 1 && second && second.score > best.score - 0.08 && haversine(best.place, second.place) > 250) {
+  if (sameName.length > 1 && second && raw(second) > raw(best) - 0.08 && haversine(best.place, second.place) > 250) {
     // Every branch is in the same area (a local chain like Ben's Chili Bowl): pin the best-known one
     // and keep the others so the person can switch with one tap, instead of holding the post back.
     const sameArea = sameName.every((x) => haversine(best.place, x.place) < 60000);
@@ -186,7 +193,7 @@ export function decide(scored) {
     }
     return { auto: false, best, list, why: `${sameName.length} locations with this name` };
   }
-  if (second && second.score > best.score - 0.06 && haversine(best.place, second.place) > 250) return { auto: false, best, list, why: 'two close matches' };
+  if (second && raw(second) > raw(best) - 0.06 && haversine(best.place, second.place) > 250) return { auto: false, best, list, why: 'two close matches' };
   return { auto: true, best, list, why: best.reasons.join(', ') };
 }
 
