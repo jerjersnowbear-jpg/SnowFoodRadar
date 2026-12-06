@@ -12,6 +12,8 @@ import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.util.Base64OutputStream;
 
+import com.google.android.gms.common.moduleinstall.ModuleInstall;
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest;
 import com.google.android.gms.tasks.Tasks;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.Text;
@@ -178,7 +180,14 @@ final class MediaWork {
     }
 
     /** Ask for the text reader at startup so it is downloaded before the first share needs it. */
-    static void warmUpOcr() {
+    static void warmUpOcr(Context c) {
+        try {
+            // The official way to request an on-demand Play services module right away.
+            ModuleInstall.getClient(c.getApplicationContext())
+                    .installModules(ModuleInstallRequest.newBuilder().addApi(ocr()).build());
+        } catch (Throwable ignored) {
+            // Older Play services: the first real read triggers the download instead.
+        }
         new Thread(() -> {
             Bitmap b = null;
             try {

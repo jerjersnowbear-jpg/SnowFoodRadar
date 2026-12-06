@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(0xFF0E1A21);
         root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
-        MediaWork.warmUpOcr();
+        MediaWork.warmUpOcr(this);
         applyInsets(root);
 
         WebSettings s = web.getSettings();
