@@ -136,6 +136,26 @@ function streetParts(value) {
   const last=suffix+1+( ['n','s','e','w','ne','nw','se','sw'].includes(t[suffix+1])?1:0);
   return {n,street:t.slice(0,last).join(' ')};
 }
+// Parse a US address with an optional suite or mall label, retaining source evidence.
+export function sourceAddress(text) {
+  const raw=String(text||'').trim();
+  const match=raw.match(/\b(\d{1,6}[a-z]?\s+[^,\n]{1,100}?\s(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|court|ct|place|pl|terrace|ter|circle|cir|highway|hwy|parkway|pkwy|way|pike|trail|tr|loop)\b\.?(?:\s+(?:NW|NE|SW|SE|N|S|E|W)\b)?)([^,\n]*),\s*([^\n]{2,180}?)\s*,\s*([A-Z]{2})\s*,?\s*(\d{5})(?:-\d{4})?\b/i);
+  if(!match)return null;
+  const region=match[4].toUpperCase();
+  if(!Object.values(STATE_ABBR).includes(region))return null;
+  const city=match[3].split(',').map(x=>x.trim()).filter(Boolean).at(-1);
+  if(!city||!/^[\p{L} .'-]+$/u.test(city))return null;
+  const street=match[1].trim(),unit=match[2].trim();
+  if(!streetParts(street).street)return null;
+  return {street,unit,city,region,zip:match[5],country:'US',address:[(street+' '+unit).trim(),city,region+' '+match[5]].join(', '),query:[street,city,region+' '+match[5]].join(', ')};
+}
+export function exactSourceAddress(a,p) {
+  if(!a||!validPlaceCoords(p)||!p.city||!p.region)return false;
+  if(p.country&&!['us','usa','unitedstates'].includes(norm(p.country)))return false;
+  if(norm(a.city)!==norm(p.city)||norm(a.region)!==norm(stateAbbr(p.region)))return false;
+  const zip=String(p.address||'').match(/\b\d{5}(?:-\d{4})?\b/g)?.at(-1)?.slice(0,5);
+  return zip===a.zip&&addressMatches(a.query,p);
+}
 export function streetMentioned(street,text) {
   const p=streetParts(street);
   if(!p.street) return false;
@@ -168,7 +188,8 @@ export function scoreCandidate(want, place, ctx = {}) {
   if (city && place.lat != null) {
     const d = haversine(city, place);
     const cityHit = norm(place.city) === norm(city.name) || (city.region && norm(stateAbbr(place.region)) === norm(city.region) && d < 60000);
-    if (cityHit || d < 25000) { score += 0.14; reasons.push('right city'); }
+    if (norm(place.city)===norm(city.name) && (!city.region || norm(stateAbbr(place.region))===norm(city.region))) { score += 0.14; reasons.push('right city'); }
+    else if (cityHit || d < 25000) { score += 0.05; reasons.push('near named city'); }
     else if (d < 80000) score += 0.05;
     else if (d > 200000) { score -= 0.35; reasons.push('far from ' + city.name); }
   } else if (ctx.userLoc && place.lat != null) {

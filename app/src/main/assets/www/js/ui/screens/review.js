@@ -4,7 +4,7 @@
 import { $, esc, icon, openSheet, updateSheet, closeSheet, toast, promptDialog, dialog, safeImg } from '../dom.js';
 import { PLATFORMS } from '../../engine/links.js';
 import { lookupCity } from '../../data/cities.js';
-import { haversine } from '../../engine/match.js';
+import { haversine, sourceAddress, exactSourceAddress, nameSimilarity } from '../../engine/match.js';
 import { fmtDist } from '../spatial.js';
 import { mapsSearchUrl } from '../exports.js';
 import { parseInstagramOg, cleanPageText } from '../../engine/meta.js';
@@ -45,11 +45,11 @@ function refPoint(ctx, want) {
 function optionHtml(ctx, o, i, ref, origin) {
   const pct = Math.round((o.score ?? 0.5) * 100);
   const d = ref && o.lat != null ? haversine(ref, o) : null;
-  const kind = o.isFood ? '' : ' · not tagged as food';
+  const kind = o.kind==='address' ? ' · address only' : o.isFood ? '' : ' · not tagged as food';
   return `<button class="option ${o.isFood ? 'food' : ''}" data-act="choose-option" data-src="${origin}" data-i="${i}">
     <div class="score" style="--p:${pct}"><span>${pct}</span></div>
     <div class="grow">
-      <b class="ell" style="display:block">${esc(o.name || 'Unnamed place')}</b>
+      <b class="ell" style="display:block">${esc(o.name || 'Unnamed place')}${o.kind==='address'?' · use this address':''}</b>
       <div class="small muted ell">${esc(o.address || [o.city, o.region].filter(Boolean).join(', '))}</div>
       <div class="why">${esc([d != null ? fmtDist(d, ctx.store.settings.units) + (ref === ctx.state.loc ? ' from you' : ' from city center') : '', (o.reasons || []).join(', ')].filter(Boolean).join(' · ') + kind)}</div>
     </div>
@@ -63,7 +63,9 @@ function html(ctx, s, idx, extra) {
   const pl = PLATFORMS[s.platform] || PLATFORMS.web;
   const thumb = safeImg(s.thumb);
   const evidence = want.evidence || s.caption || s.hint || s.ocr || '';
-  const opts = r.options || [];
+  const tag=sourceAddress(s.location);
+  const addr=sourceAddress(want.address)||(tag&&nameSimilarity(want.name,String(s.location||'').split(',')[0])>=0.9?tag:null);
+  const opts=(r.options||[]).map((o,i)=>({...o,originalIndex:i})).filter(o=>o.kind==='address'||(o.isFood&&o.score>=0.55&&nameSimilarity(want.name,o.name)>=0.68&&!(o.reasons||[]).some(r=>/conflict|invalid coordinates/i.test(r))&&(!addr||exactSourceAddress(addr,o))));
   return `
   <div class="kicker">${s.review.length > 1 ? `Check ${idx + 1} of ${s.review.length}` : 'Quick check'}</div>
   <h2 style="margin:4px 0 12px">${want.name ? `Which “${esc(want.name)}” is it?` : 'Which restaurant is this?'}</h2>
@@ -78,12 +80,13 @@ function html(ctx, s, idx, extra) {
   <div class="small muted" style="margin:12px 0">${esc(r.why ? 'Why I asked: ' + r.why + '.' : '')} ${want.city ? `Looking around <b>${esc([want.city, want.region].filter(Boolean).join(', '))}</b>.` : ''} ${s.analysis?.by === 'ai' ? 'Read by AI.' : ''}</div>
 
   ${opts.length || extra.length ? `<div class="section-h"><h3>Tap the right one</h3></div>` : `<div class="card small muted">No match in OpenStreetMap yet. Search a different spelling, use Google Maps, or drop the pin yourself.</div>`}
-  ${opts.map((o, i) => optionHtml(ctx, o, i, ref, 'opt')).join('')}
+  ${(addr?.address||want.address)?`<div class="card small" style="margin-bottom:10px"><b>Address from the post</b><div class="selectable">${esc(addr?.address||want.address)}</div><button class="btn small" data-act="review-retry-address" style="margin-top:8px">Retry address lookup</button></div>`:''}
+  ${opts.map((o) => optionHtml(ctx, o, o.originalIndex, ref, 'opt')).join('')}
   ${extra.map((o, i) => optionHtml(ctx, o, i, ref, 'extra')).join('')}
 
   <div class="section">
-    <label class="lbl" for="review-q">Search by name</label>
-    <div class="add-bar"><input id="review-q" class="field selectable" value="${esc([want.name, want.city].filter(Boolean).join(' '))}" placeholder="Restaurant name and city" enterkeyhint="search"><button class="btn" data-act="review-search">${icon('search')}</button></div>
+    <label class="lbl" for="review-q">Search by name or address</label>
+    <div class="add-bar"><input id="review-q" class="field selectable" value="${esc([want.name, addr?.query || want.address || want.city].filter(Boolean).join(' '))}" placeholder="Restaurant name and city" enterkeyhint="search"><button class="btn" data-act="review-search">${icon('search')}</button></div>
     ${s.url && ['instagram', 'facebook', 'tiktok', 'youtube', 'web'].includes(s.platform) ? `<button class="btn block" style="margin-top:10px" data-act="review-read-post">${icon('play')} Read it from the post</button>
     <div class="tiny dim" style="margin-top:6px">Opens the post inside SnowFood Radar. Sign in there if Instagram or Facebook asks, then tap <b>Use this page</b>.</div>` : ''}
     <div class="add-tools" style="margin-top:10px">
@@ -110,6 +113,7 @@ function afterPin(ctx, place) {
 }
 
 export const reviewActions = {
+  'review-retry-address'(ctx) {const {r}=current(ctx);if(!r)return;closeSheet();ctx.ingest.retry(r.sourceId);toast('Looking up the source address…');},
   'choose-option'(ctx, el) {
     const { r, item } = current(ctx);
     if (!item) return;
@@ -135,7 +139,8 @@ export const reviewActions = {
     const { r, item } = current(ctx);
     if (!r) return;
     ctx.ingest.setMapFixTarget({ sourceId: r.sourceId, reviewIndex: r.idx });
-    const near = item?.want?.city ? [item.want.city, item.want.region].filter(Boolean).join(' ') : '';
+    const tagged=sourceAddress(ctx.store.source(r.sourceId)?.location);
+    const near=item?.want?.address || (tagged&&nameSimilarity(item?.want?.name,String(ctx.store.source(r.sourceId)?.location||'').split(',')[0])>=0.9?tagged.query:'') || [item?.want?.city,item?.want?.region].filter(Boolean).join(' ');
     const go = await dialog(`<h2>Fix it with Google Maps</h2><ol class="steps" style="max-width:none"><li><i>1</i><span>Google Maps opens with a search.</span></li><li><i>2</i><span>Open the right restaurant and tap <b>Share</b>.</span></li><li><i>3</i><span>Pick <b>SnowFood Radar</b>. The pin lands in the exact spot and this check is done.</span></li></ol>`,
       { actions: [{ label: 'Cancel', value: false, kind: 'ghost' }, { label: 'Open Google Maps', value: true, kind: 'primary' }] });
     if (go) ctx.native.openExternal(mapsSearchUrl(item?.want?.name || $('#review-q')?.value || '', near));

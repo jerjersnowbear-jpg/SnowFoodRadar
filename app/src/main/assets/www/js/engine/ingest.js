@@ -4,7 +4,7 @@
 import { findUrls, platformOf, contentKey, canonicalUrl, isShortLink, parseMapUrl, parseMapShareText } from './links.js';
 import { fetchPostMeta, BROWSER_UA, isWallText } from './meta.js';
 import { analyzeText, normalizeSpaces } from './extract.js';
-import { decide, findSamePlace, haversine, nameSimilarity, addressMatches, validPlaceCoords } from './match.js';
+import { decide, findSamePlace, haversine, nameSimilarity, addressMatches, validPlaceCoords, sourceAddress, exactSourceAddress } from './match.js';
 import { CITIES, cityLabel } from '../data/cities.js';
 import { emojiFor } from '../data/food.js';
 
@@ -305,23 +305,34 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   async function locate(want, ctx, source) {
     // Never auto-pin a home recipe: it names a restaurant without being a visit there.
     const auto = store.settings.autoPin && !ctx.recipe;
-    const scored = await geo.findRestaurant(want, ctx);
-    const d = decide(scored);
-    if (ctx.recipe) d.why = 'This looks like a home recipe, not a visit. Pin it anyway?';
-    if (d.auto && auto) {
-      const p = pin(d.best.place, want, source.id, { by: 'osm', score: Math.round(d.best.score * 100) / 100, why: d.why });
-      return { placeId: p.id };
+    const tagged=sourceAddress(source.location);
+    const tagName=String(source.location||'').split(',')[0].trim();
+    const own=sourceAddress(want.address);
+    const sourceTag=tagged&&nameSimilarity(want.name,tagName)>=0.9?tagged:null;
+    const addr=sourceTag||own;
+    if(addr){want={...want,address:addr.address,city:addr.city,region:addr.region,country:addr.country};}
+    let scored=[];
+    try{scored=await geo.findRestaurant(want,ctx);}catch(e){if(!addr)throw e;}
+    const d=decide(scored);
+    if(ctx.recipe)d.why='This looks like a home recipe, not a visit. Pin it anyway?';
+    if(d.auto&&auto&&(!addr||exactSourceAddress(addr,d.best.place))){
+      const p=pin(d.best.place,want,source.id,{by:'osm',score:Math.round(d.best.score*100)/100,why:d.why});
+      return {placeId:p.id};
     }
-    if (want.address && (!d.best || !d.best.place.isFood || d.best.sim < 0.68)) {
-      const addr = await geo.findAddress(want.address, ctx);
-      if (addr) {
-        const option = { place: { ...addr, name: want.name, isFood: true, kind: 'address' }, score: 0.75, sim: 1, reasons: ['street address from the post'] };
-        d.list.unshift(option);
-      }
+    let options=d.list.filter(o=>!o.conflict&&o.place.isFood&&o.sim>=0.68&&o.score>=0.55&&(!addr||exactSourceAddress(addr,o.place)));
+    // Similar but conflicting names must never prevent exact-address lookup.
+    if(addr&&!options.length&&geo.resolveSourceAddress){
+      const p=await geo.resolveSourceAddress(addr);
+      if(p){
+        options=[{place:{...p,name:want.name},score:0.75,sim:1,reasons:['Exact street address from source','Business listing not verified',p.precision==='interpolated'?'Approximate street position (US Census)':'Address location, not verified storefront']}];
+        d.why='Found the street address from the post; confirm the address-based pin';
+      }else d.why='The post supplies a complete address, but its coordinates could not be verified';
+    }else if(want.address&&!addr&&!options.length&&geo.findAddress){
+      const p=await geo.findAddress(want.address,ctx);
+      if(p&&validPlaceCoords(p))options=[{place:{...p,name:want.name,osm:'',kind:'address',isFood:false},score:0.65,sim:1,reasons:['Street address from post; business not verified']}];
     }
-    // Schools, offices and streets that share a word with the name are noise in the picker.
-    const options = d.list.filter((o) => o.place.isFood || o.sim >= 0.8 || o.place.kind === 'address');
-    return { review: { want: stripRefs(want), options: options.slice(0, 6).map(slimOption), why: d.why } };
+    if(ctx.recipe)d.why='This looks like a home recipe, not a visit. Pin it anyway?';
+    return {review:{want:stripRefs(want),options:options.slice(0,6).map(slimOption),why:d.why}};
   }
 
   function slimBranch(pl) {
@@ -343,7 +354,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       city: place.city || want.city || '', region: place.region || want.region || '', country: place.country || want.country || '',
       osm: place.osm || '', kind: place.kind || '',
       cuisine: want.cuisine || null, cuisineText: want.cuisineText || '', emoji: emojiFor(want.cuisine || want.cuisineText),
-      price: want.price || '', status: 'want', match,
+      price: want.price || '', status: 'want', match: {...match,...(place.addressProvider?{addressProvider:place.addressProvider,precision:place.precision}: {})},
     });
     store.link(p.id, sourceId, want.dishes || []);
     return p;
@@ -451,5 +462,5 @@ function stripRefs(w) {
 
 function slimOption(o) {
   const p = o.place;
-  return { name: p.name, lat: p.lat, lng: p.lng, address: p.address, city: p.city, region: p.region, country: p.country, osm: p.osm, kind: p.kind, isFood: p.isFood, score: Math.round(o.score * 100) / 100, reasons: o.reasons || [] };
+  return { name: p.name, lat: p.lat, lng: p.lng, address: p.address, city: p.city, region: p.region, country: p.country, osm: p.osm, kind: p.kind, isFood: p.isFood, precision:p.precision, addressProvider:p.addressProvider, score: Math.round(o.score * 100) / 100, reasons: o.reasons || [] };
 }

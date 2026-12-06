@@ -1,3 +1,4 @@
+import { sourceAddress } from './match.js';
 // Free, offline understanding of a food post: finds restaurant name candidates,
 // the city, dishes and cuisine from captions, shared text and on-screen text.
 // Every candidate keeps the line that produced it so the user can see why.
@@ -111,7 +112,9 @@ function splitNameAndPlace(text) {
   const whole = lookupCity(parts[0], parts[1] && /^[A-Z]{2}$/.test(parts[1]) ? parts[1] : '');
   if (whole && parts.length <= 2) return { name: '', city: whole, region, address: '' };
   if (street && street.index === 0) name = '';
-  return { name: cleanName(name), city, region, address: street ? normalizeSpaces(street[0]) : '' };
+  const full=sourceAddress(t);
+  if(full){city=lookupCity(full.city,full.region)||city;region=full.region;}
+  return { name: cleanName(name), city, region, address: full?.address || (street ? normalizeSpaces(street[0]) : '') };
 }
 
 // Recipe steps ("2. Heat oil in a skillet") are numbered too, but they are instructions, not places.

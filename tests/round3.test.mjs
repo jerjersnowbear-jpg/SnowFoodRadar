@@ -14,7 +14,7 @@ const { tiktokPoi, parseTikTokHtml, isWallText, fetchPostMeta } = await import(`
 const feat = (name, lat, lng, p = {}) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] },
   properties: { name, osm_type: 'N', osm_id: Math.round(Math.abs(lat * 1e5 + lng * 1e2)), osm_key: 'amenity', osm_value: 'fast_food', city: 'Washington', state: 'District of Columbia', countrycode: 'US', ...p } });
 const BENS = [
-  feat("Ben's Chili Bowl", 38.91696, -77.02874, { street: 'U Street Northwest', housenumber: '1213' }),
+  feat("Ben's Chili Bowl", 38.91696, -77.02874, { street: 'U Street Northwest', housenumber: '1213', postcode:'20009' }),
   feat("Ben's Chili Bowl", 38.9007, -77.0187, { street: 'Mount Vernon Place Northwest', housenumber: '801' }),
   feat("Ben's Chili Bowl", 38.9001, -76.9926, { street: 'H Street Northeast', housenumber: '1003' }),
 ];
@@ -138,7 +138,7 @@ test('conflicting tagged address requires review rather than an earlier guess', 
   assert.equal(tony.status, 'review', JSON.stringify(tony.review));
   assert.equal(tony.thumbRemote, 'https://p16.tiktokcdn.com/c.jpeg');
   assert.equal(store.db.places.length,0);
-  assert.ok(tony.review.some(r=>r.options.some(o=>/H Street/.test(o.address))));
+  assert.ok(tony.review.every(r=>r.options.every(o=>!/1003 H Street/.test(o.address))), 'conflicting house number must not be offered');
   await ingest.handleShare({ text: 'https://www.tiktok.com/@bilal/video/7601262793374829845' });
   await idle();
   assert.equal(store.db.places.length,0);

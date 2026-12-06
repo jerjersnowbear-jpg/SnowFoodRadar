@@ -1,3 +1,10 @@
+## 0.6.1 (candidate)
+
+- Address-first recovery for complete source location tags, including suite and mall addresses.
+- Hide conflicting and irrelevant automatic suggestions, including outdated review cards.
+- Independent US Census street-address fallback, labeled approximate and requiring confirmation when the business listing is unverified.
+- Retry source address and prefill full-address map searches.
+
 ## 0.6.0 (development candidate)
 
 - Require unique complete source address and locality for automatic pinning; preserve ambiguous candidates in review.

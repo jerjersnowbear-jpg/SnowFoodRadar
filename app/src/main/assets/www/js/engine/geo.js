@@ -3,7 +3,7 @@
 // least one second apart to stay well inside the public server's fair-use terms.
 
 import { APP_UA } from './meta.js';
-import { featureToPlace, scoreCandidate, addressMatches, validPlaceCoords } from './match.js';
+import { featureToPlace, scoreCandidate, addressMatches, validPlaceCoords, exactSourceAddress, haversine } from './match.js';
 import { lookupCity } from '../data/cities.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -89,6 +89,34 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
     return matches.length===1?matches[0]:null;
   }
 
+  // Street lookup independent of the restaurant's presence in a POI database.
+  async function resolveSourceAddress(a) {
+    if(!a || settings().placeSearch==='off')return null;
+    const city=lookupCity(a.city,a.region);
+    let hits=[];
+    try {
+      const res=await search(a.query,{lat:city?.lat,lng:city?.lng,limit:10,zoom:13});
+      hits=res.filter(p=>exactSourceAddress(a,p));
+    }catch{/* independent address fallback below */}
+    if(hits.length){
+      if(hits.some(p=>haversine(p,hits[0])>100))return null;
+      const p=hits.find(p=>p.kind==='place:house'||p.kind.startsWith('building:'))||hits[0];
+      return {...p,osm:'',address:a.address,kind:'address',addressProvider:'Photon',precision:'address',isFood:false};
+    }
+    // US Census coordinates are interpolated. Never claim storefront verification.
+    const url='https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?'+new URLSearchParams({address:a.query,benchmark:'Public_AR_Current',format:'json'});
+    try{
+      const now=Date.now(),wait=Math.max(0,nextSlot-now);nextSlot=Math.max(now,nextSlot)+spacingMs;if(wait)await sleep(wait);
+      const r=await http({url,headers:{'User-Agent':APP_UA,Accept:'application/json'},timeoutMs:15000});
+      if(!r?.ok)return null;
+      const matches=JSON.parse(r.body)?.result?.addressMatches;
+      if(!Array.isArray(matches))return null;
+      const candidates=matches.map(m=>({name:a.street,lat:m.coordinates?.y,lng:m.coordinates?.x,address:m.matchedAddress,street:String(m.matchedAddress||'').split(',')[0],city:m.addressComponents?.city,region:m.addressComponents?.state,country:'US',osm:'',kind:'address',isFood:false,addressProvider:'US Census',precision:'interpolated'})).filter(p=>exactSourceAddress(a,p));
+      if(!candidates.length||candidates.some(p=>haversine(p,candidates[0])>100))return null;
+      return {...candidates[0],address:a.address};
+    }catch{return null;}
+  }
+
   // Free-form search for the review screen and road trips (towns, addresses, places).
   async function lookup(q, near) {
     const c = lookupCity(q);
@@ -96,5 +124,5 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
     return search(q, { lat: near?.lat, lng: near?.lng, limit: 8, zoom: 10 });
   }
 
-  return { search, reverse, findRestaurant, findAddress, lookup };
+  return { search, reverse, findRestaurant, findAddress, resolveSourceAddress, lookup };
 }
