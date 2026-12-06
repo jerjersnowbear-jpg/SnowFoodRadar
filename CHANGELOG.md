@@ -1,3 +1,10 @@
+## 0.6.4 (candidate)
+
+- Add Maryland iMAP address-point resolution and a narrowly scoped Pasadena Ritchie Highway alias.
+- Retry verified street spelling variants through Photon and Census; reject centroid, wrong house number, ZIP and locality matches.
+- Open accepted addresses directly in Google Maps even when coordinates are unavailable.
+- Label address-only and interpolated map locations in restaurant details.
+
 ## 0.6.3 (candidate)
 
 - Select Use this address directly from an extracted complete source address.

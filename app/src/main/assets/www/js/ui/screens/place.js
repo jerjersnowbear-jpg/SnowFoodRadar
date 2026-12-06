@@ -71,6 +71,7 @@ function html(ctx, p) {
     <button data-act="share-place">${icon('share')}Share</button>
     <button data-act="edit-place">${icon('edit')}Edit</button>
   </div>
+  ${p.match?.precision?`<div class="branch-note">${icon('pin')}<span class="grow">${esc(p.match.precision==='interpolated'?'Approximate street location':'Address location, not a verified storefront')} · ${esc(p.match.addressProvider||'Address lookup')}</span></div>`:''}
   ${p.match?.branchGuess ? `<div class="branch-note">${icon('pin')}<span class="grow">Older automatic branch guess. Verify this address and its linked videos before traveling.</span></div>` : ''}
   ${p.branches && p.branches.length ? `<div class="branch-note">${icon('pin')}<span class="grow">One of ${p.branches.length + 1} locations with this name. Not the one from the video?</span><button class="btn small" data-act="change-branch">Change</button></div>` : ''}
 

@@ -158,12 +158,24 @@ export function sourceAddress(text) {
   if(!streetParts(street).street)return null;
   return {street,unit,city,region,zip:match[5],country:'US',address:[(street+' '+unit).trim(),city,region+' '+match[5]].join(', '),query:[street,city,region+' '+match[5]].join(', ')};
 }
+// Only documented, geographically scoped street aliases. Never remove arbitrary
+// street words, directions, or suffixes to force a match.
+export function addressQueryVariants(a) {
+  if(!a)return [];
+  const queries=[a.query];
+  if(a.region==='MD'&&/^21122$/.test(a.zip)&&norm(a.city)==='pasadena'){
+    const street=a.street.replace(/\bGovernor\s+Ritchie\b/i,'Ritchie');
+    const alt=street===a.street?a.street.replace(/\bRitchie\b/i,'Governor Ritchie'):street;
+    if(alt!==a.street)queries.push([alt,a.city,a.region+' '+a.zip].join(', '));
+  }
+  return [...new Set(queries)];
+}
 export function exactSourceAddress(a,p) {
   if(!a||!validPlaceCoords(p)||!p.city||!p.region)return false;
   if(p.country&&!['us','usa','unitedstates'].includes(norm(p.country)))return false;
   if(norm(a.city)!==norm(p.city)||norm(a.region)!==norm(stateAbbr(p.region)))return false;
   const zip=String(p.address||'').match(/\b\d{5}(?:-\d{4})?\b/g)?.at(-1)?.slice(0,5);
-  return zip===a.zip&&addressMatches(a.query,p);
+  return zip===a.zip&&addressQueryVariants(a).some(q=>addressMatches(q,p));
 }
 export function streetMentioned(street,text) {
   const p=streetParts(street);

@@ -3,7 +3,7 @@
 // least one second apart to stay well inside the public server's fair-use terms.
 
 import { APP_UA } from './meta.js';
-import { featureToPlace, scoreCandidate, addressMatches, validPlaceCoords, exactSourceAddress, haversine } from './match.js';
+import { featureToPlace, scoreCandidate, addressMatches, validPlaceCoords, exactSourceAddress, haversine, addressQueryVariants } from './match.js';
 import { lookupCity } from '../data/cities.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -89,32 +89,59 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
     return matches.length===1?matches[0]:null;
   }
 
-  // Street lookup independent of the restaurant's presence in a POI database.
+  // Resolve a source address independently of business listings. No API keys.
+  // Every provider must return the actual house number, street, city, state,
+  // ZIP and coordinates. Never substitute a ZIP or city centroid.
   async function resolveSourceAddress(a) {
     if(!a || settings().placeSearch==='off')return null;
-    const city=lookupCity(a.city,a.region);
-    let hits=[];
-    try {
-      const res=await search(a.query,{lat:city?.lat,lng:city?.lng,limit:10,zoom:13});
-      hits=res.filter(p=>exactSourceAddress(a,p));
-    }catch{/* independent address fallback below */}
-    if(hits.length){
-      if(hits.some(p=>haversine(p,hits[0])>100))return null;
-      const p=hits.find(p=>p.kind==='place:house'||p.kind.startsWith('building:'))||hits[0];
-      return {...p,osm:'',address:a.address,kind:'address',addressProvider:'Photon',precision:'address',isFood:false};
-    }
-    // US Census coordinates are interpolated. Never claim storefront verification.
-    const url='https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?'+new URLSearchParams({address:a.query,benchmark:'Public_AR_Current',format:'json'});
-    try{
+    const city=lookupCity(a.city,a.region), queries=addressQueryVariants(a);
+    const select=hits=>{
+      if(!hits.length||hits.some(p=>haversine(p,hits[0])>100))return null;
+      return hits[0];
+    };
+    const finish=(p,provider,precision)=>({...p,osm:'',address:a.address,kind:'address',addressProvider:provider,precision,isFood:false});
+    const getJson=async url=>{
       const now=Date.now(),wait=Math.max(0,nextSlot-now);nextSlot=Math.max(now,nextSlot)+spacingMs;if(wait)await sleep(wait);
       const r=await http({url,headers:{'User-Agent':APP_UA,Accept:'application/json'},timeoutMs:15000});
-      if(!r?.ok)return null;
-      const matches=JSON.parse(r.body)?.result?.addressMatches;
-      if(!Array.isArray(matches))return null;
-      const candidates=matches.map(m=>({name:a.street,lat:m.coordinates?.y,lng:m.coordinates?.x,address:m.matchedAddress,street:String(m.matchedAddress||'').split(',')[0],city:m.addressComponents?.city,region:m.addressComponents?.state,country:'US',osm:'',kind:'address',isFood:false,addressProvider:'US Census',precision:'interpolated'})).filter(p=>exactSourceAddress(a,p));
-      if(!candidates.length||candidates.some(p=>haversine(p,candidates[0])>100))return null;
-      return {...candidates[0],address:a.address};
-    }catch{return null;}
+      if(!r?.ok)throw Error('Address provider unavailable');
+      return JSON.parse(r.body);
+    };
+    // A state address-point locator can outperform incomplete OSM business data.
+    // Only point/subaddress candidates with full matching evidence are accepted.
+    if(a.region==='MD'){
+      for(const q of queries){
+        try{
+          const url='https://mdgeodata.md.gov/imap/rest/services/GeocodeServices/MD_MultiroleLocator/GeocodeServer/findAddressCandidates?'+new URLSearchParams({SingleLine:q,f:'json',outSR:'4326',outFields:'Addr_type,AddNum,StAddr,City,Region,RegionAbbr,Postal',maxLocations:'5'});
+          const data=await getJson(url);
+          const hits=(Array.isArray(data.candidates)?data.candidates:[]).filter(c=>c.score>=95&&['PointAddress','Subaddress'].includes(c.attributes?.Addr_type)).map(c=>{
+            const t=c.attributes;
+            return {name:a.street,lat:c.location?.y,lng:c.location?.x,street:t.StAddr||String(c.address||'').split(',')[0],housenumber:t.AddNum,address:[t.StAddr||String(c.address||'').split(',')[0],t.City,[t.RegionAbbr||t.Region,t.Postal].filter(Boolean).join(' ')].filter(Boolean).join(', '),city:t.City,region:t.RegionAbbr||t.Region,country:'US',kind:'address'};
+          }).filter(p=>exactSourceAddress(a,p));
+          const p=select(hits);
+          if(p)return finish(p,'Maryland iMAP','address-point');
+        }catch{/* try next spelling/provider */}
+      }
+    }
+    for(const q of queries){
+      try{
+        const res=await search(q,{lat:city?.lat,lng:city?.lng,limit:10,zoom:13});
+        const hits=res.filter(p=>exactSourceAddress(a,p));
+        const p=select(hits);
+        if(p)return finish(hits.find(p=>p.kind==='place:house'||p.kind.startsWith('building:'))||p,'Photon','address');
+      }catch{/* try next spelling/provider */}
+    }
+    // US Census coordinates are interpolated, not storefront verification.
+    for(const q of queries){
+      try{
+        const data=await getJson('https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?'+new URLSearchParams({address:q,benchmark:'Public_AR_Current',format:'json'}));
+        const matches=data?.result?.addressMatches;
+        if(!Array.isArray(matches))continue;
+        const hits=matches.map(m=>({name:a.street,lat:m.coordinates?.y,lng:m.coordinates?.x,address:m.matchedAddress,street:String(m.matchedAddress||'').split(',')[0],city:m.addressComponents?.city,region:m.addressComponents?.state,country:'US',kind:'address'})).filter(p=>exactSourceAddress(a,p));
+        const p=select(hits);
+        if(p)return finish(p,'US Census','interpolated');
+      }catch{/* try next spelling */}
+    }
+    return null;
   }
 
   // Free-form search for the review screen and road trips (towns, addresses, places).
