@@ -155,8 +155,39 @@ final class MediaWork {
     }
 
     static String ocrBitmap(Bitmap bmp) throws Exception {
-        Text t = Tasks.await(ocr().process(InputImage.fromBitmap(bmp, 0)), 20, TimeUnit.SECONDS);
-        return t == null ? "" : t.getText();
+        // On a sideloaded install, Google Play services fetches the text reader the first time it is
+        // used and answers "waiting for the module to be downloaded" until it arrives. Wait for it.
+        long until = System.currentTimeMillis() + 45_000;
+        while (true) {
+            try {
+                Text t = Tasks.await(ocr().process(InputImage.fromBitmap(bmp, 0)), 20, TimeUnit.SECONDS);
+                return t == null ? "" : t.getText();
+            } catch (Exception e) {
+                if (!moduleDownloading(e) || System.currentTimeMillis() > until) throw e;
+                Thread.sleep(3000);
+            }
+        }
+    }
+
+    private static boolean moduleDownloading(Throwable e) {
+        for (Throwable x = e; x != null; x = x.getCause()) {
+            String m = String.valueOf(x.getMessage()).toLowerCase(Locale.US);
+            if (m.contains("optional module") || m.contains("to be downloaded")) return true;
+        }
+        return false;
+    }
+
+    /** Ask for the text reader at startup so it is downloaded before the first share needs it. */
+    static void warmUpOcr() {
+        new Thread(() -> {
+            Bitmap b = null;
+            try {
+                b = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
+                Tasks.await(ocr().process(InputImage.fromBitmap(b, 0)), 20, TimeUnit.SECONDS);
+            } catch (Throwable ignored) {
+                // Not ready yet; the first real read waits for it.
+            } finally { if (b != null) b.recycle(); }
+        }, "ocr-warmup").start();
     }
 
     static String ocrBytes(byte[] data) throws Exception {
