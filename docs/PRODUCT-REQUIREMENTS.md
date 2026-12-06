@@ -33,7 +33,7 @@ External services remain optional where possible. Public social media posts may 
 
 - All targeted and existing regression tests pass with the intended new behavior.
 - Android build and emulator smoke tests pass.
-- Verify original signing certificate before replacing an existing installation.
-- Do not remove the current signing fallback until private-key continuity has been established; do not use the public shared fallback for a production security claim.
+- Private signing only for releases; verify the approved private certificate on every candidate. The owner authorized a one-time backup/reinstall/restore transition from the legacy shared key on December 6, 2026.
+- No claim of in-place upgrade compatibility for legacy installations. Keep old backups and require passing validation before recommending migration.
 - Preserve existing restaurant and source data on update. Back up before device tests.
 - No mandatory API charges, external synchronization or account creation introduced.

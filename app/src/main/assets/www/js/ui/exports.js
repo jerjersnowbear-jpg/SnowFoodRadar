@@ -15,6 +15,15 @@ export function backupJson(db, appInfo) {
 export function parseBackup(text) {
   const j = JSON.parse(text);
   if (!j || !Array.isArray(j.places) || !Array.isArray(j.sources)) throw new Error('This is not a SnowFood Radar backup');
+  if(j.schema != null && (!Number.isInteger(j.schema)||j.schema<1||j.schema>5))throw new Error('Unsupported backup schema');
+  for(const [label,items] of [['restaurant',j.places],['source',j.sources],['list',j.lists||[]]]){
+    if(!Array.isArray(items))throw new Error('Invalid '+label+' records');
+    const ids=new Set();
+    for(const item of items){
+      if(!item||typeof item.id!=='string'||!item.id.trim()||ids.has(item.id))throw new Error('Invalid or duplicate '+label+' ID');
+      ids.add(item.id);
+    }
+  }
   return j;
 }
 

@@ -12,31 +12,33 @@ android {
         versionName '0.6.0'
     }
 
-    // One fixed key for every build so each new APK installs over the last one.
-    // CI decodes your private key from the SFR_KEYSTORE_B64 / SFR_KEYSTORE_PASSWORD
-    // repository secrets. Without them it falls back to the old shared key.
+    // Release signing is private-key only. Debug builds use Android's debug key.
     def privateKeystore = System.getenv('SFR_KEYSTORE')
+    def privatePassword = System.getenv('SFR_KEYSTORE_PASSWORD')
     signingConfigs {
-        shared {
-            if (privateKeystore) {
+        privateRelease {
+            if (privateKeystore && privatePassword) {
                 storeFile file(privateKeystore)
-                storePassword System.getenv('SFR_KEYSTORE_PASSWORD')
+                storePassword privatePassword
                 keyAlias 'snowfood'
-                keyPassword System.getenv('SFR_KEYSTORE_PASSWORD')
-            } else {
-                storeFile rootProject.file('keystore/snowfood-shared.jks')
-                storePassword 'snowfood'
-                keyAlias 'snowfood'
-                keyPassword 'snowfood'
+                keyPassword privatePassword
             }
         }
     }
-
     buildTypes {
-        debug { signingConfig signingConfigs.shared }
         release {
             minifyEnabled false
-            signingConfig signingConfigs.shared
+            signingConfig signingConfigs.privateRelease
+        }
+    }
+    // Explicitly reject release tasks without private signing configuration.
+    tasks.configureEach { task ->
+        if (task.name == 'validateSigningRelease' || task.name == 'packageRelease') {
+            task.doFirst {
+                if (!privateKeystore || !privatePassword) {
+                    throw new GradleException('Private signing key is required for release builds')
+                }
+            }
         }
     }
 

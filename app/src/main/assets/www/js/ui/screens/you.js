@@ -195,8 +195,15 @@ export const youActions = {
     try { data = parseBackup(r.text); } catch (e) { toast(String(e.message || e)); return; }
     const how = await dialog(`<h2>Restore backup</h2><p class="muted">${data.places.length} spots and ${data.sources.length} videos in this file.</p><p class="small muted"><b>Merge</b> adds anything missing. <b>Replace</b> swaps your current map for the backup.</p>`,
       { actions: [{ label: 'Cancel', value: null, kind: 'ghost' }, { label: 'Replace', value: 'replace', kind: 'danger' }, { label: 'Merge', value: 'merge', kind: 'primary' }] });
-    if (how === 'merge') toast(`Added ${ctx.store.mergeBackup(data)} items`);
-    else if (how === 'replace') { ctx.store.replaceAll(data); toast('Backup restored'); }
+    if (!how) return;
+    if (ctx.ingest.busy) { toast('Finish processing posts before restoring'); return; }
+    if (how === 'replace' && !(await confirmDialog('Replace your saved map?', 'Make a separate JSON backup of this map first. Restore will replace its records.', 'Replace', 'danger'))) return;
+    if (ctx.ingest.busy) { toast('Finish processing posts before restoring'); return; }
+    try {
+      if (how === 'merge') toast(`Added ${ctx.store.mergeBackup(data)} items`);
+      else if (how === 'replace') { ctx.store.replaceAll(data); toast(`Restored ${ctx.store.db.places.length} spots and ${ctx.store.db.sources.length} videos`); }
+      ctx.ingest.resumePending();
+    } catch(e) { toast(String(e.message||e),6000); }
   },
   'clear-samples'(ctx) { toast(`Removed ${clearSamples(ctx.store)} sample spots`); },
   async 'erase-all'(ctx) {

@@ -58,19 +58,19 @@ jobs:
           printf '%s' "$KS_B64" | base64 -d > "$SFR_KEYSTORE"
           unset KS_B64
           gradle --no-daemon :app:assembleRelease :app:assembleDebug
-      - name: Validate signature and upgrade certificate
+      - name: Validate signature and approved private certificate
         run: |
           set -euo pipefail
-          expected=5054f883855c79d717655d78c8c47af260d15109c6603c7abda5afb88294945c
+          expected=6fefc6aa8b578da6c47c92a40ab250688537437517e691183720dc23715022d2
           signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           apk=app/build/outputs/apk/release/app-release.apk
           "$signer" verify --verbose --print-certs "$apk" | tee signing-verification.txt
           actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' signing-verification.txt | tr '[:upper:]' '[:lower:]' | tr -d ':\r')
           if [ "$actual" != "$expected" ]; then
-            echo "::error::Signing certificate does not match the uploaded v0.5.2 APK. Do not uninstall or overwrite the existing installation."
+            echo "::error::Signing certificate does not match the approved private key. Refusing candidate distribution."
             exit 1
           fi
-          echo "Signing certificate matches uploaded v0.5.2 APK." >> signing-verification.txt
+          echo "Approved private certificate verified. Legacy shared-key installations require backup, reinstall and restore." >> signing-verification.txt
       - name: Save signature report
         if: always()
         uses: actions/upload-artifact@v4
@@ -81,7 +81,7 @@ jobs:
       - name: Store signed candidate (not a public release)
         uses: actions/upload-artifact@v4
         with:
-          name: SnowFoodRadar-0.6.0-candidate
+          name: SnowFoodRadar-0.6.0-prevalidation
           path: app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -117,3 +117,16 @@ jobs:
         with:
           name: upgrade-emulator-results
           path: device-results/
+
+  validated-candidate:
+    needs: [signed-candidate, emulator]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SnowFoodRadar-0.6.0-prevalidation
+      - run: mv app-release.apk SnowFoodRadar-0.6.0.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SnowFoodRadar-0.6.0-validated-private-key
+          path: SnowFoodRadar-0.6.0.apk

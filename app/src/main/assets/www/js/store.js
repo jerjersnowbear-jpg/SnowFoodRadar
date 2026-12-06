@@ -175,9 +175,29 @@ export function createStore(native) {
     addList(name, emoji) { const l = { id: uid('l'), name, emoji: emoji || '⭐' }; db.lists.push(l); changed('lists'); return l; },
     removeList(id) { db.lists = db.lists.filter((l) => l.id !== id); for (const p of db.places) p.lists = p.lists.filter((x) => x !== id); changed('lists'); },
 
-    replaceAll(next) { db = migrate(next); changed('all'); flush(); },
+    replaceAll(next) {
+      const before=db;
+      const candidate=migrate(JSON.parse(JSON.stringify(next)));
+      // A backup does not contain app-private media files. Never queue stale tokens.
+      for(const src of candidate.sources) {
+        if(src.mediaToken) {
+          src.mediaToken=null;
+          if(src.status==='queued') {
+            src.status='review';
+            src.notes=[...(Array.isArray(src.notes)?src.notes:[]),'Local media must be shared again after restore.'];
+          }
+        }
+      }
+      db=candidate;
+      if(!flush()){db=before;throw new Error('Restore could not be saved; previous map retained in memory. Keep the original backup.');}
+      for(const l of listeners){try{l('all');}catch(e){console.error(e);}}
+      return true;
+    },
     mergeBackup(other) {
-      const m=migrate(other);
+      const before=db;
+      db=JSON.parse(JSON.stringify(db));
+      try {
+      const m=migrate(JSON.parse(JSON.stringify(other)));
       const sourceMap=new Map(), placeMap=new Map(), listMap=new Map();
       let added=0;
       const unique=(items,prefix)=>{let id;do{id=uid(prefix);}while(items.some(x=>x.id===id));return id;};
@@ -208,7 +228,10 @@ export function createStore(native) {
       }
       for(const s of m.sources){const dest=db.sources.find(x=>x.id===sourceMap.get(s.id));if(dest)dest.placeIds=[...new Set([...dest.placeIds,...s.placeIds.map(x=>placeMap.get(x)).filter(Boolean)])];}
       repairLinks(db);
-      changed('all');flush();return added;
+      if(!flush())throw new Error('Merge could not be saved; previous map retained in memory.');
+      for(const l of listeners){try{l('all');}catch(e){console.error(e);}}
+      return added;
+      } catch(e){db=before;throw e;}
     },
     clearAll() { const settings = db.settings; db = blank(); db.settings = { ...settings }; changed('all'); flush(); },
   };
