@@ -2,7 +2,7 @@
 // Runs one item at a time so place search and AI stay within free-tier limits.
 
 import { findUrls, platformOf, contentKey, canonicalUrl, isShortLink, parseMapUrl, parseMapShareText } from './links.js';
-import { fetchPostMeta, BROWSER_UA } from './meta.js';
+import { fetchPostMeta, BROWSER_UA, isWallText } from './meta.js';
 import { analyzeText, normalizeSpaces } from './extract.js';
 import { decide, findSamePlace, haversine } from './match.js';
 import { CITIES, cityLabel } from '../data/cities.js';
@@ -231,7 +231,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
 
     if (!analysis.places.length) {
       // Only call it "not food" when we could actually read it. An unreadable post waits for help.
-      const hadText = !!(fresh.caption || fresh.pageText || ctx.ocr || fresh.location || fresh.hint);
+      const hadText = !!((fresh.caption && !isWallText(fresh.caption)) || (fresh.pageText && !isWallText(fresh.pageText)) || ctx.ocr || fresh.location || fresh.hint);
       const status = hadText && analysis.isFood < 0.15 && !fresh.hint ? 'notfood' : 'review';
       const why = hadText ? 'No restaurant name found in the post' : 'Could not read this post. Try Read it from the post, or type the name';
       store.updateSource(source.id, { status, step: '', notes, review: status === 'review' ? [{ want: { name: '', city: storedAnalysis.city, dishes: storedAnalysis.dishes }, options: [], why }] : [] });
@@ -258,8 +258,15 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       // For a single-place post, stop once a confident pin is found.
       if (pinned.length && wants.length > 1 && want.confidence < 0.5) break;
     }
-    // Low-confidence leftovers from the free reader are noise once something pinned.
-    const keepReviews = pinned.length ? reviews.filter((r) => r.want.confidence >= 0.6 || by === 'ai') : reviews;
+    // Low-confidence leftovers from the free reader are noise once something pinned, or once
+    // another name from the same post found real matches.
+    let keepReviews = pinned.length ? reviews.filter((r) => r.want.confidence >= 0.6 || by === 'ai') : reviews;
+    if (keepReviews.some((r) => r.options.length)) keepReviews = keepReviews.filter((r) => r.options.length || r.want.confidence >= 0.6 || by === 'ai');
+    // A recipe that names several things asks once, with every option together.
+    if (recipe && keepReviews.length > 1) {
+      const options = keepReviews.flatMap((r) => r.options).slice(0, 6);
+      keepReviews = [{ ...keepReviews[0], options }];
+    }
     const status = keepReviews.length ? 'review' : 'pinned';
     store.updateSource(source.id, { status, step: '', review: keepReviews, notes });
     emit({ type: 'done', id: source.id, status, placeIds: pinned });
@@ -273,7 +280,13 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const d = decide(scored);
     if (ctx.recipe) d.why = 'This looks like a home recipe, not a visit. Pin it anyway?';
     if (d.auto && auto) {
-      const p = pin(d.best.place, want, source.id, { by: 'osm', score: Math.round(d.best.score * 100) / 100, why: d.why });
+      // A chain already on the map (maybe switched to another branch): add this video to that pin.
+      if (d.branchGuess) {
+        const known = [d.best, ...d.branches].map((b) => findSamePlace(store.db.places, b.place)).find(Boolean);
+        if (known) { const p = pin(known, want, source.id, {}); return { placeId: p.id }; }
+      }
+      const p = pin(d.best.place, want, source.id, { by: 'osm', score: Math.round(d.best.score * 100) / 100, why: d.why, branchGuess: !!d.branchGuess });
+      if (d.branchGuess && !p.branches) store.updatePlace(p.id, { branches: d.branches.map((b) => slimBranch(b.place)) });
       return { placeId: p.id };
     }
     if (want.address && (!d.best || !d.best.place.isFood || d.best.sim < 0.68)) {
@@ -287,7 +300,13 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
         d.list.unshift(option);
       }
     }
-    return { review: { want: stripRefs(want), options: d.list.slice(0, 6).map(slimOption), why: d.why } };
+    // Schools, offices and streets that share a word with the name are noise in the picker.
+    const options = d.list.filter((o) => o.place.isFood || o.sim >= 0.8 || o.place.kind === 'address');
+    return { review: { want: stripRefs(want), options: options.slice(0, 6).map(slimOption), why: d.why } };
+  }
+
+  function slimBranch(pl) {
+    return { name: pl.name, address: pl.address || '', lat: pl.lat, lng: pl.lng, osm: pl.osm || '', city: pl.city || '', region: pl.region || '' };
   }
 
   function pin(place, want, sourceId, match) {

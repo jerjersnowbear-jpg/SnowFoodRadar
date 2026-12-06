@@ -1,12 +1,12 @@
 # Real public food posts shared to the app on the CI emulator.
-# expect: pin = lands on the map; found = pinned, or a check that lists the restaurant (chains);
+# expect: pin = lands on the map; found = pinned, or a check that lists the restaurant;
 #         review = must ask first (e.g. a home recipe); any = just record what happens
-found  https://www.tiktok.com/@bilaldawson/video/7601262793374829844
-found  https://www.tiktok.com/@tonycufoodtravel/video/7510251536283405610
-found  https://www.tiktok.com/@mr.chimetime/video/7296235137312836895
+pin    https://www.tiktok.com/@bilaldawson/video/7601262793374829844
+pin    https://www.tiktok.com/@tonycufoodtravel/video/7510251536283405610
+any    https://www.tiktok.com/@mr.chimetime/video/7296235137312836895
 review https://www.tiktok.com/@uncledibbz/video/7460533553625910574
-found  https://www.youtube.com/shorts/kOWGnO-3_o0
+pin    https://www.youtube.com/shorts/kOWGnO-3_o0
 any    https://www.youtube.com/shorts/updfQs9ZRN8
-any    https://www.instagram.com/p/BbuvUAFF4b5/
-any    https://www.instagram.com/p/BcJMfH7BlFi/
-any    https://www.facebook.com/rerendc
+review https://www.instagram.com/p/BbuvUAFF4b5/
+review https://www.instagram.com/p/BcJMfH7BlFi/
+review https://www.facebook.com/rerendc

@@ -168,7 +168,9 @@ test('street named in the post picks the right branch of a chain', async () => {
   const named = run("Half smoke at Ben's Chili Bowl on U Street");
   assert.equal(named.auto, true);
   assert.match(named.best.place.street, /U Street/);
-  assert.equal(run("Ben's Chili Bowl half smoke").auto, false);
+  const guess = run("Ben's Chili Bowl half smoke");
+  assert.equal(guess.branchGuess, true, 'no street named: pins a branch the person can change');
+  assert.equal(named.branchGuess, undefined, 'a named street is not a guess');
 });
 
 test('TikTok page data gives the caption when the preview is empty', async () => {

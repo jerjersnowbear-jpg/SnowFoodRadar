@@ -21,9 +21,9 @@ for s in reversed(data.get('sources', [])):
     got = s.get('status')
     reviews = s.get('review') or []
     options = [o.get('name', '') + ' @ ' + (o.get('address') or '') for r in reviews for o in (r.get('options') or [])][:4]
-    found = got == 'pinned' or (got == 'review' and options)
+    found = got == 'pinned' or (got == 'review' and bool(options))
     good = want == 'any' or (want == 'pin' and got == 'pinned') or (want == 'review' and got == 'review') or (want == 'found' and found)
-    ok += good
+    ok += 1 if good else 0
     names = [places[i]['name'] for i in s.get('placeIds', []) if i in places]
     rows.append('\n'.join([
         f"{'PASS' if good else 'MISS'}  {got:9} expect={want:6} {url}",

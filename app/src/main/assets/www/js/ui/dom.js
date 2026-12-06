@@ -85,6 +85,8 @@ export function dialog(html, { actions = [{ label: 'OK', value: true, kind: 'pri
       const v = typeof a.value === 'function' ? a.value(d) : a.value;
       if (dialogResolve) dialogResolve(v);
     }));
+    // Any [data-pick] button answers the dialog with its value (a list of choices).
+    d.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => { if (dialogResolve) dialogResolve(b.dataset.pick); }));
     if (onMount) onMount(d);
     const first = d.querySelector('input,textarea');
     if (first) setTimeout(() => first.focus(), 60);

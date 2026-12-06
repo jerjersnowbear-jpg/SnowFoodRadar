@@ -121,7 +121,23 @@ export function parseTikTokHtml(html) {
   const a = html.match(/"author"\s*:\s*\{[^{}]*?"nickname"\s*:\s*"((?:[^"\\]|\\.)*)"/) || html.match(/"nickname"\s*:\s*"((?:[^"\\]|\\.)*)"/);
   if (a) out.author = unescapeJsonString(a[1]);
   if (!out.caption) out.caption = parseTikTokText({ ogDesc: parseMeta(html).description });
+  out.location = tiktokPoi(html);
   return out;
+}
+
+// The place a creator tagged on a TikTok ("poi": name plus address), the strongest clue there is.
+export function tiktokPoi(html) {
+  html = String(html || '');
+  const block = html.match(/"poi"\s*:\s*\{([^{}]{0,2000})\}/);
+  if (!block) return '';
+  const field = (k) => {
+    const m = block[1].match(new RegExp(`"${k}"\\s*:\\s*"((?:[^"\\\\]|\\\\.){1,200})"`));
+    return m ? unescapeJsonString(m[1]).trim() : '';
+  };
+  const name = field('name');
+  if (!name) return '';
+  const address = field('address') || [field('city'), field('province')].filter(Boolean).join(', ');
+  return address && !address.toLowerCase().startsWith(name.toLowerCase()) ? `${name}, ${address}` : name;
 }
 
 // "123 Likes, 4 Comments. TikTok video from Name (@handle): "caption". original sound"
@@ -133,9 +149,14 @@ export function parseTikTokText(r) {
   return '';
 }
 
+// Sign-in walls and error pages: text that is about the site, never about the food.
+export const WALL = /log ?in or sign up|log into facebook|create an account or log ?in|see this post in the app|sign up to see|you must log ?in|log ?in to (?:see|continue|instagram|facebook)|get facebook for android|mobile number or email|welcome back to instagram|this page isn.t available|link you followed may be broken|content isn.t available|video unavailable/i;
+
+export function isWallText(s) { return WALL.test(String(s || '')); }
+
 function looksLikeCaption(s) {
   const t = String(s || '').trim();
-  return t.length >= 8 && !/^(instagram|facebook|log in|sign up|watch|reels?)$/i.test(t) && !/^(log in|sign up) to/i.test(t);
+  return t.length >= 8 && !/^(instagram|facebook|log in|sign up|watch|reels?)$/i.test(t) && !/^(log in|sign up) to/i.test(t) && !WALL.test(t);
 }
 
 // "123 likes, 4 comments - tastyeats on May 2, 2025: "Best birria in Houston 📍 ..."."
@@ -244,7 +265,7 @@ export async function fetchPostMeta(http, url, platform = platformOf(url), { ren
       const meta = parseMeta(html);
       if (!isLoginWall(meta)) {
         res.title = meta.title;
-        res.caption = [meta.title, meta.description].filter((x, i, a) => x && a.indexOf(x) === i).join('\n');
+        res.caption = [meta.title, meta.description].filter((x, i, a) => x && a.indexOf(x) === i && looksLikeCaption(x)).join('\n');
         res.thumb = meta.image;
         const by = meta.title.match(/^(.*?)\s+(?:\||-)\s+/);
         if (by) res.author = by[1];
@@ -280,13 +301,14 @@ export async function fetchPostMeta(http, url, platform = platformOf(url), { ren
       res.lat = meta.lat; res.lng = meta.lng;
       res.siteName = meta.siteName;
     }
-    // TikTok / YouTube: if the official preview gave nothing, read the public page.
-    if (!res.caption && (platform === 'tiktok' || platform === 'youtube')) {
+    // TikTok: the public page carries the tagged place. TikTok / YouTube: the caption when the preview had none.
+    if (platform === 'tiktok' || (!res.caption && platform === 'youtube')) {
       const html = await page(url);
       if (platform === 'tiktok') {
         const t = parseTikTokHtml(html);
-        res.caption = t.caption;
+        res.caption = res.caption || t.caption;
         res.author = res.author || t.author;
+        res.location = res.location || t.location;
       } else {
         const m = parseMeta(html);
         const title = (m.title || '').replace(/\s*-\s*YouTube$/, '');
@@ -300,13 +322,22 @@ export async function fetchPostMeta(http, url, platform = platformOf(url), { ren
       if (r) {
         const t = platform === 'tiktok' ? parseTikTokText(r) : '';
         const desc = [r.ogTitle, r.ogDesc].filter((x) => looksLikeCaption(x) && !UNAVAILABLE.test(x)).join('\n');
-        res.caption = t || r.caption || desc || (r.headings || []).find(looksLikeCaption) || '';
+        res.caption = t || (looksLikeCaption(r.caption) ? r.caption : '') || desc || (r.headings || []).find(looksLikeCaption) || '';
+        res.location = res.location || r.location || '';
         res.thumb = res.thumb || r.ogImage || '';
         if (!res.caption) res.pageText = cleanPageText(r.text, 1500);
       }
     }
   } catch (e) {
     res.notes.push('Could not read post details: ' + (e && e.message ? e.message : e));
+  }
+  const walled = [res.caption, res.pageText].some(isWallText);
+  if (isWallText(res.caption) || /^(instagram|facebook|tiktok|youtube)$/i.test((res.caption || '').trim())) res.caption = '';
+  if (isWallText(res.pageText)) res.pageText = '';
+  if (/^(instagram|facebook|tiktok|youtube)$/i.test(res.title || '')) res.title = '';
+  if (walled && !res.caption && !res.pageText) {
+    const site = platform === 'instagram' ? 'Instagram' : platform === 'facebook' ? 'Facebook' : 'The site';
+    res.notes.push(`${site} asked to sign in or said the post is not available`);
   }
   res.caption = (res.caption || '').slice(0, 6000);
   res.pageText = (res.pageText || '').slice(0, 3000);

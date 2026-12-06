@@ -114,6 +114,17 @@ function splitNameAndPlace(text) {
   return { name: cleanName(name), city, region, address: street ? normalizeSpaces(street[0]) : '' };
 }
 
+// Recipe steps ("2. Heat oil in a skillet") are numbered too, but they are instructions, not places.
+const STEP_RE = /^(?:prepare|prep|heat|preheat|add|stir|mix|combine|sprinkle|cover|place|remove|wrap|top|drizzle|ladle|grill|steam|assemble|bake|boil|chop|slice|dice|mince|season|whisk|simmer|pour|serve|cook|fry|roast|melt|bring|let|set|cut|marinate|toss|fold|beat|spread|sear|brown|saute|sauté|garnish|transfer|repeat|enjoy|line|brush|rinse|drain|peel|shred|knead|roll|flip|reduce|adjust|alternatively|make|blend|soak|rest|chill|refrigerate|freeze|layer|fill|stuff|crack|squeeze|pat|rub|coat|dip|dust|lower|increase|turn|allow|use|start|finish|optional|note|tip)\b/i;
+const QTY_RE = /\b\d+(?:[/.]\d+)?\s*(?:cups?|tbsp|tsp|tablespoons?|teaspoons?|lbs?|pounds?|oz|ounces?|grams?|g|kg|ml|cloves?|minutes?|mins?|hours?|°f|°c|degrees)\b/i;
+
+// "DC's Iconic Half-Smoke", "America's Best Wings": a place or the world owning a dish, not a restaurant name.
+const NOT_OWNERS = new Set(['america', 'americas', 'world', 'city', 'town', 'today', 'everyone', 'everybody', 'nobody', 'mom', 'grandma', 'dad', 'its', 'it', 'that', 'this', 'there', 'here', 'who', 'what', 'let', 'year', 'week', 'tonight', 'mother', 'father', 'valentine', 'valentines', 'new year']);
+function isPlaceOwner(phrase) {
+  const owner = String(phrase || '').split(/['’]/)[0].trim();
+  return NOT_OWNERS.has(owner.toLowerCase()) || !!lookupCity(owner) || (/^[A-Z]{2,4}$/.test(owner) && (US_STATES[owner] || ['DC', 'NYC', 'LA', 'ATL', 'DMV', 'USA', 'UK', 'NOLA'].includes(owner)));
+}
+
 function isFoodTerm(x) {
   const k = String(x || '').toLowerCase();
   return FOOD_TERM_SET.has(k) || FOOD_TERM_SET.has(k.replace(/s$/, '')) || FOOD_TERM_SET.has(k.replace(/es$/, ''));
@@ -223,12 +234,14 @@ export function analyzeText({ caption = '', sharedText = '', ocr = '', author = 
       }
       // Numbered lists: "1. Harbor Crab House 2. Dock Street Crabs".
       for (const lm of line.matchAll(LIST_RE)) {
+        if (STEP_RE.test(lm[1].trim()) || QTY_RE.test(lm[1])) continue;
         const tp = trimPhrase(lm[1]);
         voteCity(tp.city, 1);
         add(tp.name, (endsWithVenueWord(tp.name) ? 0.7 : 0.6) * src.weight, line);
       }
       // Possessive names: "Ben's Chili Bowl", "Mama Lou's", "JOE'S PIZZA".
       for (const pm of line.matchAll(POSSESSIVE_RE)) {
+        if (isPlaceOwner(pm[1])) continue;
         const tp = trimPhrase(pm[1]);
         voteCity(tp.city, 1.5);
         if (tp.name.split(' ').length >= 2) add(tp.name, 0.55 * src.weight, line);
@@ -273,7 +286,12 @@ export function analyzeText({ caption = '', sharedText = '', ocr = '', author = 
 
   const cityRank = [...cityVotes.entries()].sort((a, b) => b[1] - a[1]);
   const city = cityRank.length ? cityRank[0][0] : null;
-  const list = [...cands.values()].sort((a, b) => b.confidence - a.confidence).slice(0, 6);
+  // "Lou's Kitchen" inside "Mama Lou's Kitchen": keep the full name only.
+  const keyOf = (c) => c.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const all6 = [...cands.values()];
+  const list = all6
+    .filter((c) => !all6.some((d) => d !== c && keyOf(d).length > keyOf(c).length && keyOf(d).includes(keyOf(c)) && d.confidence >= c.confidence - 0.1))
+    .sort((a, b) => b.confidence - a.confidence).slice(0, 6);
   for (const c of list) {
     if (!c.city) c.city = city;
     if (!c.address && addresses.length && list.length === 1) c.address = addresses[0];

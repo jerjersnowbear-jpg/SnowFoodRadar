@@ -23,7 +23,7 @@ function makeHttp(log) {
     if (u.startsWith('https://www.tiktok.com/oembed')) {
       if (u.includes(TT)) return ok({ title: 'Best birria tacos in Houston 🔥 📍 Tacos El Rey #houstonfood #birria', author_name: 'Food Guy', author_url: 'https://www.tiktok.com/@foodguy', thumbnail_url: 'https://cdn.example/c.jpg' });
       if (u.includes('7322222222222222222')) return ok({ title: 'Round two at Tacos El Rey, the consome is elite #houston', author_name: 'Taco Queen', author_url: 'https://www.tiktok.com/@tacoqueen' });
-      if (u.includes('7333333333333333333')) return ok({ title: "Joe's Pizza hits different 🍕 #nycfood", author_name: 'Slice Life' });
+      if (u.includes('733333333333333333')) return ok({ title: "Joe's Pizza hits different 🍕 #nycfood", author_name: 'Slice Life' });
       return { ok: false, status: 404, url: u, body: '' };
     }
     if (u.startsWith('https://www.instagram.com/reel/CwALLED/embed')) return ok('<html><body>Log in to see</body></html>');
@@ -87,17 +87,22 @@ test('same video twice is one record; second video joins the same pin', async ()
   assert.equal(store.db.places[0].sourceIds.length, 2);
 });
 
-test('chain with two branches waits for the user to pick', async () => {
+test('chain with two branches in one city pins one and remembers the other', async () => {
   const { store, ingest, idle } = setup();
   await ingest.handleShare({ text: 'https://www.tiktok.com/@slicelife/video/7333333333333333333' });
   await idle();
   const s = store.db.sources[0];
-  assert.equal(s.status, 'review');
-  assert.equal(store.db.places.length, 0);
-  assert.ok(s.review[0].options.length >= 2);
-  const p = ingest.choose(s.id, 0, s.review[0].options[1]);
-  assert.equal(store.source(s.id).status, 'pinned');
-  assert.equal(p.lat, 40.7547);
+  assert.equal(s.status, 'pinned', JSON.stringify(s.review));
+  assert.equal(store.db.places.length, 1);
+  const p = store.db.places[0];
+  assert.equal(p.match.branchGuess, true);
+  assert.equal(p.branches.length, 1);
+  assert.notEqual(p.branches[0].lat, p.lat);
+  // A second video about the same chain lands on the same pin, not a new one.
+  await ingest.handleShare({ text: 'https://www.tiktok.com/@slicelife/video/7333333333333333334' });
+  await idle();
+  assert.equal(store.db.places.length, 1);
+  assert.equal(store.db.places[0].sourceIds.length, 2);
 });
 
 test('Instagram login wall keeps the link and asks for help', async () => {

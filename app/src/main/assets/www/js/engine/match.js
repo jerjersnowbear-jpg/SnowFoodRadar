@@ -177,6 +177,13 @@ export function decide(scored) {
   if (best.sim < 0.68) return { auto: false, best, list, why: 'names only partly match' };
   if (best.score < 0.72) return { auto: false, best, list, why: 'low confidence' };
   if (sameName.length > 1 && second && second.score > best.score - 0.08 && haversine(best.place, second.place) > 250) {
+    // Every branch is in the same area (a local chain like Ben's Chili Bowl): pin the best-known one
+    // and keep the others so the person can switch with one tap, instead of holding the post back.
+    const sameArea = sameName.every((x) => haversine(best.place, x.place) < 60000);
+    if (sameArea && best.sim >= 0.85) {
+      const branches = sameName.filter((x) => x !== best).slice(0, 7);
+      return { auto: true, best, list, branchGuess: true, branches, why: `one of ${sameName.length} locations with this name` };
+    }
     return { auto: false, best, list, why: `${sameName.length} locations with this name` };
   }
   if (second && second.score > best.score - 0.06 && haversine(best.place, second.place) > 250) return { auto: false, best, list, why: 'two close matches' };

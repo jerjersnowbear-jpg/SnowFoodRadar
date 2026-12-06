@@ -130,13 +130,20 @@ test('decide: confident single match pins', () => {
   assert.equal(d.best.place.name, 'Tacos El Rey');
 });
 
-test('decide: chain branches go to review', () => {
+test('decide: a chain in one city pins one branch and keeps the rest; spread-out chains ask', () => {
   const want = { name: 'Joe\'s Pizza' };
   const ny = lookupCity('New York');
   const list = [F("Joe's Pizza", 40.73, -73.99, { city: 'New York', state: 'New York' }), F("Joe's Pizza", 40.76, -73.98, { city: 'New York', state: 'New York' })].map((p) => ({ place: p, ...scoreCandidate(want, p, { cityRef: ny }) }));
   const d = decide(list);
-  assert.equal(d.auto, false);
-  assert.match(d.why, /locations|close/);
+  assert.equal(d.auto, true);
+  assert.equal(d.branchGuess, true);
+  assert.equal(d.branches.length, 1);
+  assert.match(d.why, /one of 2 locations/);
+  // Same name 300 km apart with no city to go on: ask.
+  const spread = [F("Joe's Pizza", 40.73, -73.99), F("Joe's Pizza", 42.36, -71.06)].map((p) => ({ place: p, ...scoreCandidate(want, p, {}) }));
+  const d2 = decide(spread);
+  assert.equal(d2.auto, false);
+  assert.match(d2.why, /locations|close/);
 });
 
 test('decide: non-food and far-away results do not pin', () => {

@@ -32,7 +32,7 @@ final class PageReader {
     static final String EXTRACT_JS = "(function(){try{"
             + "function m(p){var e=document.querySelector('meta[property=\"'+p+'\"],meta[name=\"'+p+'\"]');return e?(e.getAttribute('content')||''):'';}"
             + "function t(s){var e=document.querySelector(s);return e?(e.innerText||'').trim():'';}"
-            + "var loc=[].slice.call(document.querySelectorAll('a[href*=\"/explore/locations/\"]')).filter(function(a){return /\\/explore\\/locations\\/\\d+/.test(a.getAttribute('href')||'');})[0];"
+            + "var loc=[].slice.call(document.querySelectorAll('a[href*=\"/explore/locations/\"],a[href*=\"/place/\"]')).filter(function(a){var h=a.getAttribute('href')||'';return /\\/explore\\/locations\\/\\d+/.test(h)||/tiktok\\.com\\/place\\/|^\\/place\\//.test(h);})[0];"
             + "var hs=[].slice.call(document.querySelectorAll('h1,h2')).map(function(x){return (x.innerText||'').trim();}).filter(function(x){return x&&x.length<2500;}).slice(0,4);"
             + "return JSON.stringify({url:location.href,title:document.title,ogTitle:m('og:title'),ogDesc:m('og:description'),ogImage:m('og:image'),"
             + "caption:t('.Caption')||t('[data-e2e=\"browse-video-desc\"]')||t('[data-e2e=\"video-desc\"]')||t('[data-ad-preview=\"message\"]')||t('[data-testid=\"post_message\"]')||t('.userContent'),"
