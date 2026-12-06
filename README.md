@@ -1,11 +1,11 @@
-# SnowFood Radar 0.5.1
+# SnowFood Radar 0.5.2
 
 Share a food video from TikTok, Instagram, Facebook or YouTube to SnowFood Radar. It reads the post, works out which restaurant it is, and pins it on your own food map, with the dishes worth ordering.
 
 ## Install on your phone
 
 1. Open the latest release on your phone: **github.com/jerjersnowbear-jpg/SnowFoodRadar/releases/latest**
-2. Download `SnowFoodRadar-0.5.1.apk` and open it. If Android asks, allow installs from your browser or Files app.
+2. Download `SnowFoodRadar-0.5.2.apk` and open it. If Android asks, allow installs from your browser or Files app.
 3. Every build is signed with the same key, so future builds install over this one and keep your map.
 
 Android 8.0 or newer. No account, no ads, no paid API.
@@ -17,7 +17,7 @@ Android 8.0 or newer. No account, no ads, no paid API.
 | Tap **Share → SnowFood Radar** on a TikTok, Reel, Facebook video or YouTube Short | Opens the link, reads the public caption, creator and cover image |
 | (nothing) | Finds restaurant names: 📍 location tags, "we ate at …", business @handles, signs on the cover, city hashtags like #dmvfood |
 | (nothing) | Searches OpenStreetMap for that name near that city and scores each result (name match, food place, right city, street number) |
-| (nothing) | Clear match: pins it. Several branches or a weak match: asks you to pick, with every option ranked |
+| (nothing) | Clear match: pins it. A local chain with several branches: pins the best-known one, with a Change button on the spot. A weak match or branches far apart: asks you to pick, with every option ranked |
 | Share the same restaurant from another video | Links the video to the existing pin and merges the dishes (🔥 hype count on the pin) |
 | Share a **Google Maps** place | Pins the exact spot, or fixes the restaurant you were asked about |
 | Share a downloaded video or a screenshot | Reads on-screen text on the phone; with an AI key, Gemini watches the clip and listens to the voiceover |
@@ -64,5 +64,5 @@ Project layout:
 - `app/src/main/java/...` Android shell: share receiver, WebView host, HTTPS fetches, on-device OCR, Gemini video upload, location, proximity alerts, atomic data file.
 - `app/src/main/assets/www/` the app itself (HTML/CSS/JS): `js/engine` (links, post reading, extraction, matching, AI, pipeline), `js/ui` (map and screens).
 - `tests/` Node tests for the engine and the full share-to-pin pipeline.
-- `tests/device/` the emulator check: GitHub installs the debug build on an Android emulator, shares real TikTok, YouTube, Instagram and Facebook posts to it, and saves screenshots, the resulting map data and a pass/miss report as the `device-results` artifact.
+- `tests/device/` the emulator check: GitHub installs the debug build on an Android emulator, shares real TikTok, YouTube, Instagram and Facebook posts to it, and saves screenshots, the resulting map data and a pass/miss report as the `device-results` artifact and on the `device-results` branch.
 - Signing: builds use your private key from the `SFR_KEYSTORE_B64` and `SFR_KEYSTORE_PASSWORD` repository secrets. `keystore/snowfood-shared.jks` is only a fallback until those secrets exist.

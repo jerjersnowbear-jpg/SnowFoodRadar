@@ -6,7 +6,7 @@
 import { platformOf, instagramShortcode } from './links.js';
 
 export const BROWSER_UA = 'Mozilla/5.0 (Linux; Android 14; SM-S928U) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
-export const APP_UA = 'SnowFoodRadar/0.5.1 (Android; personal food map; +https://github.com/jerjersnowbear-jpg/SnowFoodRadar)';
+export const APP_UA = 'SnowFoodRadar/0.5.2 (Android; personal food map; +https://github.com/jerjersnowbear-jpg/SnowFoodRadar)';
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'", hellip: '…', mdash: '-', ndash: '-', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”' };
 

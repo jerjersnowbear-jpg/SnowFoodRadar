@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.2 (December 2026): tested on a real Android build
+Every change here came from sharing real food posts to the app on an Android emulator in CI. The last run: 9 of 9 links behaved as expected.
+- TikTok: reads the place tagged on the video (name and address), the caption and the cover from the public page when TikTok's preview comes back empty.
+- Covers: on-screen text is read on the phone, including the classic title card (restaurant name over the city). The text-reading module is requested when the app opens, so it is ready by the first share.
+- Chains: when every branch is in one area, the best-known branch is pinned and a "Change" button on the spot lets you switch. A post that names the street or is tagged at a branch pins that branch. Later videos join the existing pin.
+- Sign-in walls and "page not available" pages are never read as the caption. Those posts wait in "Needs your eyes" as unreadable, with "Read it from the post", instead of being marked not food.
+- Recipes: steps like "Heat oil" are no longer read as restaurants; a copycat recipe asks once, about the real restaurant only, even when the post is tagged with a city.
+- Fewer false names: "DC's Iconic Half-Smoke" style phrases and partial names inside a fuller name are dropped; schools and offices are left out of the pickers.
+
 ## 0.5.1 (December 2026): fixes from the first review
 - Instagram and Facebook: hidden browser-view reading when a plain fetch gets no caption; Instagram tagged locations used as the restaurant; Facebook public embed text; optional in-app sign-in; "Read it from the post" on every check.
 - Free reader handles real captions better: Title Case titles ("At Ben's Chili Bowl"), possessive names, numbered top-N lists, plural dishes, trailing city names ("Astro Doughnuts DC").
