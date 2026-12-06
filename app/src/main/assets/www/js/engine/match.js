@@ -126,12 +126,12 @@ const STATE_ABBR = { alabama: 'AL', alaska: 'AK', arizona: 'AZ', arkansas: 'AR',
 export function stateAbbr(s) { return STATE_ABBR[String(s || '').toLowerCase()] || s; }
 
 // Full street evidence, preserving street type and directional qualifiers.
-const STREET_WORDS = {street:'st',avenue:'ave',road:'rd',boulevard:'blvd',drive:'dr',lane:'ln',court:'ct',place:'pl',terrace:'ter',circle:'cir',highway:'hwy',parkway:'pkwy',north:'n',south:'s',east:'e',west:'w',northeast:'ne',northwest:'nw',southeast:'se',southwest:'sw'};
+const STREET_WORDS = {street:'st',avenue:'ave',road:'rd',boulevard:'blvd',drive:'dr',lane:'ln',court:'ct',place:'pl',terrace:'ter',circle:'cir',highway:'hwy',parkway:'pkwy',plaza:'plz',square:'sq',turnpike:'tpke',crossing:'xing',commons:'cmns',center:'ctr',marketplace:'marketplace',alley:'aly',crescent:'cres',expressway:'expy',freeway:'fwy',junction:'jct',landing:'lndg',ridge:'rdg',trace:'trce',walk:'walk',north:'n',south:'s',east:'e',west:'w',northeast:'ne',northwest:'nw',southeast:'se',southwest:'sw'};
 const streetTokens = (s) => String(s || '').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(/ +/).filter(Boolean).map(w=>STREET_WORDS[w]||w);
 function streetParts(value) {
   const t=streetTokens(String(value||'').split(',')[0]);
   const n=/^\d+[a-z]?$/.test(t[0]||'') ? t.shift() : '';
-  const suffix=t.findIndex(w=>['st','ave','rd','blvd','dr','ln','ct','pl','ter','cir','hwy','pkwy','way','pike','trail','tr','loop'].includes(w));
+  const suffix=t.findIndex(w=>['st','ave','rd','blvd','dr','ln','ct','pl','ter','cir','hwy','pkwy','way','pike','trail','tr','loop','marketplace','plz','sq','tpke','xing','cmns','ctr','aly','cres','expy','fwy','jct','lndg','rdg','trce','walk','row','mall','promenade'].includes(w));
   if(suffix<1) return {n,street:''};
   const last=suffix+1+( ['n','s','e','w','ne','nw','se','sw'].includes(t[suffix+1])?1:0);
   return {n,street:t.slice(0,last).join(' ')};
@@ -139,10 +139,10 @@ function streetParts(value) {
 // Parse a US address with an optional suite or mall label, retaining source evidence.
 export function sourceAddress(text) {
   const raw=String(text||'').trim();
-  const match=raw.match(/\b(\d{1,6}[a-z]?\s+[^,\n]{1,100}?\s(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|court|ct|place|pl|terrace|ter|circle|cir|highway|hwy|parkway|pkwy|way|pike|trail|tr|loop)\b\.?(?:\s+(?:NW|NE|SW|SE|N|S|E|W)\b)?)([^,\n]*),\s*([^\n]{2,180}?)\s*,\s*([A-Z]{2})\s*,?\s*(\d{5})(?:-\d{4})?\b/i);
+  const match=raw.match(/\b(\d{1,6}[a-z]?\s+[^,\n]{1,100}?\s(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|court|ct|place|pl|terrace|ter|circle|cir|highway|hwy|parkway|pkwy|way|pike|trail|tr|loop|marketplace|plaza|plz|square|sq|turnpike|tpke|crossing|xing|commons|cmns|center|ctr|alley|aly|crescent|cres|expressway|expy|freeway|fwy|junction|jct|landing|lndg|ridge|rdg|trace|trce|walk|row|mall|promenade)\b\.?(?:\s+(?:NW|NE|SW|SE|N|S|E|W)\b)?)([^,\n]*),\s*([^\n]{2,180}?)\s*,\s*([A-Z]{2})\s*,?\s*(\d{5})(?:-\d{4})?\b/i);
   if(!match){
     // Social captions often omit every comma: 3301 Donnell Dr District Heights MD 20747.
-    const plain=raw.match(/\b(\d{1,6}[a-z]?\s+[^,\n]{1,80}?\s(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|court|ct|place|pl|terrace|ter|circle|cir|highway|hwy|parkway|pkwy|way|pike|trail|tr|loop)\b\.?(?:\s+(?:NW|NE|SW|SE|N|S|E|W)\b)?)\s*(?:(suite|ste\.?|unit|#)\s*([A-Za-z0-9-]+)\s*)?[, ]+\s*([\p{L}][\p{L}.'-]*(?:\s+[\p{L}][\p{L}.'-]*){0,4})\s*,?\s+([A-Z]{2})\s*,?\s*(\d{5})(?:-\d{4})?\b/iu);
+    const plain=raw.match(/\b(\d{1,6}[a-z]?\s+[^,\n]{1,80}?\s(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|court|ct|place|pl|terrace|ter|circle|cir|highway|hwy|parkway|pkwy|way|pike|trail|tr|loop|marketplace|plaza|plz|square|sq|turnpike|tpke|crossing|xing|commons|cmns|center|ctr|alley|aly|crescent|cres|expressway|expy|freeway|fwy|junction|jct|landing|lndg|ridge|rdg|trace|trce|walk|row|mall|promenade)\b\.?(?:\s+(?:NW|NE|SW|SE|N|S|E|W)\b)?)\s*(?:(suite|ste\.?|unit|#)\s*([A-Za-z0-9-]+)\s*)?[, ]+\s*([\p{L}][\p{L}.'-]*(?:\s+[\p{L}][\p{L}.'-]*){0,4})\s*,?\s+([A-Z]{2})\s*,?\s*(\d{5})(?:-\d{4})?\b/iu);
     if(!plain)return null;
     const [,street,unitType,unitNo,city,st,zip]=plain;
     const region=st.toUpperCase();

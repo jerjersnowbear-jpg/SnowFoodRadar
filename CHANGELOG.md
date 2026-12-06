@@ -1,3 +1,8 @@
+## 0.6.6 (candidate)
+
+- Recognize Marketplace and additional street suffixes in source extraction and geocoder matching.
+- Add Catherine's Restaurant as a live address resolution release gate and add three regression tests.
+
 ## 0.6.5 (candidate)
 
 - Add direct DC and Fairfax authoritative address point queries with exact house number, ZIP, street and quadrant validation.

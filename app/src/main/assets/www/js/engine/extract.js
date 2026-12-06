@@ -6,7 +6,7 @@ import { sourceAddress } from './match.js';
 import { FOOD_TERMS, FOOD_SIGNALS, VENUE_SUFFIXES, NOT_A_PLACE_HANDLES, cuisineById } from '../data/food.js';
 import { lookupCity, cityFromHashtag, US_STATES } from '../data/cities.js';
 
-const STREET_RE = /\b\d{1,6}\s+(?:[NSEW]\.?\s+)?[A-Za-z0-9.'’\- ]{1,50}?\s(?:street|st|road|rd|avenue|ave|boulevard|blvd|drive|dr|lane|ln|way|court|ct|highway|hwy|parkway|pkwy|place|pl|pike|plaza|circle|cir|terrace|ter|square|sq|trail|turnpike|row)\b\.?(?:\s+(?:NW|NE|SW|SE|N|S|E|W)\b)?(?:\s*(?:#|suite|ste\.?|unit)\s*[\w-]+)?(?:,\s*[A-Za-z .'-]{2,40})?(?:,\s*[A-Z]{2})?(?:\s+\d{5}(?:-\d{4})?)?/i;
+const STREET_RE = /\b\d{1,6}\s+(?:[NSEW]\.?\s+)?[A-Za-z0-9.'’\- ]{1,50}?\s(?:street|st|road|rd|avenue|ave|boulevard|blvd|drive|dr|lane|ln|way|court|ct|highway|hwy|parkway|pkwy|place|pl|pike|plaza|circle|cir|terrace|ter|square|sq|trail|turnpike|row|loop|marketplace|plz|tpke|crossing|xing|commons|cmns|center|ctr|alley|aly|crescent|cres|expressway|expy|freeway|fwy|junction|jct|landing|lndg|ridge|rdg|trace|trce|walk|mall|promenade)\b\.?(?:\s+(?:NW|NE|SW|SE|N|S|E|W)\b)?(?:\s*(?:#|suite|ste\.?|unit)\s*[\w-]+)?(?:,\s*[A-Za-z .'-]{2,40})?(?:,\s*[A-Z]{2})?(?:\s+\d{5}(?:-\d{4})?)?/i;
 const LABEL_RE = /^\s*(?:[-•*]\s*)?(restaurant|spot|place|name|location|where|address|addy|dish|dishes|order|food|cuisine|price|city)\s*[:=\-–]\s*(.+?)\s*$/i;
 const PIN_RE = /^\s*(?:📍|📌|🗺️|🏠|📫|🏪|📌️)\s*[:\-–]?\s*(.{2,120})$/u;
 const AT_RE = /(?:^|[\s(])(?:ate at|eating at|eat at|dinner at|lunch at|brunch at|breakfast at|went to|go to|stopped by|check out|checked out|visited|we tried|tried|found|from|at|@)\s+((?:the\s+)?[A-Z0-9][\p{L}\p{N}'’&.\-]*(?:\s+(?:&|and|of|the|de|la|el|on|[A-Z0-9][\p{L}\p{N}'’&.\-]*)){0,6})/gu;
