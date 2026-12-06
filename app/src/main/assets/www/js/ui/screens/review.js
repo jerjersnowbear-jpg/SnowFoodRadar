@@ -81,6 +81,7 @@ function html(ctx, s, idx, extra) {
 
   ${opts.length || extra.length ? `<div class="section-h"><h3>Tap the right one</h3></div>` : `<div class="card small muted">No match in OpenStreetMap yet. Search a different spelling, use Google Maps, or drop the pin yourself.</div>`}
   ${(addr?.address||want.address)?`<div class="card small" style="margin-bottom:10px"><b>${r.addressAccepted?'Your accepted address':'Address from the post'}</b><div class="selectable">${esc(addr?.address||want.address)}</div>${want.addressIncomplete?'<div class="small muted">Street identified; additional locality evidence is needed.</div>':''}${addr&&want.name?`<button class="btn primary block" style="margin-top:10px" data-act="${r.addressAccepted?'resolve-accepted-address':'accept-source-address'}">${r.addressAccepted?'Try to place map pin':'Use this address'}</button><div class="tiny muted" style="margin-top:6px">${r.addressAccepted?'Saved in your Inbox. No pin until coordinates are found.':'Save this destination even if map coordinates are unavailable.'}</div><button class="btn block" style="margin-top:8px" data-act="navigate-source-address">${icon('nav')} Open address in Google Maps</button>`:''}</div>`:''}
+  ${r.lookupDiagnostics?.length?`<div class="card small" style="margin-bottom:10px"><b>Address lookup results</b>${r.lookupDiagnostics.map(d=>`<div class="tiny muted">${esc(d.provider)}: ${esc(d.status)}</div>`).join('')}</div>`:''}
   <button class="btn block" data-act="review-retry-address" style="margin-bottom:10px">Recheck saved caption and address</button>
   ${opts.map((o) => optionHtml(ctx, o, o.originalIndex, ref, 'opt')).join('')}
   ${extra.map((o, i) => optionHtml(ctx, o, i, ref, 'extra')).join('')}
@@ -129,7 +130,7 @@ export const reviewActions = {
   async 'resolve-accepted-address'(ctx,el) {
     const {r}=current(ctx);if(!r)return;
     if(el.disabled)return;el.disabled=true;
-    try{const p=await ctx.ingest.resolveAcceptedAddress(r.sourceId,r.idx);if(p&&ctx.state.openReview?.sourceId===r.sourceId)afterPin(ctx,p);else if(!p)toast('Address is saved. Coordinates are still unavailable.');}
+    try{const p=await ctx.ingest.resolveAcceptedAddress(r.sourceId,r.idx);if(p&&ctx.state.openReview?.sourceId===r.sourceId)afterPin(ctx,p);else if(!p){toast('Address is saved. Coordinates are still unavailable.');if(ctx.state.openReview?.sourceId===r.sourceId)refresh(ctx);}}
     catch(e){toast(String(e.message||e),6000);}finally{el.disabled=false;}
   },
   'review-retry-address'(ctx) {const {r}=current(ctx);if(!r)return;closeSheet();ctx.ingest.retry(r.sourceId);toast('Looking up the source address…');},

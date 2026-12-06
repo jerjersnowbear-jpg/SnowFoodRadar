@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createGeo} from '../app/src/main/assets/www/js/engine/geo.js';
+import {sourceAddress,exactSourceAddress} from '../app/src/main/assets/www/js/engine/match.js';
+const dc=sourceAddress('2714 Marion Barry Ave SE, Washington, DC 20020'),va=sourceAddress('7902 Tysons One Pl, McLean, VA 22102');
+const reply=d=>({ok:true,body:JSON.stringify(d)});
+const point=(attrs)=>({attributes:attrs,geometry:{x:-77.1,y:38.9}});
+const d={ADDRESS_NUMBER:2714,STREET_NAME:'GOOD HOPE',STREET_TYPE:'ROAD',QUADRANT:'SE',CITY:'WASHINGTON',STATE:'DC',ZIPCODE:20020,STATUS:'ACTIVE'};
+const v={STREET_NUM:'7902',STREET_NAME:'TYSONS ONE',STREET_TYPE:'PL',CITY:'TYSONS',STATE:'VA',ZIP:'22102'};
+const make=(rows)=>createGeo({settings:()=>({}),spacingMs:0,http:async({url})=>reply(url.includes('MapServer/0/query')||url.includes('FeatureServer/0/query')?{features:rows}:{features:[],result:{addressMatches:[]}})});
+test('DC renamed road and official address point resolve',async()=>{const p=await make([point(d)]).resolveSourceAddress(dc);assert.equal(p.addressProvider,'DC Master Address Repository');assert.equal(p.precision,'address-point');assert.ok(exactSourceAddress(dc,p));});
+test('Fairfax point with Tysons locality matches same McLean postal ZIP',async()=>{const p=await make([point(v)]).resolveSourceAddress(va);assert.equal(p.addressProvider,'Fairfax County MAR');assert.ok(exactSourceAddress(va,p));});
+test('wrong quadrant and street number rejected',async()=>{assert.equal(await make([point({...d,QUADRANT:'NW'}),point({...d,ADDRESS_NUMBER:2716})]).resolveSourceAddress(dc),null);});
+test('wrong ZIP and different locality rejected',async()=>{assert.equal(await make([point({...v,ZIP:'22101'}),point({...v,CITY:'RESTON'})]).resolveSourceAddress(va),null);});
+test('failed providers report diagnostics',async()=>{const reports=[];const g=createGeo({settings:()=>({}),spacingMs:0,http:async()=>({ok:false,status:503})});assert.equal(await g.resolveSourceAddress(dc,{report:d=>reports.push(d)}),null);assert.ok(reports.some(x=>x.provider==='DC Master Address Repository'&&x.status==='HTTP 503'));});

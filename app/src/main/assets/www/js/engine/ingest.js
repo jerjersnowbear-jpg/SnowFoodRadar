@@ -394,10 +394,13 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     if(!r?.addressAccepted||activeId===sourceId)return null;
     const addr=sourceAddress(r.want.address);
     if(!addr||!geo.resolveSourceAddress)return null;
-    let p;
-    try {p=await geo.resolveSourceAddress(addr);} catch {return null;}
+    let p;const diagnostics=[];
+    try {p=await geo.resolveSourceAddress(addr,{report:d=>diagnostics.push(d)});} catch {diagnostics.push({provider:'Address lookup',status:'request failed'});}
     const latest=store.source(sourceId);
-    if(!p||!validPlaceCoords(p)||!exactSourceAddress(addr,p)||latest?.review?.[reviewIndex]!==r||activeId===sourceId)return null;
+    if(latest?.review?.[reviewIndex]!==r||activeId===sourceId)return null;
+    if(!p||!validPlaceCoords(p)||!exactSourceAddress(addr,p)){
+      store.updateSource(sourceId,{review:latest.review.map((x,j)=>j===reviewIndex?{...x,lookupDiagnostics:diagnostics.slice(-12),why:'Address accepted; no matching coordinates returned'}:x)});store.flush();return null;
+    }
     const place=choose(sourceId,reviewIndex,{...p,name:r.want.name,address:addr.address,kind:'address',osm:'',by:'accepted-address'});
     if(place&&store.flush()===false)throw new Error('Pin could not be saved. Keep your backup and retry.');
     return place;

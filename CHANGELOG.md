@@ -1,3 +1,10 @@
+## 0.6.5 (candidate)
+
+- Add direct DC and Fairfax authoritative address point queries with exact house number, ZIP, street and quadrant validation.
+- Handle the documented Good Hope Road renaming and scoped Tysons/McLean locality variant.
+- Show provider lookup diagnostics on unresolved saved addresses.
+- Require a live coordinate check of all three reported failures before producing the validated APK.
+
 ## 0.6.4 (candidate)
 
 - Add Maryland iMAP address-point resolution and a narrowly scoped Pasadena Ritchie Highway alias.

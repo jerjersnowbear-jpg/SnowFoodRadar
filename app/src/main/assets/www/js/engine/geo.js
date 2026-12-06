@@ -92,7 +92,7 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
   // Resolve a source address independently of business listings. No API keys.
   // Every provider must return the actual house number, street, city, state,
   // ZIP and coordinates. Never substitute a ZIP or city centroid.
-  async function resolveSourceAddress(a) {
+  async function resolveSourceAddress(a, {report=()=>{}}={}) {
     if(!a || settings().placeSearch==='off')return null;
     const city=lookupCity(a.city,a.region), queries=addressQueryVariants(a);
     const select=hits=>{
@@ -100,24 +100,48 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
       return hits[0];
     };
     const finish=(p,provider,precision)=>({...p,osm:'',address:a.address,kind:'address',addressProvider:provider,precision,isFood:false});
-    const getJson=async url=>{
+    const getJson=async (url,provider)=>{
       const now=Date.now(),wait=Math.max(0,nextSlot-now);nextSlot=Math.max(now,nextSlot)+spacingMs;if(wait)await sleep(wait);
       const r=await http({url,headers:{'User-Agent':APP_UA,Accept:'application/json'},timeoutMs:15000});
-      if(!r?.ok)throw Error('Address provider unavailable');
-      return JSON.parse(r.body);
+      if(!r?.ok){report({provider,status:r?.status?'HTTP '+r.status:'network error'});throw Error('Address provider unavailable');}
+      const data=JSON.parse(r.body);if(data.error){report({provider,status:'service error'});throw Error('Address provider error');}return data;
     };
+    // Authoritative local address-point datasets, not name-search guesses.
+    // Restrict queries to a numeric house number and validated five-digit ZIP.
+    const house=a.street.match(/^\d{1,6}\b/)?.[0];
+    if(house&&/^\d{5}$/.test(a.zip)&&['DC','VA'].includes(a.region)){
+      const dc=a.region==='DC';
+      const provider=dc?'DC Master Address Repository':'Fairfax County MAR';
+      const endpoint=dc?'https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Location_WebMercator/FeatureServer/0/query':'https://www.fairfaxcounty.gov/gisint1/rest/services/PLUS/DefaultMap/MapServer/0/query';
+      const where=dc?"ADDRESS_NUMBER = "+house+" AND ZIPCODE = "+a.zip+" AND STATUS = 'ACTIVE'":"STREET_NUM = '"+house+"' AND ZIP = '"+a.zip+"'";
+      const fields=dc?'ADDRESS_NUMBER,ADDRESS_NUMBER_SUFFIX,STREET_NAME,STREET_TYPE,QUADRANT,CITY,STATE,ZIPCODE,STATUS':'STREET_NUM,STREET_NUM_SUF,STREET_PREFIX,STREET_NAME,STREET_TYPE,STREET_SUFFIX,CITY,STATE,ZIP';
+      try{
+        const data=await getJson(endpoint+'?'+new URLSearchParams({where,outFields:fields,returnGeometry:'true',outSR:'4326',f:'json',resultRecordCount:'100'}),provider);
+        const raw=Array.isArray(data.features)?data.features:[];
+        const hits=raw.map(f=>{
+          const t=f.attributes||{};
+          const street=dc?[String(t.ADDRESS_NUMBER??'')+String(t.ADDRESS_NUMBER_SUFFIX||''),t.STREET_NAME,t.STREET_TYPE,t.QUADRANT].filter(Boolean).join(' '):[String(t.STREET_NUM||'')+String(t.STREET_NUM_SUF||''),t.STREET_PREFIX,t.STREET_NAME,t.STREET_TYPE,t.STREET_SUFFIX].filter(Boolean).join(' ');
+          return {name:a.street,street,address:[street,t.CITY,[t.STATE,dc?t.ZIPCODE:t.ZIP].filter(v=>v!=null).join(' ')].join(', '),city:t.CITY,region:t.STATE,country:'US',lat:f.geometry?.y,lng:f.geometry?.x};
+        }).filter(p=>exactSourceAddress(a,p));
+        // Never choose from a truncated or geographically conflicting response.
+        const p=!data.exceededTransferLimit&&select(hits);
+        report({provider,status:p?'matched':raw.length?'address mismatch or ambiguity':'no address points',returned:raw.length,matched:hits.length});
+        if(p)return finish(p,provider,'address-point');
+      }catch(e){report({provider,status:'request or parsing failed'});}
+    }
     // A state address-point locator can outperform incomplete OSM business data.
     // Only point/subaddress candidates with full matching evidence are accepted.
     if(a.region==='MD'){
       for(const q of queries){
         try{
           const url='https://mdgeodata.md.gov/imap/rest/services/GeocodeServices/MD_MultiroleLocator/GeocodeServer/findAddressCandidates?'+new URLSearchParams({SingleLine:q,f:'json',outSR:'4326',outFields:'Addr_type,AddNum,StAddr,City,Region,RegionAbbr,Postal',maxLocations:'5'});
-          const data=await getJson(url);
+          const data=await getJson(url,'Maryland iMAP');
           const hits=(Array.isArray(data.candidates)?data.candidates:[]).filter(c=>c.score>=95&&['PointAddress','Subaddress'].includes(c.attributes?.Addr_type)).map(c=>{
             const t=c.attributes;
             return {name:a.street,lat:c.location?.y,lng:c.location?.x,street:t.StAddr||String(c.address||'').split(',')[0],housenumber:t.AddNum,address:[t.StAddr||String(c.address||'').split(',')[0],t.City,[t.RegionAbbr||t.Region,t.Postal].filter(Boolean).join(' ')].filter(Boolean).join(', '),city:t.City,region:t.RegionAbbr||t.Region,country:'US',kind:'address'};
           }).filter(p=>exactSourceAddress(a,p));
           const p=select(hits);
+          report({provider:'Maryland iMAP',status:p?'matched':'no exact address',matched:hits.length});
           if(p)return finish(p,'Maryland iMAP','address-point');
         }catch{/* try next spelling/provider */}
       }
@@ -127,17 +151,19 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
         const res=await search(q,{lat:city?.lat,lng:city?.lng,limit:10,zoom:13});
         const hits=res.filter(p=>exactSourceAddress(a,p));
         const p=select(hits);
+        report({provider:'Photon',status:p?'matched':'no exact address',returned:res.length,matched:hits.length});
         if(p)return finish(hits.find(p=>p.kind==='place:house'||p.kind.startsWith('building:'))||p,'Photon','address');
-      }catch{/* try next spelling/provider */}
+      }catch{report({provider:'Photon',status:'request failed'});}
     }
     // US Census coordinates are interpolated, not storefront verification.
     for(const q of queries){
       try{
-        const data=await getJson('https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?'+new URLSearchParams({address:q,benchmark:'Public_AR_Current',format:'json'}));
+        const data=await getJson('https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?'+new URLSearchParams({address:q,benchmark:'Public_AR_Current',format:'json'}),'US Census');
         const matches=data?.result?.addressMatches;
         if(!Array.isArray(matches))continue;
         const hits=matches.map(m=>({name:a.street,lat:m.coordinates?.y,lng:m.coordinates?.x,address:m.matchedAddress,street:String(m.matchedAddress||'').split(',')[0],city:m.addressComponents?.city,region:m.addressComponents?.state,country:'US',kind:'address'})).filter(p=>exactSourceAddress(a,p));
         const p=select(hits);
+        report({provider:'US Census',status:p?'matched':'no exact address',returned:matches.length,matched:hits.length});
         if(p)return finish(p,'US Census','interpolated');
       }catch{/* try next spelling */}
     }

@@ -25,6 +25,23 @@ jobs:
       - name: Check desktop helper syntax
         run: python3 -m py_compile tools/transcribe-offline.py
 
+  live-address-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify actual address provider responses
+        shell: bash
+        run: node tests/live-address-check.mjs | tee live-address-report.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-address-report
+          path: live-address-report.txt
+
   signed-candidate:
     needs: engine
     runs-on: ubuntu-latest
@@ -81,7 +98,7 @@ jobs:
       - name: Store signed candidate (not a public release)
         uses: actions/upload-artifact@v4
         with:
-          name: SnowFoodRadar-0.6.4-prevalidation
+          name: SnowFoodRadar-0.6.5-prevalidation
           path: app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -119,14 +136,14 @@ jobs:
           path: device-results/
 
   validated-candidate:
-    needs: [signed-candidate, emulator]
+    needs: [signed-candidate, emulator, live-address-check]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: SnowFoodRadar-0.6.4-prevalidation
-      - run: mv app-release.apk SnowFoodRadar-0.6.4.apk
+          name: SnowFoodRadar-0.6.5-prevalidation
+      - run: mv app-release.apk SnowFoodRadar-0.6.5.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: SnowFoodRadar-0.6.4-validated-private-key
-          path: SnowFoodRadar-0.6.4.apk
+          name: SnowFoodRadar-0.6.5-validated-private-key
+          path: SnowFoodRadar-0.6.5.apk

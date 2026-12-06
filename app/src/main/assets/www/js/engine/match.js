@@ -168,14 +168,22 @@ export function addressQueryVariants(a) {
     const alt=street===a.street?a.street.replace(/\bRitchie\b/i,'Governor Ritchie'):street;
     if(alt!==a.street)queries.push([alt,a.city,a.region+' '+a.zip].join(', '));
   }
+  // DC Law 25-46 renamed this portion of Good Hope Road SE. Keep the
+  // old name as a lookup variant; the full number, quadrant and ZIP must match.
+  if(a.region==='DC'&&a.zip==='20020'&&norm(a.city)==='washington'&&/\bSE$/i.test(a.street)){
+    const alt=a.street.replace(/\bMarion Barry (?:Ave(?:nue)?)\b/i,'Good Hope Rd');
+    if(alt!==a.street)queries.push([alt,a.city,a.region+' '+a.zip].join(', '));
+  }
   return [...new Set(queries)];
 }
 export function exactSourceAddress(a,p) {
   if(!a||!validPlaceCoords(p)||!p.city||!p.region)return false;
   if(p.country&&!['us','usa','unitedstates'].includes(norm(p.country)))return false;
-  if(norm(a.city)!==norm(p.city)||norm(a.region)!==norm(stateAbbr(p.region)))return false;
+  const cityEqual=norm(a.city)===norm(p.city);
+  const tysonsAlias=a.region==='VA'&&a.zip==='22102'&&['mclean','tysons','tysonscorner'].includes(norm(a.city))&&['mclean','tysons','tysonscorner'].includes(norm(p.city));
+  if((!cityEqual&&!tysonsAlias)||norm(a.region)!==norm(stateAbbr(p.region)))return false;
   const zip=String(p.address||'').match(/\b\d{5}(?:-\d{4})?\b/g)?.at(-1)?.slice(0,5);
-  return zip===a.zip&&addressQueryVariants(a).some(q=>addressMatches(q,p));
+  return zip===a.zip&&addressQueryVariants(a).some(q=>addressMatches(q,tysonsAlias?{...p,city:a.city}:p));
 }
 export function streetMentioned(street,text) {
   const p=streetParts(street);
