@@ -43,8 +43,9 @@ ${folder('Been there', been)}
 
 export function csv(db) {
   const q = (v) => {
-    const s = String(v ?? '');
-    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    let s = String(v ?? '');
+    if(typeof v==='string' && /^(?:[\s\uFEFF]*[=+\-@]|[\t\r\n])/.test(s)) s="'"+s;
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   };
   const rows = [['Name', 'Status', 'Cuisine', 'Address', 'City', 'Latitude', 'Longitude', 'Dishes', 'Videos', 'Links', 'Notes', 'Would go back', 'Stars']];
   for (const p of db.places) {

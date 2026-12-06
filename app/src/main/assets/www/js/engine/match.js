@@ -125,15 +125,36 @@ const STATE_ABBR = { alabama: 'AL', alaska: 'AK', arizona: 'AZ', arkansas: 'AR',
 
 export function stateAbbr(s) { return STATE_ABBR[String(s || '').toLowerCase()] || s; }
 
-// Does this text mention the place's street ("U St", "H Street NE")?
-export function streetMentioned(street, text) {
-  const core = String(street || '').toLowerCase().replace(/^\d+\s+/, '')
-    .replace(/\b(northwest|northeast|southwest|southeast|nw|ne|sw|se)\b/g, '')
-    .replace(/\b(street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|way|pike|place|pl)\b.*$/, '').trim();
-  if (!core || core.length > 30) return false;
-  const re = new RegExp(`(^|[^a-z0-9])${core.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+(st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|pike|way|pl|place)\\b`, 'i');
-  return re.test(String(text || ''));
+// Full street evidence, preserving street type and directional qualifiers.
+const STREET_WORDS = {street:'st',avenue:'ave',road:'rd',boulevard:'blvd',drive:'dr',lane:'ln',court:'ct',place:'pl',terrace:'ter',circle:'cir',highway:'hwy',parkway:'pkwy',north:'n',south:'s',east:'e',west:'w',northeast:'ne',northwest:'nw',southeast:'se',southwest:'sw'};
+const streetTokens = (s) => String(s || '').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(/ +/).filter(Boolean).map(w=>STREET_WORDS[w]||w);
+function streetParts(value) {
+  const t=streetTokens(String(value||'').split(',')[0]);
+  const n=/^\d+[a-z]?$/.test(t[0]||'') ? t.shift() : '';
+  const suffix=t.findIndex(w=>['st','ave','rd','blvd','dr','ln','ct','pl','ter','cir','hwy','pkwy','way','pike','trail','tr','loop'].includes(w));
+  if(suffix<1) return {n,street:''};
+  const last=suffix+1+( ['n','s','e','w','ne','nw','se','sw'].includes(t[suffix+1])?1:0);
+  return {n,street:t.slice(0,last).join(' ')};
 }
+export function streetMentioned(street,text) {
+  const p=streetParts(street);
+  if(!p.street) return false;
+  return (' '+streetTokens(text).join(' ')+' ').includes(' '+p.street+' ');
+}
+export function addressMatches(address,place) {
+  const a=streetParts(address), b=streetParts(place.street||place.address);
+  const num=String(place.housenumber||b.n||'').toLowerCase();
+  if(!a.n||!num||a.n!==num||!a.street||a.street!==b.street) return false;
+  const az=String(address).match(/\b\d{5}(?:-\d{4})?\b/g)||[];
+  const bz=String(place.address||'').match(/\b\d{5}(?:-\d{4})?\b/g)||[];
+  if(az.length&&bz.length&&az.at(-1).slice(0,5)!==bz.at(-1).slice(0,5)) return false;
+  // Explicit city/region in a structured address must agree when supplied.
+  const fields=String(address).split(',').map(v=>v.trim()).filter(Boolean);
+  if(fields.length>=3&&place.city&&norm(fields[1])!==norm(place.city)) return false;
+  if(fields.length>=3&&place.region){const region=fields[2].replace(/\b\d{5}(?:-\d{4})?\b/g,'').trim();if(region&&norm(stateAbbr(region))!==norm(stateAbbr(place.region)))return false;}
+  return true;
+}
+export function validPlaceCoords(p){return Number.isFinite(p?.lat)&&Number.isFinite(p?.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180&&!(p.lat===0&&p.lng===0);}
 
 // Score one map result against what the video told us. ctx: { cityRef, userLoc, address }
 export function scoreCandidate(want, place, ctx = {}) {
@@ -141,7 +162,7 @@ export function scoreCandidate(want, place, ctx = {}) {
   const sim = nameSimilarity(want.name, place.name);
   let score = sim * 0.62;
   reasons.push(`name ${Math.round(sim * 100)}%`);
-  if (place.isFood) { score += 0.24; reasons.push('food place'); } else if (place.kind.startsWith('shop:') || place.kind.startsWith('amenity:')) { score += 0.04; } else { score -= 0.12; }
+  if (place.isFood) { score += 0.24; reasons.push('food place'); } else if (String(place.kind||'').startsWith('shop:') || String(place.kind||'').startsWith('amenity:')) { score += 0.04; } else { score -= 0.12; }
 
   const city = ctx.cityRef;
   if (city && place.lat != null) {
@@ -155,59 +176,62 @@ export function scoreCandidate(want, place, ctx = {}) {
     if (d < 40000) { score += 0.07; reasons.push('near you'); }
   }
   const addr = want.address || ctx.address;
-  if (addr && place.street) {
-    const n = (addr.match(/^\s*(\d{1,6})/) || [])[1];
-    const sameStreet = streetMentioned(place.street, addr);
-    if (n && n === place.housenumber) { score += 0.16; reasons.push('address matches'); }
-    else if (sameStreet) { score += 0.12; reasons.push('street named in the post'); }
-    else if (n && place.housenumber && n !== place.housenumber) score -= 0.12;
+  let conflict=false;
+  if(addr && streetParts(addr).n && streetParts(addr).street){
+    if(addressMatches(addr,place)){score+=0.16;reasons.push('address matches');
+      const locality=streetTokens(ctx.text||'').join(' ');const cityWords=streetTokens(place.city).join(' ');
+      const zip=String(place.address||'').match(/\b\d{5}(?:-\d{4})?\b/g)?.at(-1)?.slice(0,5);
+      const cityInPost=cityWords&&(' '+locality+' ').includes(' '+cityWords+' ');
+      const state=String(stateAbbr(place.region)||'').toLowerCase();
+      const fullRegion=String(place.region||'').toLowerCase();
+      const stateInPost=(state&&(' '+locality+' ').includes(' '+state+' '))||(fullRegion&&(' '+locality+' ').includes(' '+fullRegion+' '));
+      if((cityInPost&&stateInPost)||(zip&&(' '+locality+' ').includes(' '+zip+' ')))reasons.push('locality in post');
+      // AI-inferred addresses alone cannot authorize a pin; the actual source must contain street number and street.
+      const a=streetParts(addr);if((' '+locality+' ').includes(' '+a.n+' '+a.street+' '))reasons.push('street address in post');
+    }
+    else if(streetParts(place.street||place.address).n || place.housenumber){score-=0.45;conflict=true;reasons.push('address conflict');}
   }
-  // "on U Street" in the caption picks the U Street branch of a chain.
-  if (ctx.text && place.street && !reasons.includes('street named in the post') && streetMentioned(place.street, ctx.text)) {
-    score += 0.12; reasons.push('street named in the post');
+  if(!conflict && ctx.text && streetMentioned(place.street||place.address,ctx.text)){
+    score+=0.08;reasons.push('street named in the post');
   }
-  return { score: Math.max(0, Math.min(1, score)), raw: score, sim, reasons };
+  if(city && place.city && norm(place.city)!==norm(city.name) && haversine(city,place)>25000){conflict=true;reasons.push('city conflict');}
+  if(want.region && place.region && norm(stateAbbr(want.region))!==norm(stateAbbr(place.region))){conflict=true;reasons.push('region conflict');}
+  if(!validPlaceCoords(place)){conflict=true;reasons.push('invalid coordinates');}
+  return { score: Math.max(0, Math.min(1, score)), raw: score, sim, reasons, conflict };
 }
 
 // Decide whether the top result is safe to pin automatically.
 export function decide(scored) {
-  const list = scored.slice().sort((a, b) => (b.raw ?? b.score) - (a.raw ?? a.score));
-  const best = list[0];
-  if (!best) return { auto: false, best: null, list, why: 'no map results' };
-  const sameName = list.filter((s) => s.sim >= 0.85 && s.place.isFood);
-  const second = list.find((s) => s !== best && s.place.osm !== best.place.osm);
-  if (!best.place.isFood) return { auto: false, best, list, why: 'top result is not a food place' };
-  // The post names this branch's street and no other branch: that settles a chain.
-  const streetHit = (x) => (x.reasons || []).some((r) => r === 'street named in the post' || r === 'address matches');
-  const raw = (x) => x.raw ?? x.score;
-  if (streetHit(best) && !list.some((x) => x !== best && streetHit(x)) && best.sim >= 0.68) return { auto: true, best, list, why: best.reasons.join(', ') };
-  if (best.sim < 0.68) return { auto: false, best, list, why: 'names only partly match' };
-  if (best.score < 0.72) return { auto: false, best, list, why: 'low confidence' };
-  if (sameName.length > 1 && second && raw(second) > raw(best) - 0.08 && haversine(best.place, second.place) > 250) {
-    // Every branch is in the same area (a local chain like Ben's Chili Bowl): pin the best-known one
-    // and keep the others so the person can switch with one tap, instead of holding the post back.
-    const sameArea = sameName.every((x) => haversine(best.place, x.place) < 60000);
-    if (sameArea && best.sim >= 0.85) {
-      const branches = sameName.filter((x) => x !== best).slice(0, 7);
-      return { auto: true, best, list, branchGuess: true, branches, why: `one of ${sameName.length} locations with this name` };
-    }
-    return { auto: false, best, list, why: `${sameName.length} locations with this name` };
-  }
-  if (second && raw(second) > raw(best) - 0.06 && haversine(best.place, second.place) > 250) return { auto: false, best, list, why: 'two close matches' };
-  return { auto: true, best, list, why: best.reasons.join(', ') };
+  const list=scored.slice().sort((a,b)=>(b.raw??b.score)-(a.raw??a.score));
+  const eligible=list.filter(x=>!x.conflict&&x.place.isFood&&validPlaceCoords(x.place));
+  const best=eligible[0]||list[0]||null;
+  const review=why=>({auto:false,best,list,why});
+  if(!best)return review('no map results');
+  if(!eligible.length)return review('no eligible food location');
+  if(best.sim<0.9||best.score<0.85)return review('insufficient name or location evidence');
+  const sameIdentity=(a,b)=>!!(a.osm&&b.osm&&a.osm===b.osm);
+  const alternatives=eligible.filter(x=>x!==best&&!sameIdentity(x.place,best.place)&&x.sim>=0.85);
+  const exact=x=>['address matches','locality in post','street address in post'].every(r=>(x.reasons||[]).includes(r));
+  if(list.some(x=>x.incomplete))return review('search incomplete; retry or confirm');
+  // A nearby user or a city hint is not branch evidence. Auto-pin only a unique complete address match.
+  if(!exact(best))return review(alternatives.length?'multiple possible branches':'complete address evidence required');
+  if(alternatives.some(exact))return review('multiple businesses match this address');
+  const competing=eligible.find(x=>x!==best&&!sameIdentity(x.place,best.place)&&exact(x));
+  if(competing)return review('competing address match');
+  return {auto:true,best,list,why:best.reasons.join(', ')};
 }
 
-// Is this the same restaurant as one already on the map?
-export function findSamePlace(places, cand) {
-  let best = null;
-  for (const p of places) {
-    if (cand.osm && p.osm && cand.osm === p.osm) return p;
-    if (p.lat == null || cand.lat == null) continue;
-    const d = haversine(p, cand);
-    const sim = nameSimilarity(p.name, cand.name);
-    if ((d < 150 && sim >= 0.75) || (d < 40 && sim >= 0.5)) {
-      if (!best || sim > best.sim) best = { p, sim };
-    }
+// Stable provider identity, or strict same name + full street + locality + distance.
+export function findSamePlace(places,cand){
+  for(const p of places){
+    if(!validPlaceCoords(p)||!validPlaceCoords(cand))continue;
+    const d=haversine(p,cand);
+    if(p.osm&&cand.osm){if(p.osm===cand.osm&&d<250&&nameSimilarity(p.name,cand.name)>=0.9)return p;continue;}
+    if(d>35||normName(p.name)!==normName(cand.name)||!normName(p.name))continue;
+    if(!p.city||!cand.city||norm(p.city)!==norm(cand.city))continue;
+    if(!p.region||!cand.region||norm(stateAbbr(p.region))!==norm(stateAbbr(cand.region)))continue;
+    if(p.country&&cand.country&&norm(p.country)!==norm(cand.country))continue;
+    if(addressMatches(p.address||p.street,cand)&&addressMatches(cand.address||cand.street,p))return p;
   }
-  return best ? best.p : null;
+  return null;
 }

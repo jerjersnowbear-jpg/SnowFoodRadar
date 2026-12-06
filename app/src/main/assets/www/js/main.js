@@ -357,7 +357,7 @@ window.SnowApp = {
       const r = await ingest.handleShare({ text: msg.text, subject: msg.subject, media: msg.media || [] });
       if (r.kind === 'map') {
         if (r.ok) { toast(r.fixed ? 'Fixed with your map link' : 'Pinned from your map link'); go('map'); ctx.openPlace(r.placeId); }
-        else toast(r.error);
+        else { toast(r.error); if(String(r.error||'').includes('review the candidates')) go('inbox'); }
       } else {
         const dup = r.created.find((c) => c.duplicate);
         if (dup && r.created.length === 1) {

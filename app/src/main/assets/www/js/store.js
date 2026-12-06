@@ -2,6 +2,7 @@
 // written atomically with rolling backups by the Android side).
 
 import { emojiFor, cuisineById } from './data/food.js';
+import { findSamePlace } from './engine/match.js';
 
 export const SCHEMA = 5;
 
@@ -11,6 +12,7 @@ export const DEFAULT_SETTINGS = {
   mapStyle: 'night',
   placeSearch: 'photon',
   photonUrl: '',
+  photonFallbackUrl: '',
   aiModel: '',
   useAi: true,
   alertRadiusM: 400,
@@ -34,6 +36,16 @@ export function uid(prefix = 'x') {
   return prefix + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
 
+// Keep all surviving relationships symmetric and remove references to missing records.
+function repairLinks(db){
+  const places=new Map(db.places.map(p=>[p.id,p])), sources=new Map(db.sources.map(s=>[s.id,s]));
+  const ids=(v,map)=>[...new Set((Array.isArray(v)?v:[]).filter(id=>map.has(id)))];
+  for(const s of db.sources)s.placeIds=ids(s.placeIds,places);
+  for(const p of db.places){p.sourceIds=ids(p.sourceIds,sources);for(const d of p.dishes)d.sourceIds=ids(d.sourceIds,sources);for(const d of p.dishes)p.sourceIds=[...new Set([...p.sourceIds,...d.sourceIds])];}
+  for(const s of db.sources)for(const id of s.placeIds){const p=places.get(id);if(!p.sourceIds.includes(s.id))p.sourceIds.push(s.id);}
+  for(const p of db.places)for(const id of p.sourceIds){const s=sources.get(id);if(!s.placeIds.includes(p.id))s.placeIds.push(p.id);}
+}
+
 export function createStore(native) {
   let db = blank();
   const listeners = new Set();
@@ -55,6 +67,7 @@ export function createStore(native) {
     out.places = (d.places || []).map(fixPlace);
     out.sources = (d.sources || []).map((s) => ({ placeIds: [], review: [], notes: [], ...s, status: s.status === 'working' || s.status === 'queued' ? 'queued' : s.status }));
     out.lists = d.lists && d.lists.length ? d.lists : defaultLists();
+    repairLinks(out);
     out.schema = SCHEMA;
     return out;
   }
@@ -62,6 +75,8 @@ export function createStore(native) {
   function fixPlace(p) {
     return {
       dishes: [], notes: '', status: 'want', lists: [], sourceIds: [], verdict: null, rating: null, price: '', ...p,
+      dishes: Array.isArray(p.dishes) ? p.dishes.filter(d=>d && typeof d.name==='string').map(d=>({...d,sourceIds:Array.isArray(d.sourceIds)?d.sourceIds:[]})) : [],
+      sourceIds: Array.isArray(p.sourceIds)?p.sourceIds:[], lists:Array.isArray(p.lists)?p.lists:[],
       emoji: p.emoji || emojiFor(p.cuisine || p.cuisineText),
     };
   }
@@ -74,7 +89,7 @@ export function createStore(native) {
   function flush() {
     clearTimeout(saveTimer);
     saveTimer = null;
-    try { native.saveData(JSON.stringify(db)); } catch (e) { console.warn('save failed', e); }
+    try { const result = native.saveData(JSON.stringify(db)); if (result === false) throw new Error('Storage rejected save'); return true; } catch (e) { console.warn('save failed', e); return false; }
   }
 
   function changed(what) {
@@ -162,15 +177,38 @@ export function createStore(native) {
 
     replaceAll(next) { db = migrate(next); changed('all'); flush(); },
     mergeBackup(other) {
-      const m = migrate(other);
-      const sourceIds = new Set(db.sources.map((s) => s.id));
-      const placeIds = new Set(db.places.map((p) => p.id));
-      let added = 0;
-      for (const s of m.sources) if (!sourceIds.has(s.id) && !(s.key && api.sourceByKey(s.key))) { db.sources.push(s); added++; }
-      for (const p of m.places) if (!placeIds.has(p.id)) { db.places.push(p); added++; }
-      changed('all');
-      flush();
-      return added;
+      const m=migrate(other);
+      const sourceMap=new Map(), placeMap=new Map(), listMap=new Map();
+      let added=0;
+      const unique=(items,prefix)=>{let id;do{id=uid(prefix);}while(items.some(x=>x.id===id));return id;};
+      for(const l of m.lists){
+        const existing=db.lists.find(x=>x.name===l.name&&x.emoji===l.emoji);
+        const id=existing?.id||(db.lists.some(x=>x.id===l.id)?unique(db.lists,'l'):l.id);
+        listMap.set(l.id,id);if(!existing)db.lists.push({...l,id});
+      }
+      for(const s of m.sources){
+        const existing=db.sources.find(x=>(s.key&&x.key===s.key)||(s.url&&x.url===s.url&&x.platform===s.platform));
+        const id=existing?.id||(db.sources.some(x=>x.id===s.id)?unique(db.sources,'s'):s.id);
+        sourceMap.set(s.id,id);
+        if(!existing){db.sources.push({...s,id,placeIds:[],mediaToken:null});added++;}
+      }
+      for(const p of m.places){
+        const existing=findSamePlace(db.places,p);
+        const id=existing?.id||(db.places.some(x=>x.id===p.id)?unique(db.places,'p'):p.id);
+        placeMap.set(p.id,id);
+        const srcs=p.sourceIds.map(x=>sourceMap.get(x)).filter(Boolean);
+        const lists=p.lists.map(x=>listMap.get(x)).filter(Boolean);
+        const dishes=p.dishes.map(d=>({...d,sourceIds:d.sourceIds.map(x=>sourceMap.get(x)).filter(Boolean)}));
+        if(!existing){db.places.push({...p,id,sourceIds:srcs,lists,dishes});added++;}
+        else {
+          existing.sourceIds=[...new Set([...existing.sourceIds,...srcs])];
+          existing.lists=[...new Set([...existing.lists,...lists])];
+          for(const d of dishes){const hit=existing.dishes.find(x=>x.name.toLowerCase()===d.name.toLowerCase());if(hit){hit.sourceIds=[...new Set([...hit.sourceIds,...d.sourceIds])];hit.tried=hit.tried||d.tried;}else existing.dishes.push(d);}
+        }
+      }
+      for(const s of m.sources){const dest=db.sources.find(x=>x.id===sourceMap.get(s.id));if(dest)dest.placeIds=[...new Set([...dest.placeIds,...s.placeIds.map(x=>placeMap.get(x)).filter(Boolean)])];}
+      repairLinks(db);
+      changed('all');flush();return added;
     },
     clearAll() { const settings = db.settings; db = blank(); db.settings = { ...settings }; changed('all'); flush(); },
   };

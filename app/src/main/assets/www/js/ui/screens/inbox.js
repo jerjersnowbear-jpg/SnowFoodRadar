@@ -62,7 +62,7 @@ export function renderInbox(ctx) {
       <button class="btn" data-act="add-media">${icon('photo')} Screenshot / video</button>
       <button class="btn" data-act="bulk">${icon('stack')} Rescue old saves</button>
     </div>
-    <div class="tiny dim" style="margin-top:8px">${ai ? '✨ AI reading is on (Gemini).' : 'Free reader: captions + on-screen text. Add a Gemini key in You → Settings for AI that watches videos.'}</div>
+    <div class="tiny dim" style="margin-top:8px">${ai ? '✨ AI reading is on (Gemini).' : 'Free reader: captions + on-screen text + imported transcripts. Open a saved post’s menu to add a transcript. Gemini is optional.'}</div>
     ${groups.review.length ? `<div class="section"><div class="section-h"><h2>Needs your eyes</h2><span class="muted small">${groups.review.length}</span></div>${groups.review.map((s) => item(ctx, s)).join('')}</div>` : ''}
     ${groups.working.length ? `<div class="section"><div class="section-h"><h2>On the radar</h2><span class="muted small">${groups.working.length}</span></div>${groups.working.map((s) => item(ctx, s)).join('')}</div>` : ''}
     <div class="section"><div class="section-h"><h2>Added</h2><span class="muted small">${groups.pinned.length}</span></div>
@@ -123,10 +123,21 @@ export const inboxActions = {
       actions: [
         ...(s.url ? [{ label: 'Open', value: 'open', kind: '' }] : []),
         { label: 'Re-scan', value: 'rescan', kind: '' },
+        { label: 'Add transcript', value: 'transcript', kind: '' },
         { label: 'Delete', value: 'delete', kind: 'danger' },
       ],
     });
     if (choice === 'open') ctx.native.openExternal(s.url);
+    else if (choice === 'transcript') {
+      if (s.status==='working' || s.status==='queued') {toast('This post is already processing');return;}
+      const mode=await dialog('<h2>Add spoken evidence</h2><p class="small muted">Import a plain-text transcript made on your device or computer, or paste the spoken words. No AI key needed.</p>',{actions:[{label:'Paste',value:'paste'},{label:'Open .txt',value:'file'}]});
+      let transcript;
+      if(mode==='file'){const r=await ctx.native.openFile('text/plain'); if(!r?.ok)return; transcript=r.text;}
+      else if(mode==='paste')transcript=await promptDialog('Video transcript',{value:s.transcript||'',multiline:true,okLabel:'Scan'});
+      if(typeof transcript!=='string'||!transcript.trim())return;
+      if(transcript.length>30000){toast('Transcript limit is 30,000 characters');return;}
+      const ok=await ctx.ingest.retry(s.id,{transcript:transcript.trim()});toast(ok?'Transcript queued':'Post is already processing');
+    }
     else if (choice === 'rescan') { ctx.store.updateSource(s.id, { caption: '', thumb: s.thumb }); ctx.ingest.retry(s.id); toast('Scanning again…'); }
     else if (choice === 'delete') {
       if (await confirmDialog('Delete this video?', s.placeIds.length ? 'Its pins stay on the map.' : 'It will be removed from your Inbox.', 'Delete', 'danger')) {

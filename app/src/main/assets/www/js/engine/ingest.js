@@ -4,7 +4,7 @@
 import { findUrls, platformOf, contentKey, canonicalUrl, isShortLink, parseMapUrl, parseMapShareText } from './links.js';
 import { fetchPostMeta, BROWSER_UA, isWallText } from './meta.js';
 import { analyzeText, normalizeSpaces } from './extract.js';
-import { decide, findSamePlace, haversine } from './match.js';
+import { decide, findSamePlace, haversine, nameSimilarity, addressMatches, validPlaceCoords } from './match.js';
 import { CITIES, cityLabel } from '../data/cities.js';
 import { emojiFor } from '../data/food.js';
 
@@ -13,6 +13,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = () => {} }) {
   const queue = [];
   let running = false;
+  let activeId = null;
   let lastAi = 0;
   const listeners = new Set();
   // When the user taps "Find it in Google Maps" on a review, the next shared map
@@ -45,16 +46,16 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       const r = await handleMapShare(mapUrls[0], raw);
       return { kind: 'map', ...r };
     }
-    for (const u of postUrls) created.push(addLink(u, { sharedText }));
+    for (const u of postUrls) created.push(addLink(u, { sharedText, defer: true }));
     let mediaAttached = false;
     for (const m of media) {
       const link = created.find((c) => c.source);
       // The first file goes with the link it was shared with; extra files get their own entries.
-      if (link && !mediaAttached) {
+      if (link && !mediaAttached && activeId !== link.source.id && !link.source.mediaToken) {
         mediaAttached = true;
         store.updateSource(link.source.id, { mediaToken: m.token, mediaMime: m.mime });
         // Already processed before: scan it again so the new video actually gets read.
-        if (link.duplicate) retry(link.source.id);
+        if (link.duplicate && activeId !== link.source.id) retry(link.source.id);
       } else {
         const s = store.addSource({ platform: 'media', url: '', key: null, sharedText, mediaToken: m.token, mediaMime: m.mime, title: m.name || 'Shared ' + (m.mime || '').split('/')[0] });
         created.push({ source: s, duplicate: false });
@@ -66,10 +67,11 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       created.push({ source: s, duplicate: false });
       enqueue(s.id);
     }
+    for (const c of created) if (!c.duplicate && c.source) enqueue(c.source.id);
     return { kind: 'posts', created };
   }
 
-  function addLink(url, { sharedText = '', hint = '' } = {}) {
+  function addLink(url, { sharedText = '', hint = '', defer = false } = {}) {
     const key = isShortLink(url) ? null : contentKey(url);
     const dup = store.sourceByKey(key);
     if (dup) {
@@ -77,7 +79,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       return { source: dup, duplicate: true };
     }
     const s = store.addSource({ url: canonicalUrl(url), originalUrl: url, platform: platformOf(url), key, sharedText, hint });
-    enqueue(s.id);
+    if (!defer) enqueue(s.id);
     return { source: s, duplicate: false };
   }
 
@@ -90,8 +92,14 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   }
 
   function enqueue(id) {
-    if (!queue.includes(id)) queue.push(id);
-    pump();
+    if (id === activeId || queue.includes(id)) return;
+    const s = store.source(id);
+    if (!s) return;
+    store.updateSource(id, {status:'queued'});
+    if (store.flush() === false) { store.updateSource(id,{status:'failed',error:'Could not save the processing queue. Retry after checking available storage.'}); emit({type:'done',id,status:'failed'}); return; }
+    queue.push(id);
+    // Microtask lets a share batch attach all media before processing begins.
+    Promise.resolve().then(pump);
   }
 
   function resumePending() {
@@ -106,11 +114,13 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
         const id = queue.shift();
         const s = store.source(id);
         if (!s) continue;
+        if (s.status !== 'queued' && s.status !== 'working') continue;
+        activeId = id;
         try { await process(s); } catch (e) {
           console.error(e);
           store.updateSource(id, { status: 'failed', step: '', error: String(e && e.message || e) });
           emit({ type: 'done', id, status: 'failed' });
-        }
+        } finally { activeId = null; store.flush(); }
       }
     } finally { running = false; }
   }
@@ -118,7 +128,8 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   // ---------- the pipeline ----------
 
   async function process(source) {
-    store.updateSource(source.id, { status: 'working', error: '', notes: [] });
+    store.updateSource(source.id, { status: 'working', error: '', notes: [], attempts: (source.attempts || 0) + 1 });
+    if (store.flush() === false) throw new Error('Could not save processing checkpoint');
     emit({ type: 'start', id: source.id });
     const notes = [];
     const loc = userLoc();
@@ -130,16 +141,20 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       const key = contentKey(finalUrl);
       const dup = store.sourceByKey(key);
       if (dup && dup.id !== source.id) {
-        store.removeSource(source.id);
-        emit({ type: 'duplicate', id: source.id, of: dup.id });
-        return;
+        if (!source.mediaToken && !source.transcript && !source.sharedText && !source.hint) {
+          store.removeSource(source.id);
+          emit({ type: 'duplicate', id: source.id, of: dup.id });
+          return;
+        }
+        // Keep a separate evidence record when this share contains new material.
+        store.updateSource(source.id, {url:canonicalUrl(finalUrl),platform:platformOf(finalUrl),key:null});
       }
-      store.updateSource(source.id, { url: canonicalUrl(finalUrl), platform: platformOf(finalUrl), key });
+      store.updateSource(source.id, { url: canonicalUrl(finalUrl), platform: platformOf(finalUrl), key: dup && dup.id!==source.id ? null : key });
     }
 
     // 2. Public post details.
     let meta = { caption: source.caption || '', author: source.author || '', thumb: source.thumb || '' };
-    if (source.url && !source.caption) {
+    if (source.url && !source.caption && !source.transcript) {
       step(source, 'Reading the post');
       meta = await fetchPostMeta(native.http, source.url, source.platform, {
         render: native.renderPage ? (u, o) => native.renderPage(u, o) : null,
@@ -172,7 +187,9 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     }
 
     let ocr = source.ocr || '';
-    const useAi = hasAiKey() && store.settings.useAi;
+    const transcript = String(source.transcript || '').slice(0, 30000);
+    const evidenceText = [source.sharedText, transcript].filter(Boolean).join('\n');
+    const useAi = !transcript && hasAiKey() && store.settings.useAi;
     if (!useAi && native.available) {
       if (coverB64) {
         step(source, 'Reading text on the cover');
@@ -192,7 +209,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     // 4. Work out which restaurant(s) this is.
     const fresh = store.source(source.id);
     const ctx = {
-      platform: fresh.platform, url: fresh.url, author: fresh.author, caption: fresh.caption, sharedText: fresh.sharedText,
+      platform: fresh.platform, url: fresh.url, author: fresh.author, caption: fresh.caption, sharedText: evidenceText,
       ocr, hint: fresh.hint, userCity: nearestCityLabel(loc), location: fresh.location || '', pageText: fresh.pageText || '',
     };
     const free = analyzeText({ caption: ctx.caption, sharedText: ctx.sharedText, ocr: ctx.ocr, author: ctx.author, handle: meta.handle, hint: ctx.hint, location: ctx.location, pageText: ctx.pageText });
@@ -220,7 +237,6 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
         }
       }
     }
-    if (fresh.mediaToken) { native.releaseMedia(fresh.mediaToken); store.updateSource(source.id, { mediaToken: null }); }
 
     const recipe = by === 'ai' ? !!analysis.recipe : !!free.recipe;
     const storedAnalysis = {
@@ -229,13 +245,15 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       places: analysis.places.map(stripRefs),
     };
     store.updateSource(source.id, { analysis: storedAnalysis });
+    if (store.flush() === false) throw new Error('Could not save extracted evidence');
 
     if (!analysis.places.length) {
       // Only call it "not food" when we could actually read it. An unreadable post waits for help.
-      const hadText = !!((fresh.caption && !isWallText(fresh.caption)) || (fresh.pageText && !isWallText(fresh.pageText)) || ctx.ocr || fresh.location || fresh.hint);
-      const status = hadText && analysis.isFood < 0.15 && !fresh.hint ? 'notfood' : 'review';
+      const hadText = !!((fresh.caption && !isWallText(fresh.caption)) || (fresh.pageText && !isWallText(fresh.pageText)) || ctx.ocr || fresh.location || fresh.hint || transcript);
+      const status = hadText && analysis.isFood < 0.15 && !fresh.hint && !transcript ? 'notfood' : 'review';
       const why = hadText ? 'No restaurant name found in the post' : 'Could not read this post. Try Read it from the post, or type the name';
       store.updateSource(source.id, { status, step: '', notes, review: status === 'review' ? [{ want: { name: '', city: storedAnalysis.city, dishes: storedAnalysis.dishes }, options: [], why }] : [] });
+      finishMedia(source.id);
       emit({ type: 'done', id: source.id, status });
       return;
     }
@@ -249,15 +267,14 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       want.dishes = want.dishes && want.dishes.length ? want.dishes : (wants.length === 1 ? analysis.dishes || [] : []);
       want.cuisine = want.cuisine || analysis.cuisine;
       try {
-        const text = [fresh.location, fresh.caption, fresh.pageText, fresh.sharedText, fresh.hint, ctx.ocr].filter(Boolean).join('\n');
+        const text = [fresh.location, fresh.caption, fresh.pageText, fresh.sharedText, transcript, fresh.hint, ctx.ocr].filter(Boolean).join('\n');
         const res = await locate(want, { cityRef: want.cityRef || analysis.city || null, userLoc: loc, recipe, text }, fresh);
         if (res.placeId) pinned.push(res.placeId); else reviews.push(res.review);
       } catch (e) {
         notes.push(String(e.message || e));
         reviews.push({ want: stripRefs(want), options: [], why: String(e.message || e) });
       }
-      // For a single-place post, stop once a confident pin is found.
-      if (pinned.length && wants.length > 1 && want.confidence < 0.5) break;
+      // Every extracted restaurant gets considered; do not silently skip later branches.
     }
     // Low-confidence leftovers from the free reader are noise once something pinned, or once
     // another name from the same post found real matches.
@@ -268,10 +285,21 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       const options = keepReviews.flatMap((r) => r.options).slice(0, 6);
       keepReviews = [{ ...keepReviews[0], options }];
     }
-    const status = keepReviews.length ? 'review' : 'pinned';
+    const status = keepReviews.length || !pinned.length ? 'review' : 'pinned';
     store.updateSource(source.id, { status, step: '', review: keepReviews, notes });
+    finishMedia(source.id);
     emit({ type: 'done', id: source.id, status, placeIds: pinned });
     if (pinned.length) native.haptic('success');
+  }
+
+  function finishMedia(id) {
+    const s=store.source(id);
+    if (!s || store.flush() === false) return;
+    if (s.mediaToken) {
+      const token=s.mediaToken;
+      store.updateSource(id,{mediaToken:null});
+      if (store.flush() !== false) native.releaseMedia(token);
+    }
   }
 
   async function locate(want, ctx, source) {
@@ -281,24 +309,13 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const d = decide(scored);
     if (ctx.recipe) d.why = 'This looks like a home recipe, not a visit. Pin it anyway?';
     if (d.auto && auto) {
-      // A chain already on the map (maybe switched to another branch): add this video to that pin.
-      if (d.branchGuess) {
-        const found = [d.best, ...d.branches].map((b) => findSamePlace(store.db.places, b.place)).filter(Boolean);
-        const known = found.find((x) => !(x.match && x.match.branchGuess)) || found[0];
-        if (known) { const p = pin(known, want, source.id, {}); return { placeId: p.id }; }
-      }
-      const p = pin(d.best.place, want, source.id, { by: 'osm', score: Math.round(d.best.score * 100) / 100, why: d.why, branchGuess: !!d.branchGuess });
-      if (d.branchGuess && !p.branches) store.updatePlace(p.id, { branches: d.branches.map((b) => slimBranch(b.place)) });
+      const p = pin(d.best.place, want, source.id, { by: 'osm', score: Math.round(d.best.score * 100) / 100, why: d.why });
       return { placeId: p.id };
     }
     if (want.address && (!d.best || !d.best.place.isFood || d.best.sim < 0.68)) {
       const addr = await geo.findAddress(want.address, ctx);
       if (addr) {
         const option = { place: { ...addr, name: want.name, isFood: true, kind: 'address' }, score: 0.75, sim: 1, reasons: ['street address from the post'] };
-        if (auto && want.confidence >= 0.6) {
-          const p = pin(option.place, want, source.id, { by: 'address', score: 0.75, why: 'street address from the post' });
-          return { placeId: p.id };
-        }
         d.list.unshift(option);
       }
     }
@@ -312,6 +329,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   }
 
   function pin(place, want, sourceId, match) {
+    if(!validPlaceCoords(place)) throw new Error('Invalid map coordinates');
     const existing = findSamePlace(store.db.places, place);
     if (existing) {
       store.link(existing.id, sourceId, want.dishes || []);
@@ -352,10 +370,11 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     store.updateSource(sourceId, { review, status: review.length ? 'review' : s.placeIds.length ? 'pinned' : 'dismissed' });
   }
 
-  async function retry(sourceId, { hint, pageText, location, caption } = {}) {
+  async function retry(sourceId, { hint, pageText, location, caption, transcript } = {}) {
     const s = store.source(sourceId);
-    if (!s) return;
+    if (!s || activeId === sourceId) return false;
     store.updateSource(sourceId, {
+      transcript: transcript != null ? String(transcript).slice(0,30000) : s.transcript,
       hint: hint != null ? hint : s.hint,
       pageText: pageText != null ? String(pageText).slice(0, 3000) : s.pageText,
       location: location != null ? location : s.location,
@@ -363,6 +382,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       status: 'queued', review: [],
     });
     enqueue(sourceId);
+    return true;
   }
 
   function setMapFixTarget(target) { mapFixTarget = target; }
@@ -375,18 +395,22 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const share = parseMapShareText(text) || {};
     const name = share.name || parsed.name || parsed.query || 'Pinned place';
     let place = null;
-    if (parsed.lat != null) {
+    if (parsed.precise && validPlaceCoords(parsed) && name !== 'Pinned place' && !/^[-+]?\d+(?:\.\d+)?\s*,/.test(name)) {
       place = { name, lat: parsed.lat, lng: parsed.lng, address: share.address || '', isFood: true, kind: 'maps-link' };
       try {
         const near = await geo.search(name, { lat: parsed.lat, lng: parsed.lng, limit: 5, zoom: 16 });
-        const same = near.find((n) => haversine(n, parsed) < 120 && n.isFood);
+        const same = near.find((n) => haversine(n, parsed) < 35 && n.isFood && nameSimilarity(n.name,name)>=0.95 && (!share.address || addressMatches(share.address,n)));
         if (same) place = { ...same, name, address: share.address || same.address };
         else if (!place.address) { const rev = await geo.reverse(parsed.lat, parsed.lng); if (rev) place.address = rev.address; }
       } catch { /* coordinates are enough */ }
     } else {
       const q = [name, share.address].filter(Boolean).join(' ');
       const results = await geo.search(q, { lat: userLoc()?.lat, lng: userLoc()?.lng, limit: 5 });
-      if (results.length) place = { ...results[0], name };
+      // A viewport/search query is not a selected restaurant. Send candidates to review.
+      const options=results.filter(p=>p.isFood && validPlaceCoords(p) && nameSimilarity(name,p.name)>=0.75).slice(0,6).map(p=>slimOption({place:p,score:0, reasons:['unverified map search result']}));
+      if(mapFixTarget && store.source(mapFixTarget.sourceId)){const t=mapFixTarget;mapFixTarget=null;const src=store.source(t.sourceId);const reviews=src.review.slice();if(reviews[t.reviewIndex])reviews[t.reviewIndex]={...reviews[t.reviewIndex],options,why:'Map link has no precise restaurant pin; choose a location'};store.updateSource(src.id,{review:reviews,status:'review'});return {ok:false,error:'Map link has no precise restaurant pin; review the candidates in Inbox'};}
+      store.addSource({platform:'gmaps',url:canonicalUrl(finalUrl),title:name,caption:share.address||'',status:'review',review:[{want:{name,address:share.address||'',dishes:[]},options,why:'Map link has no precise restaurant pin; choose a location'}]});
+      return {ok:false,error:'Map link has no precise restaurant pin; review the candidates in Inbox'};
     }
     if (!place) return { ok: false, error: 'Could not read a location from that map link' };
 

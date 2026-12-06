@@ -20,8 +20,12 @@ if (typeof window !== 'undefined') {
 function call(method, ...args) {
   return new Promise((resolve) => {
     const id = ++seq;
-    pending.set(id, resolve);
-    try { N[method](...args, id); } catch (e) { pending.delete(id); resolve({ ok: false, error: String(e && e.message || e) }); }
+    const interactive = ['openViewer','pickMedia','openFile','saveFile','getLocation','clearSignins'].includes(method);
+    const timeout = interactive ? 600000 : ['ocrMedia','uploadMedia'].includes(method) ? 240000 : 90000;
+    const timer = setTimeout(() => { pending.delete(id); resolve({ok:false,error:method+' timed out'}); },timeout);
+    const done = (v) => { clearTimeout(timer); resolve(v); };
+    pending.set(id, done);
+    try { N[method](...args, id); } catch (e) { pending.delete(id); done({ ok: false, error: String(e && e.message || e) }); }
   });
 }
 

@@ -85,7 +85,7 @@ export function renderYou(ctx) {
       </div>
 
       <div class="card">
-        <div class="setting"><div class="grow"><b>Pin automatically</b><span>Pin right away when the match is clear. Otherwise every find waits for your OK.</span></div><label class="toggle"><input type="checkbox" data-act="set-bool" data-k="autoPin" ${s.autoPin ? 'checked' : ''}><span></span></label></div>
+        <div class="setting"><div class="grow"><b>Pin automatically</b><span>Pin only when the post provides a unique matching street address and locality. Other finds wait for your OK.</span></div><label class="toggle"><input type="checkbox" data-act="set-bool" data-k="autoPin" ${s.autoPin ? 'checked' : ''}><span></span></label></div>
         <div class="setting"><div class="grow"><b>Map look</b></div><div class="seg" style="width:170px"><button class="${s.mapStyle !== 'day' ? 'on' : ''}" data-act="map-style" data-v="night">Night</button><button class="${s.mapStyle === 'day' ? 'on' : ''}" data-act="map-style" data-v="day">Day</button></div></div>
         <div class="setting"><div class="grow"><b>Distance</b></div><div class="seg" style="width:170px"><button class="${s.units !== 'km' ? 'on' : ''}" data-act="set-units" data-v="mi">Miles</button><button class="${s.units === 'km' ? 'on' : ''}" data-act="set-units" data-v="km">Km</button></div></div>
         <div class="setting"><div class="grow"><b>Place search</b><span>${s.placeSearch === 'off' ? 'Off: you place every pin yourself.' : s.photonUrl ? 'Your server: ' + esc(s.photonUrl) : 'Photon (OpenStreetMap), free public server'}</span></div><button class="btn small" data-act="place-search">Change</button></div>
@@ -108,7 +108,7 @@ export function renderYou(ctx) {
       </div>
 
       <div class="card credits">
-        <b style="color:var(--text)">SnowFood Radar ${esc(info.version || '')}</b><br>
+        <b style="color:var(--text)">SnowFood Radar ${esc(info.version || '')} · Accuracy patch 1</b><br>
         Map data © <a href="#" data-act="open-url" data-url="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Map tiles by <a href="#" data-act="open-url" data-url="https://openfreemap.org">OpenFreeMap</a>. Place search by <a href="#" data-act="open-url" data-url="https://photon.komoot.io">Photon (komoot)</a>. Map engine <a href="#" data-act="open-url" data-url="https://maplibre.org">MapLibre GL JS</a>. On-device text reading by Google ML Kit. Optional AI by Google Gemini with your own key. Fonts: Bricolage Grotesque and DM Sans (SIL OFL).<br><br>
         Privacy: your map, notes and videos stay on this phone. To read a post, the phone opens the public link you shared. Restaurant names go to the place-search server. With a Gemini key, the post's text, cover image and any video you share go to Google to be read.
       </div>
@@ -175,13 +175,14 @@ export const youActions = {
   'set-units'(ctx, el) { ctx.store.setSetting('units', el.dataset.v); },
   async 'place-search'(ctx) {
     const s = ctx.store.settings;
-    const v = await dialog(`<h2>Place search</h2><p class="small muted">SnowFood Radar finds restaurants on OpenStreetMap through a Photon server. The free public server asks for fair use, which a personal app easily meets. You can point to your own Photon server instead, or turn search off and place pins yourself.</p>
-      <label class="lbl">Custom Photon server (optional)</label><input class="field selectable" id="ps-url" placeholder="https://photon.example.com" value="${esc(s.photonUrl || '')}">`,
-    { actions: [{ label: 'Turn off', value: 'off', kind: 'danger' }, { label: 'Save', kind: 'primary', value: (d) => ({ url: d.querySelector('#ps-url').value.trim() }) }] });
+    const v = await dialog(`<h2>Place search</h2><p class="small muted">SnowFood Radar finds restaurants on OpenStreetMap through a Photon server. The free public server asks for fair use, which a personal app easily meets. You can use your own Photon server, optionally configure a trusted backup server, or turn search off. Backup results require confirmation. The servers receive search terms and approximate map bias.</p>
+      <label class="lbl">Custom Photon server (optional)</label><input class="field selectable" id="ps-url" placeholder="https://photon.example.com" value="${esc(s.photonUrl || '')}"><label class="lbl">Backup Photon server (optional)</label><input class="field selectable" id="ps-backup" placeholder="https://backup.example.com" value="${esc(s.photonFallbackUrl || '')}">`,
+    { actions: [{ label: 'Turn off', value: 'off', kind: 'danger' }, { label: 'Save', kind: 'primary', value: (d) => ({ url: d.querySelector('#ps-url').value.trim(), backup: d.querySelector('#ps-backup').value.trim() }) }] });
     if (!v) return;
     if (v === 'off') { ctx.store.setSetting('placeSearch', 'off'); return; }
-    if (v.url && !/^https:\/\//.test(v.url)) { toast('Server must start with https://'); return; }
+    try { for (const raw of [v.url,v.backup].filter(Boolean)) {const u=new URL(raw);if(u.protocol!=='https:' || u.username || u.password || u.search || u.hash)throw new Error();} } catch {toast('Use HTTPS server URLs without credentials or query parameters');return;}
     ctx.store.setSetting('photonUrl', v.url);
+    ctx.store.setSetting('photonFallbackUrl', v.backup);
     ctx.store.setSetting('placeSearch', 'photon');
   },
   'export-json'(ctx) { saveExport(ctx, `snowfood-backup-${stamp()}.json`, 'application/json', backupJson(ctx.store.db, ctx.native.info())); },

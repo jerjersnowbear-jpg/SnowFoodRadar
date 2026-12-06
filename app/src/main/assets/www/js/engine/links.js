@@ -164,7 +164,7 @@ export function parseMapUrl(u) {
     out.query = q.replace(/\+/g, ' ').trim();
   }
   if (out.lat == null && (m = ll.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/))) {
-    out.lat = num(m[1]); out.lng = num(m[2]); out.precise = true;
+    out.lat = num(m[1]); out.lng = num(m[2]); // ll/sll may be a viewport, not a selected pin
   }
   if (!out.name && p.hostname.includes('apple')) out.name = (p.searchParams.get('name') || p.searchParams.get('q') || '').trim();
   if (!out.name && out.query && !/^-?\d/.test(out.query)) out.name = out.query.split(',')[0].trim();
