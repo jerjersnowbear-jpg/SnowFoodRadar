@@ -68,7 +68,7 @@ function html(ctx, s, idx, extra) {
   const opts=(r.options||[]).map((o,i)=>({...o,originalIndex:i})).filter(o=>o.kind==='address'||(o.isFood&&o.score>=0.55&&nameSimilarity(want.name,o.name)>=0.68&&!(o.reasons||[]).some(r=>/conflict|invalid coordinates/i.test(r))&&(!addr||exactSourceAddress(addr,o))));
   return `
   <div class="kicker">${s.review.length > 1 ? `Check ${idx + 1} of ${s.review.length}` : 'Quick check'}</div>
-  <h2 style="margin:4px 0 12px">${want.name ? `Which “${esc(want.name)}” is it?` : 'Which restaurant is this?'}</h2>
+  <h2 style="margin:4px 0 12px">${r.addressAccepted?'Address saved':want.name ? `Which “${esc(want.name)}” is it?` : 'Which restaurant is this?'}</h2>
   <div class="row" style="align-items:flex-start">
     <div class="src" style="padding:0;border:0"><div class="thumb">${thumb ? `<img src="${esc(thumb)}" alt="">` : '🎬'}</div></div>
     <div class="grow">
@@ -80,7 +80,7 @@ function html(ctx, s, idx, extra) {
   <div class="small muted" style="margin:12px 0">${esc(r.why ? 'Why I asked: ' + r.why + '.' : '')} ${want.city ? `Looking around <b>${esc([want.city, want.region].filter(Boolean).join(', '))}</b>.` : ''} ${s.analysis?.by === 'ai' ? 'Read by AI.' : ''}</div>
 
   ${opts.length || extra.length ? `<div class="section-h"><h3>Tap the right one</h3></div>` : `<div class="card small muted">No match in OpenStreetMap yet. Search a different spelling, use Google Maps, or drop the pin yourself.</div>`}
-  ${(addr?.address||want.address)?`<div class="card small" style="margin-bottom:10px"><b>Address from the post</b><div class="selectable">${esc(addr?.address||want.address)}</div>${want.addressIncomplete?'<div class="small muted">Street identified; additional locality evidence is needed.</div>':''}</div>`:''}
+  ${(addr?.address||want.address)?`<div class="card small" style="margin-bottom:10px"><b>${r.addressAccepted?'Your accepted address':'Address from the post'}</b><div class="selectable">${esc(addr?.address||want.address)}</div>${want.addressIncomplete?'<div class="small muted">Street identified; additional locality evidence is needed.</div>':''}${addr&&want.name?`<button class="btn primary block" style="margin-top:10px" data-act="${r.addressAccepted?'resolve-accepted-address':'accept-source-address'}">${r.addressAccepted?'Try to place map pin':'Use this address'}</button><div class="tiny muted" style="margin-top:6px">${r.addressAccepted?'Saved in your Inbox. No pin until coordinates are found.':'Save this destination even if map coordinates are unavailable.'}</div>`:''}</div>`:''}
   <button class="btn block" data-act="review-retry-address" style="margin-bottom:10px">Recheck saved caption and address</button>
   ${opts.map((o) => optionHtml(ctx, o, o.originalIndex, ref, 'opt')).join('')}
   ${extra.map((o, i) => optionHtml(ctx, o, i, ref, 'extra')).join('')}
@@ -114,6 +114,23 @@ function afterPin(ctx, place) {
 }
 
 export const reviewActions = {
+  async 'accept-source-address'(ctx,el) {
+    const {r}=current(ctx);if(!r)return;
+    try {
+      const accepted=ctx.ingest.acceptSourceAddress(r.sourceId,r.idx);
+      if(!accepted){toast('No complete source address to save');return;}
+      toast('Address saved. Checking map coordinates…');refresh(ctx);
+      const p=await ctx.ingest.resolveAcceptedAddress(r.sourceId,r.idx);
+      if(p&&ctx.state.openReview?.sourceId===r.sourceId)afterPin(ctx,p);
+      else if(!p){toast('Address saved in Inbox. Map coordinates pending.');if(ctx.state.openReview?.sourceId===r.sourceId)refresh(ctx);}
+    }catch(e){toast(String(e.message||e),6000);}
+  },
+  async 'resolve-accepted-address'(ctx,el) {
+    const {r}=current(ctx);if(!r)return;
+    if(el.disabled)return;el.disabled=true;
+    try{const p=await ctx.ingest.resolveAcceptedAddress(r.sourceId,r.idx);if(p&&ctx.state.openReview?.sourceId===r.sourceId)afterPin(ctx,p);else if(!p)toast('Address is saved. Coordinates are still unavailable.');}
+    catch(e){toast(String(e.message||e),6000);}finally{el.disabled=false;}
+  },
   'review-retry-address'(ctx) {const {r}=current(ctx);if(!r)return;closeSheet();ctx.ingest.retry(r.sourceId);toast('Looking up the source address…');},
   'choose-option'(ctx, el) {
     const { r, item } = current(ctx);

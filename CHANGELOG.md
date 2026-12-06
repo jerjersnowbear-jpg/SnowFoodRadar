@@ -1,3 +1,10 @@
+## 0.6.3 (candidate)
+
+- Select Use this address directly from an extracted complete source address.
+- Persist accepted destinations without inventing map coordinates; show them under Saved addresses in Inbox.
+- Retry address geocoding independently and retain accepted addresses through reprocessing.
+- Add Flame Japanese Hibachi regression fixtures (synthetic coordinates only).
+
 ## 0.6.2 (candidate)
 
 - Parse inline address labels and US addresses without commas.

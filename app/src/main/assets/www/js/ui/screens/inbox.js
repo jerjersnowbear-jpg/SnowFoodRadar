@@ -13,7 +13,7 @@ function item(ctx, s) {
     queued: ['queued', '⏳ Waiting its turn'],
     working: ['working', `📡 ${s.step || 'Working'}…`],
     pinned: ['pinned', places.length ? '📍 On your map' : '📍 Pinned'],
-    review: ['review', '👀 Needs a quick check'],
+    review: ['review', s.review?.length && s.review.every(r=>r.addressAccepted) ? '✓ Address saved · map pin pending' : '👀 Needs a quick check'],
     notfood: ['notfood', '🤔 Didn\'t look like food'],
     failed: ['failed', '⚠️ Couldn\'t read it'],
     dismissed: ['failed', 'Dismissed'],
@@ -27,7 +27,7 @@ function item(ctx, s) {
       <div class="small clamp2" style="margin-top:5px">${esc(text)}</div>
       <div class="status ${status[0]}" style="margin-top:6px">${esc(status[1])}</div>
       ${places.length ? `<div class="placechips">${places.map((p) => `<button data-act="open-place" data-id="${p.id}">${esc(p.emoji)} ${esc(p.name)}</button>`).join('')}</div>` : ''}
-      ${s.status === 'review' ? `<button class="btn small amber" style="margin-top:8px" data-act="open-review" data-id="${s.id}" data-i="0">Pick the spot${s.review.length > 1 ? ` (${s.review.length})` : ''}</button>` : ''}
+      ${s.status === 'review' ? `<button class="btn small amber" style="margin-top:8px" data-act="open-review" data-id="${s.id}" data-i="0">${s.review.every(r=>r.addressAccepted)?'View saved address':'Pick the spot'}${s.review.length > 1 ? ` (${s.review.length})` : ''}</button>` : ''}
       ${s.status === 'failed' || s.status === 'notfood' || s.status === 'dismissed' ? `<div class="row" style="margin-top:8px"><button class="btn small" data-act="hint-source" data-id="${s.id}">Name the place</button>${s.status === 'failed' ? `<button class="btn small ghost" data-act="retry-source" data-id="${s.id}">Retry</button>` : ''}</div>` : ''}
       ${s.status === 'failed' && s.error ? `<div class="why" style="margin-top:6px">${esc(s.error)}</div>` : ''}
       ${s.notes && s.notes.length && s.status !== 'pinned' ? `<div class="why" style="margin-top:6px">${esc(s.notes.slice(0, 2).join(' · '))}</div>` : ''}
@@ -43,7 +43,8 @@ function platformEmoji(p) {
 export function renderInbox(ctx) {
   const all = ctx.store.db.sources;
   const groups = {
-    review: all.filter((s) => s.status === 'review'),
+    review: all.filter((s) => s.status === 'review' && !s.review?.every(r=>r.addressAccepted)),
+    addresses: all.filter(s=>s.status==='review'&&s.review?.length&&s.review.every(r=>r.addressAccepted)),
     working: all.filter((s) => s.status === 'working' || s.status === 'queued'),
     pinned: all.filter((s) => s.status === 'pinned'),
     other: all.filter((s) => ['failed', 'notfood', 'dismissed'].includes(s.status)),
@@ -64,6 +65,7 @@ export function renderInbox(ctx) {
     </div>
     <div class="tiny dim" style="margin-top:8px">${ai ? '✨ AI reading is on (Gemini).' : 'Free reader: captions + on-screen text + imported transcripts. Open a saved post’s menu to add a transcript. Gemini is optional.'}</div>
     ${groups.review.length ? `<div class="section"><div class="section-h"><h2>Needs your eyes</h2><span class="muted small">${groups.review.length}</span></div>${groups.review.map((s) => item(ctx, s)).join('')}</div>` : ''}
+    ${groups.addresses.length?`<div class="section"><div class="section-h"><h2>Saved addresses</h2><span class="muted small">${groups.addresses.length}</span></div>${groups.addresses.map(s=>item(ctx,s)).join('')}</div>`:''}
     ${groups.working.length ? `<div class="section"><div class="section-h"><h2>On the radar</h2><span class="muted small">${groups.working.length}</span></div>${groups.working.map((s) => item(ctx, s)).join('')}</div>` : ''}
     <div class="section"><div class="section-h"><h2>Added</h2><span class="muted small">${groups.pinned.length}</span></div>
       ${groups.pinned.length ? groups.pinned.slice(0, SHOW.pinned).map((s) => item(ctx, s)).join('') : '<div class="card muted small">Nothing yet. Your first share will show up here.</div>'}

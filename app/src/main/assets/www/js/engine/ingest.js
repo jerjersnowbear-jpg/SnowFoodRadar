@@ -252,7 +252,8 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       const hadText = !!((fresh.caption && !isWallText(fresh.caption)) || (fresh.pageText && !isWallText(fresh.pageText)) || ctx.ocr || fresh.location || fresh.hint || transcript);
       const status = hadText && analysis.isFood < 0.15 && !fresh.hint && !transcript ? 'notfood' : 'review';
       const why = hadText ? 'No restaurant name found in the post' : 'Could not read this post. Try Read it from the post, or type the name';
-      store.updateSource(source.id, { status, step: '', notes, review: status === 'review' ? [{ want: { name: '', city: storedAnalysis.city, dishes: storedAnalysis.dishes }, options: [], why }] : [] });
+      const carry=Array.isArray(fresh.acceptedAddressCarry)?fresh.acceptedAddressCarry:[];
+      store.updateSource(source.id, { status:carry.length?'review':status, step: '', notes, review: carry.length?carry:status === 'review' ? [{ want: { name: '', city: storedAnalysis.city, dishes: storedAnalysis.dishes }, options: [], why }] : [],acceptedAddressCarry:[] });
       finishMedia(source.id);
       emit({ type: 'done', id: source.id, status });
       return;
@@ -285,8 +286,17 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       const options = keepReviews.flatMap((r) => r.options).slice(0, 6);
       keepReviews = [{ ...keepReviews[0], options }];
     }
+    for(const old of (fresh.acceptedAddressCarry||[])){
+      const key=sourceAddress(old.want?.address)?.query.toLowerCase();
+      if(!key)continue;
+      const already=pinned.some(id=>{const p=store.place(id);return p&&sourceAddress(p.address)?.query.toLowerCase()===key&&nameSimilarity(p.name,old.want.name)>=0.9;});
+      if(already)continue;
+      const n=keepReviews.findIndex(r=>sourceAddress(r.want?.address)?.query.toLowerCase()===key&&nameSimilarity(r.want.name,old.want.name)>=0.9);
+      if(n>=0)keepReviews[n]={...keepReviews[n],addressAccepted:true,acceptedAt:old.acceptedAt,why:'Address accepted. Waiting for map coordinates.'};
+      else keepReviews.unshift(old);
+    }
     const status = keepReviews.length || !pinned.length ? 'review' : 'pinned';
-    store.updateSource(source.id, { status, step: '', review: keepReviews, notes });
+    store.updateSource(source.id, { status, step: '', review: keepReviews, notes, acceptedAddressCarry:[] });
     finishMedia(source.id);
     emit({ type: 'done', id: source.id, status, placeIds: pinned });
     if (pinned.length) native.haptic('success');
@@ -363,10 +373,41 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
 
   // ---------- review actions ----------
 
+  // A user may accept a textual destination without accepting fabricated coordinates.
+  // Persist it first, then attempt address geocoding on explicit request.
+  function acceptSourceAddress(sourceId, reviewIndex) {
+    const s=store.source(sourceId),r=s?.review?.[reviewIndex];
+    if(!r||activeId===sourceId||!r.want?.name)return null;
+    const tag=sourceAddress(s.location);
+    const addr=sourceAddress(r.want.address)||(tag&&nameSimilarity(r.want.name,String(s.location||'').split(',')[0])>=0.9?tag:null);
+    if(!addr)return null;
+    const previous=s.review;
+    const updated={...r,want:{...r.want,address:addr.address,city:addr.city,region:addr.region,country:addr.country},addressAccepted:true,acceptedAt:r.acceptedAt||Date.now(),why:'Address accepted. Waiting for map coordinates.'};
+    const review=previous.map((x,j)=>j===reviewIndex?updated:x);
+    store.updateSource(sourceId,{review,status:'review'});
+    if(store.flush()===false){store.updateSource(sourceId,{review:previous});throw new Error('Could not save address. Check available storage and retry.');}
+    return updated;
+  }
+
+  async function resolveAcceptedAddress(sourceId, reviewIndex) {
+    const s=store.source(sourceId),r=s?.review?.[reviewIndex];
+    if(!r?.addressAccepted||activeId===sourceId)return null;
+    const addr=sourceAddress(r.want.address);
+    if(!addr||!geo.resolveSourceAddress)return null;
+    let p;
+    try {p=await geo.resolveSourceAddress(addr);} catch {return null;}
+    const latest=store.source(sourceId);
+    if(!p||!validPlaceCoords(p)||!exactSourceAddress(addr,p)||latest?.review?.[reviewIndex]!==r||activeId===sourceId)return null;
+    const place=choose(sourceId,reviewIndex,{...p,name:r.want.name,address:addr.address,kind:'address',osm:'',by:'accepted-address'});
+    if(place&&store.flush()===false)throw new Error('Pin could not be saved. Keep your backup and retry.');
+    return place;
+  }
+
   function choose(sourceId, reviewIndex, option) {
     const s = store.source(sourceId);
     if (!s) return null;
     const r = s.review[reviewIndex];
+    if(!r)return null;
     const want = { ...(r ? r.want : {}), name: option.name || r?.want?.name };
     const p = pin(option, want, sourceId, { by: option.by || 'picked', why: 'you picked it' });
     const review = s.review.filter((_, i) => i !== reviewIndex);
@@ -385,7 +426,9 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   async function retry(sourceId, { hint, pageText, location, caption, transcript } = {}) {
     const s = store.source(sourceId);
     if (!s || activeId === sourceId) return false;
-    store.updateSource(sourceId, {
+    // Preserve accepted destinations while reprocessing the remaining caption.
+    const accepted=s.review.filter(r=>r.addressAccepted);
+    store.updateSource(sourceId, { acceptedAddressCarry:accepted,
       transcript: transcript != null ? String(transcript).slice(0,30000) : s.transcript,
       hint: hint != null ? hint : s.hint,
       pageText: pageText != null ? String(pageText).slice(0, 3000) : s.pageText,
@@ -449,7 +492,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   }
 
   return {
-    handleShare, addLink, bulkImport, retry, choose, dismiss, setMapFixTarget, resumePending,
+    handleShare, addLink, bulkImport, retry, choose, dismiss, acceptSourceAddress, resolveAcceptedAddress, setMapFixTarget, resumePending,
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     get busy() { return running || queue.length > 0; },
     get queued() { return queue.length + (running ? 1 : 0); },
