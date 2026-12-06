@@ -1,3 +1,10 @@
+## 0.6.2 (candidate)
+
+- Parse inline address labels and US addresses without commas.
+- Associate a single explicitly addressed restaurant handle with its street address, retaining the original handle and suppressing weak duplicate phrases.
+- Use the address locality ahead of regional hashtags and user location; preserve partial street evidence without guessing city, state or ZIP.
+- Recheck previously saved captions from the review screen.
+
 ## 0.6.1 (candidate)
 
 - Address-first recovery for complete source location tags, including suite and mall addresses.

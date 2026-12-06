@@ -140,7 +140,16 @@ function streetParts(value) {
 export function sourceAddress(text) {
   const raw=String(text||'').trim();
   const match=raw.match(/\b(\d{1,6}[a-z]?\s+[^,\n]{1,100}?\s(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|court|ct|place|pl|terrace|ter|circle|cir|highway|hwy|parkway|pkwy|way|pike|trail|tr|loop)\b\.?(?:\s+(?:NW|NE|SW|SE|N|S|E|W)\b)?)([^,\n]*),\s*([^\n]{2,180}?)\s*,\s*([A-Z]{2})\s*,?\s*(\d{5})(?:-\d{4})?\b/i);
-  if(!match)return null;
+  if(!match){
+    // Social captions often omit every comma: 3301 Donnell Dr District Heights MD 20747.
+    const plain=raw.match(/\b(\d{1,6}[a-z]?\s+[^,\n]{1,80}?\s(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|court|ct|place|pl|terrace|ter|circle|cir|highway|hwy|parkway|pkwy|way|pike|trail|tr|loop)\b\.?(?:\s+(?:NW|NE|SW|SE|N|S|E|W)\b)?)\s*(?:(suite|ste\.?|unit|#)\s*([A-Za-z0-9-]+)\s*)?[, ]+\s*([\p{L}][\p{L}.'-]*(?:\s+[\p{L}][\p{L}.'-]*){0,4})\s*,?\s+([A-Z]{2})\s*,?\s*(\d{5})(?:-\d{4})?\b/iu);
+    if(!plain)return null;
+    const [,street,unitType,unitNo,city,st,zip]=plain;
+    const region=st.toUpperCase();
+    if(!Object.values(STATE_ABBR).includes(region)||!streetParts(street).street)return null;
+    const unit=unitType?[unitType,unitNo].join(' '):'';
+    return {street,unit,city:city.trim(),region,zip,country:'US',address:[(street+' '+unit).trim(),city.trim(),region+' '+zip].join(', '),query:[street,city.trim(),region+' '+zip].join(', ')};
+  }
   const region=match[4].toUpperCase();
   if(!Object.values(STATE_ABBR).includes(region))return null;
   const city=match[3].split(',').map(x=>x.trim()).filter(Boolean).at(-1);

@@ -55,10 +55,10 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
 
   // Search for one restaurant candidate and score every result.
   async function findRestaurant(want, ctx = {}) {
-    const city = ctx.cityRef || (want.city ? lookupCity(want.city, want.region) : null);
-    const bias = city || ctx.userLoc || null;
+    const city = want.city ? lookupCity(want.city,want.region) : (want.addressIncomplete ? null : ctx.cityRef);
+    const bias = city || (want.address ? null : ctx.userLoc) || null;
     const queries = [];
-    if (city) queries.push([`${want.name} ${city.name}`, city, 11]);
+    if (want.city || city) queries.push([[want.name,want.city||city.name,want.region||city?.region].filter(Boolean).join(' '),city,11]);
     queries.push([want.name, bias, city ? 11 : 13]);
     if (want.address) queries.push([`${want.name} ${want.address}`, bias, 13]);
     const seen = new Map();

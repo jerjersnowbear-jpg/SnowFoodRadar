@@ -80,7 +80,8 @@ function html(ctx, s, idx, extra) {
   <div class="small muted" style="margin:12px 0">${esc(r.why ? 'Why I asked: ' + r.why + '.' : '')} ${want.city ? `Looking around <b>${esc([want.city, want.region].filter(Boolean).join(', '))}</b>.` : ''} ${s.analysis?.by === 'ai' ? 'Read by AI.' : ''}</div>
 
   ${opts.length || extra.length ? `<div class="section-h"><h3>Tap the right one</h3></div>` : `<div class="card small muted">No match in OpenStreetMap yet. Search a different spelling, use Google Maps, or drop the pin yourself.</div>`}
-  ${(addr?.address||want.address)?`<div class="card small" style="margin-bottom:10px"><b>Address from the post</b><div class="selectable">${esc(addr?.address||want.address)}</div><button class="btn small" data-act="review-retry-address" style="margin-top:8px">Retry address lookup</button></div>`:''}
+  ${(addr?.address||want.address)?`<div class="card small" style="margin-bottom:10px"><b>Address from the post</b><div class="selectable">${esc(addr?.address||want.address)}</div>${want.addressIncomplete?'<div class="small muted">Street identified; additional locality evidence is needed.</div>':''}</div>`:''}
+  <button class="btn block" data-act="review-retry-address" style="margin-bottom:10px">Recheck saved caption and address</button>
   ${opts.map((o) => optionHtml(ctx, o, o.originalIndex, ref, 'opt')).join('')}
   ${extra.map((o, i) => optionHtml(ctx, o, i, ref, 'extra')).join('')}
 

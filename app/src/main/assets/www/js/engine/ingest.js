@@ -310,7 +310,8 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const own=sourceAddress(want.address);
     const sourceTag=tagged&&nameSimilarity(want.name,tagName)>=0.9?tagged:null;
     const addr=sourceTag||own;
-    if(addr){want={...want,address:addr.address,city:addr.city,region:addr.region,country:addr.country};}
+    if(addr){want={...want,address:addr.address,city:addr.city,region:addr.region,country:addr.country};ctx={...ctx,cityRef:want.cityRef?.name===addr.city?want.cityRef:null};}
+    if(want.addressIncomplete&&!addr)return {review:{want:stripRefs(want),options:[],why:'Street address found in caption; city, state or ZIP still needed to verify coordinates'}};
     let scored=[];
     try{scored=await geo.findRestaurant(want,ctx);}catch(e){if(!addr)throw e;}
     const d=decide(scored);
