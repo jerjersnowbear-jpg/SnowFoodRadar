@@ -13,6 +13,7 @@ export const SCHEMA = {
   type: 'object',
   properties: {
     is_food: { type: 'boolean', description: 'True if the post is about food or drinks at a real place you can visit.' },
+    is_recipe: { type: 'boolean', description: 'True if the post is a home recipe or copycat cooking video rather than a visit to the place.' },
     summary: { type: 'string', description: 'One short sentence describing the post.' },
     places: {
       type: 'array',
@@ -40,7 +41,7 @@ export const SCHEMA = {
 export function buildPrompt(ctx) {
   return [
     'You identify the restaurants and food spots in a social media food post so they can be pinned on a personal map.',
-    'Return JSON only, matching: {"is_food":bool,"summary":string,"places":[{"name","city","region","country","address","cuisine","dishes":[string],"price","evidence","confidence":0-1}]}.',
+    'Return JSON only, matching: {"is_food":bool,"is_recipe":bool,"summary":string,"places":[{"name","city","region","country","address","cuisine","dishes":[string],"price","evidence","confidence":0-1}]}.',
     'Rules:',
     '- List every distinct food business the post is about (restaurant, food truck, bakery, cafe, bar, market stall). A "top 5" post can have several.',
     '- Use only evidence in the inputs: caption, shared text, on-screen text, the image or video, and the speech. Never invent a business that is not named or clearly shown.',
@@ -49,6 +50,7 @@ export function buildPrompt(ctx) {
     '- address: only a street address that appears in the evidence.',
     '- dishes: specific menu items shown or recommended for that place, at most 6.',
     '- Do not list the creator, a brand of packaged food, a delivery app, or a grocery chain as a place.',
+    '- If the post is a home recipe or "copycat" version of a restaurant dish, set is_recipe true (still list the restaurant it imitates).',
     '',
     `Platform: ${ctx.platform || 'unknown'}`,
     ctx.url ? `Link: ${ctx.url}` : '',
@@ -57,7 +59,9 @@ export function buildPrompt(ctx) {
     ctx.hint ? `User hint: ${ctx.hint}` : '',
     ctx.sharedText ? `Shared text:\n${ctx.sharedText}` : '',
     ctx.caption ? `Caption:\n${ctx.caption}` : '',
+    ctx.location ? `Location tagged on the post: ${ctx.location}` : '',
     ctx.ocr ? `On-screen text (OCR, may contain errors):\n${ctx.ocr}` : '',
+    ctx.pageText ? `Text visible on the post page (may include unrelated page text):\n${ctx.pageText}` : '',
   ].filter(Boolean).join('\n');
 }
 
@@ -102,6 +106,7 @@ export function normalizeAi(json) {
   const dishes = [...new Set(places.flatMap((p) => p.dishes))];
   return {
     isFood: json.is_food === false ? 0 : 1,
+    recipe: json.is_recipe === true,
     summary: (json.summary || '').trim(),
     places,
     city: places.find((p) => p.cityRef)?.cityRef || null,

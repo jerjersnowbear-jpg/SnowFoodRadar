@@ -77,7 +77,7 @@ export const VENUE_SUFFIXES = [
   'restaurant', 'cafe', 'café', 'grill', 'kitchen', 'bbq', 'barbecue', 'pizza', 'pizzeria', 'tacos', 'taqueria',
   'bakery', 'diner', 'bistro', 'eatery', 'deli', 'smokehouse', 'steakhouse', 'tavern', 'brewing', 'brewery',
   'ramen', 'sushi', 'noodle', 'noodles', 'burgers', 'burger', 'chicken', 'wings', 'seafood', 'crab house',
-  'creamery', 'donuts', 'doughnuts', 'coffee', 'roasters', 'cantina', 'trattoria', 'osteria', 'house', 'shack',
+  'creamery', 'donuts', 'doughnuts', 'crabs', 'crab shack', 'oyster bar', 'coffee', 'roasters', 'cantina', 'trattoria', 'osteria', 'house', 'shack',
   'spot', 'joint', 'market', 'truck', 'co.', 'company', 'bar', 'lounge', 'cookhouse', 'chophouse', 'pho',
 ];
 

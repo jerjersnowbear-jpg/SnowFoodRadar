@@ -49,6 +49,12 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".PostViewerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Ask Google Play to install the text-recognition model with the app. -->
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr" />
 

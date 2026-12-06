@@ -350,6 +350,7 @@ window.SnowApp = {
     let msg;
     try { msg = typeof json === 'string' ? JSON.parse(json) : json; } catch { return; }
     if (msg.type === 'openPlace') { go('map'); ctx.openPlace(msg.id); return; }
+    if (msg.type === 'debugEval') { try { (0, eval)(msg.js); } catch (e) { console.error('debugEval', e); } return; }
     if (msg.type === 'share') {
       closeSheet();
       if (state.tab !== 'map' && state.tab !== 'inbox') go('map');
@@ -376,6 +377,14 @@ window.SnowApp = {
     return false;
   },
   onPause() { store.flush(); },
+  // Used by automated device tests (debug builds only) to move around the app.
+  debug: {
+    go: (tab) => go(tab),
+    openFirstPlace: () => { const p = store.db.places[0]; if (p) ctx.openPlace(p.id); },
+    openFirstReview: () => { const s = store.db.sources.find((x) => x.status === 'review'); if (s) ctx.openReview(s.id, 0); },
+    fitAll: () => ctx.mapView?.fit(store.db.places),
+    summary: () => JSON.stringify(store.db.sources.map((s) => ({ url: s.url, status: s.status, caption: (s.caption || '').slice(0, 80), places: s.placeIds.map((id) => store.place(id)?.name) }))),
+  },
   onResume() { getLoc({ prompt: false }); ingest.resumePending(); },
 };
 

@@ -6,7 +6,7 @@
 import { platformOf, instagramShortcode } from './links.js';
 
 export const BROWSER_UA = 'Mozilla/5.0 (Linux; Android 14; SM-S928U) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
-export const APP_UA = 'SnowFoodRadar/0.5 (Android; personal food map; +https://github.com/jerjersnowbear-jpg/SnowFoodRadar)';
+export const APP_UA = 'SnowFoodRadar/0.5.1 (Android; personal food map; +https://github.com/jerjersnowbear-jpg/SnowFoodRadar)';
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'", hellip: '…', mdash: '-', ndash: '-', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”' };
 
@@ -65,7 +65,7 @@ function unescapeJsonString(s) {
 // Instagram's public embed page (the same markup used for embedding posts on websites).
 export function parseInstagramEmbed(html) {
   html = String(html || '');
-  const out = { caption: '', author: '', image: '' };
+  const out = { caption: '', author: '', image: '', location: '' };
   const cap = html.match(/class="Caption"[^>]*>([\s\S]*?)(?:<div class="CaptionComments"|<\/div>)/i);
   if (cap) {
     const block = cap[1];
@@ -81,9 +81,38 @@ export function parseInstagramEmbed(html) {
     const u = html.match(/class="UsernameText"[^>]*>([^<]+)</i) || html.match(/"owner"\s*:\s*\{[^}]*"username"\s*:\s*"([^"]+)"/);
     if (u) out.author = decodeEntities(u[1]).trim();
   }
+  out.location = instagramLocation(html);
   const img = html.match(/class="EmbeddedMediaImage"[^>]*\ssrc="([^"]+)"/i) || html.match(/<img[^>]+class="EmbeddedMediaImage"[^>]*>/i);
   if (img && img[1]) out.image = decodeEntities(img[1]);
   return out;
+}
+
+// The venue a creator tagged on the post (Instagram "location"), often the restaurant itself.
+export function instagramLocation(html) {
+  const m = String(html || '').match(/"location"\s*:\s*\{[^{}]*?"name"\s*:\s*"((?:[^"\\]|\\.){2,120})"/);
+  return m ? unescapeJsonString(m[1]).trim() : '';
+}
+
+const UI_LINE = /^(log ?in|sign ?up|sign in|create new account|forgot (?:password|account)\??|instagram|facebook|meta|about|help|press|api|jobs|privacy|terms|locations|language|english|more|see more|see translation|view all.*|view more.*|like|likes|reply|comment|comments|share|send|follow|following|followers|save|original audio|reels|explore|home|search|notifications|watch more on facebook|watch on facebook|see more on facebook|open app|get the app|not now|continue|cookies?|allow all cookies|decline optional cookies|\d+[smhdw]|\d[\d,.]*[km]? (?:likes|views|plays|comments|shares)|© \d{4}.*|·)$/i;
+
+// Keep the human-written part of a rendered page and drop menus and buttons.
+export function cleanPageText(text, max = 2500) {
+  const seen = new Set();
+  const out = [];
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.replace(/\s+/g, ' ').trim();
+    if (!line || line.length < 2 || UI_LINE.test(line) || seen.has(line)) continue;
+    if (/^(?:see more|more posts from|suggested for you|related accounts|you might like)/i.test(line)) break;
+    seen.add(line);
+    out.push(line);
+    if (out.join('\n').length > max) break;
+  }
+  return out.join('\n').slice(0, max);
+}
+
+function looksLikeCaption(s) {
+  const t = String(s || '').trim();
+  return t.length >= 8 && !/^(instagram|facebook|log in|sign up|watch|reels?)$/i.test(t) && !/^(log in|sign up) to/i.test(t);
 }
 
 // "123 likes, 4 comments - tastyeats on May 2, 2025: "Best birria in Houston 📍 ..."."
@@ -110,8 +139,14 @@ export function oembedUrl(platform, url) {
 }
 
 // Fetch whatever public details exist for a post. http(req) -> {ok,status,url,body}
-export async function fetchPostMeta(http, url, platform = platformOf(url)) {
-  const res = { title: '', caption: '', author: '', authorUrl: '', thumb: '', address: '', lat: null, lng: null, notes: [] };
+export async function fetchPostMeta(http, url, platform = platformOf(url), { render = null, onStep = () => {} } = {}) {
+  const res = { title: '', caption: '', author: '', authorUrl: '', thumb: '', address: '', lat: null, lng: null, location: '', pageText: '', notes: [] };
+  const rendered = async (u, opts) => {
+    if (!render) return null;
+    onStep('Opening the post like a browser');
+    const r = await render(u, opts);
+    return r && r.ok ? r : null;
+  };
   const page = async (u, ua = BROWSER_UA) => {
     const r = await http({ url: u, headers: { 'User-Agent': ua, 'Accept-Language': 'en-US,en;q=0.9', Accept: 'text/html,application/xhtml+xml' }, maxBytes: 1500000, timeoutMs: 15000 });
     return r && r.ok ? r.body || '' : '';
@@ -145,11 +180,12 @@ export async function fetchPostMeta(http, url, platform = platformOf(url)) {
       if (code) {
         const html = await page(`https://www.instagram.com/reel/${code}/embed/captioned/`);
         const e = parseInstagramEmbed(html);
-        Object.assign(res, { caption: e.caption, author: e.author, thumb: e.image });
+        Object.assign(res, { caption: e.caption, author: e.author, thumb: e.image, location: e.location });
       }
       if (!res.caption) {
         const html = await page(url);
         const meta = parseMeta(html);
+        res.location = res.location || instagramLocation(html);
         if (!isLoginWall(meta)) {
           const og = parseInstagramOg(meta);
           res.caption = og.caption || res.caption;
@@ -158,7 +194,27 @@ export async function fetchPostMeta(http, url, platform = platformOf(url)) {
           res.title = meta.title;
         }
       }
-      if (!res.caption) res.notes.push('Instagram did not share the caption for this post');
+      // Still nothing: let a real browser engine run the page's scripts.
+      if (!res.caption && code) {
+        const r = await rendered(`https://www.instagram.com/p/${code}/embed/captioned/`, { settleMs: 2500 });
+        if (r) {
+          res.caption = looksLikeCaption(r.caption) ? r.caption : '';
+          res.author = res.author || r.author;
+          res.location = res.location || r.location;
+        }
+      }
+      if (!res.caption) {
+        const r = await rendered(url, { settleMs: 4000 });
+        if (r) {
+          const og = parseInstagramOg({ title: r.ogTitle || '', description: r.ogDesc || '' });
+          res.caption = og.caption || (r.headings || []).find(looksLikeCaption) || '';
+          res.author = res.author || og.author;
+          res.location = res.location || r.location;
+          res.thumb = res.thumb || r.ogImage || '';
+          res.pageText = cleanPageText(r.text, 1500);
+        }
+      }
+      if (!res.caption && !res.pageText && !res.location) res.notes.push('Instagram did not share the caption for this post');
     } else if (platform === 'facebook') {
       const html = await page(url);
       const meta = parseMeta(html);
@@ -169,7 +225,25 @@ export async function fetchPostMeta(http, url, platform = platformOf(url)) {
         const by = meta.title.match(/^(.*?)\s+(?:\||-)\s+/);
         if (by) res.author = by[1];
       }
-      if (!res.caption) res.notes.push('Facebook did not share the caption for this post');
+      if (!res.caption) {
+        // Facebook's public embed shows the post text without a login for public videos.
+        const plugin = `https://www.facebook.com/plugins/${/\/(?:posts|permalink|photo|story)/.test(url) ? 'post' : 'video'}.php?href=${encodeURIComponent(url)}&show_text=true&width=500`;
+        const r = await rendered(plugin, { settleMs: 3000 });
+        if (r) {
+          const t = cleanPageText(r.caption || r.text, 1500);
+          if (looksLikeCaption(t)) res.caption = t;
+        }
+      }
+      if (!res.caption) {
+        const r = await rendered(url, { settleMs: 4000 });
+        if (r) {
+          const desc = [r.ogTitle, r.ogDesc].filter(looksLikeCaption).join('\n');
+          res.caption = desc || (r.headings || []).find(looksLikeCaption) || '';
+          res.thumb = res.thumb || r.ogImage || '';
+          res.pageText = cleanPageText(r.text, 1500);
+        }
+      }
+      if (!res.caption && !res.pageText) res.notes.push('Facebook did not share the caption for this post');
     } else {
       const html = await page(url);
       const meta = parseMeta(html);
@@ -184,5 +258,6 @@ export async function fetchPostMeta(http, url, platform = platformOf(url)) {
     res.notes.push('Could not read post details: ' + (e && e.message ? e.message : e));
   }
   res.caption = (res.caption || '').slice(0, 6000);
+  res.pageText = (res.pageText || '').slice(0, 3000);
   return res;
 }

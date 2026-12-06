@@ -96,6 +96,11 @@ export const native = {
     else navigator.clipboard?.writeText(text);
   },
   haptic: (kind) => { try { if (N) N.haptic(kind || 'tick'); else navigator.vibrate?.(kind === 'success' ? [10, 40, 18] : 8); } catch { /* ignore */ } },
+  // Read a post in a hidden browser view so captions that need JavaScript show up.
+  renderPage: N ? (url, opts = {}) => call('renderPage', JSON.stringify({ url, ...opts })) : null,
+  openViewer: (url, mode = 'capture') => (N ? call('openViewer', JSON.stringify({ url, mode })) : (window.open(url, '_blank', 'noopener'), Promise.resolve({ ok: false, error: 'cancelled' }))),
+  signinStatus: () => { try { return N ? JSON.parse(N.signinStatus()) : {}; } catch { return {}; } },
+  clearSignins: () => (N ? call('clearSignins') : Promise.resolve({ ok: true })),
   setAlerts: (places, radiusM) => (N ? call('setAlerts', JSON.stringify(places), radiusM) : Promise.resolve({ ok: false, error: 'Alerts need the Android app' })),
   alertsStatus: () => (N ? call('alertsStatus') : Promise.resolve({ ok: false, enabled: false })),
   info: () => { try { return N ? JSON.parse(N.appInfo()) : { version: 'preview', versionCode: 0, platform: 'web' }; } catch { return { version: '?', platform: 'android' }; } },

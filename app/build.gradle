@@ -8,18 +8,27 @@ android {
         applicationId 'com.snowmastered.foodradar'
         minSdk 26
         targetSdk 35
-        versionCode 5
-        versionName '0.5.0'
+        versionCode 6
+        versionName '0.5.1'
     }
 
     // One fixed key for every build so each new APK installs over the last one.
-    // It is a personal sideloading key kept in the repo; use your own for Play Store.
+    // CI decodes your private key from the SFR_KEYSTORE_B64 / SFR_KEYSTORE_PASSWORD
+    // repository secrets. Without them it falls back to the old shared key.
+    def privateKeystore = System.getenv('SFR_KEYSTORE')
     signingConfigs {
         shared {
-            storeFile rootProject.file('keystore/snowfood-shared.jks')
-            storePassword 'snowfood'
-            keyAlias 'snowfood'
-            keyPassword 'snowfood'
+            if (privateKeystore) {
+                storeFile file(privateKeystore)
+                storePassword System.getenv('SFR_KEYSTORE_PASSWORD')
+                keyAlias 'snowfood'
+                keyPassword System.getenv('SFR_KEYSTORE_PASSWORD')
+            } else {
+                storeFile rootProject.file('keystore/snowfood-shared.jks')
+                storePassword 'snowfood'
+                keyAlias 'snowfood'
+                keyPassword 'snowfood'
+            }
         }
     }
 

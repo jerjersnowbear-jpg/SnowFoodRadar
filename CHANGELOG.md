@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1 (December 2026): fixes from the first review
+- Instagram and Facebook: hidden browser-view reading when a plain fetch gets no caption; Instagram tagged locations used as the restaurant; Facebook public embed text; optional in-app sign-in; "Read it from the post" on every check.
+- Free reader handles real captions better: Title Case titles ("At Ben's Chili Bowl"), possessive names, numbered top-N lists, plural dishes, trailing city names ("Astro Doughnuts DC").
+- Home recipe / copycat videos are no longer auto-pinned.
+- Fixed: a video shared together with an already-saved link was never read.
+- Signing moved to a private key in repository secrets.
+- New emulator test in CI: real links shared on a real Android build, with screenshots and a report.
+
 ## 0.5.0 (December 2026): rebuilt end to end
 - New architecture: a small native Android shell plus the app interface in a WebView, so the full UI could be built and tested in a browser before compiling.
 - Share a link and it pins itself: TikTok and YouTube oEmbed, Instagram public embed, Facebook and web page tags, short links resolved (vm.tiktok.com, fb.watch, instagram.com/share, maps.app.goo.gl).

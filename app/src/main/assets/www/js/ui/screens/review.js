@@ -7,6 +7,7 @@ import { lookupCity } from '../../data/cities.js';
 import { haversine } from '../../engine/match.js';
 import { fmtDist } from '../spatial.js';
 import { mapsSearchUrl } from '../exports.js';
+import { parseInstagramOg, cleanPageText } from '../../engine/meta.js';
 
 export function openReview(ctx, sourceId, idx = 0) {
   const s = ctx.store.source(sourceId);
@@ -83,6 +84,8 @@ function html(ctx, s, idx, extra) {
   <div class="section">
     <label class="lbl" for="review-q">Search by name</label>
     <div class="add-bar"><input id="review-q" class="field selectable" value="${esc([want.name, want.city].filter(Boolean).join(' '))}" placeholder="Restaurant name and city" enterkeyhint="search"><button class="btn" data-act="review-search">${icon('search')}</button></div>
+    ${s.url && ['instagram', 'facebook', 'tiktok', 'youtube', 'web'].includes(s.platform) ? `<button class="btn block" style="margin-top:10px" data-act="review-read-post">${icon('play')} Read it from the post</button>
+    <div class="tiny dim" style="margin-top:6px">Opens the post inside SnowFood Radar. Sign in there if Instagram or Facebook asks, then tap <b>Use this page</b>.</div>` : ''}
     <div class="add-tools" style="margin-top:10px">
       <button class="btn" data-act="fix-gmaps">${icon('map')} Use Google Maps</button>
       <button class="btn" data-act="review-drop">${icon('pin')} Drop a pin</button>
@@ -153,6 +156,18 @@ export const reviewActions = {
     const place = ctx.ingest.choose(keep.sourceId, keep.idx, { name: name.trim() || 'Saved spot', lat: at.lat, lng: at.lng, address, kind: 'manual', isFood: true, by: 'dropped' });
     ctx.state.openReview = null;
     if (place) { toast(`Pinned ${place.name} 📍`); ctx.openPlace(place.id, { fly: false }); }
+  },
+  async 'review-read-post'(ctx) {
+    const { r, s } = current(ctx);
+    if (!r || !s || !s.url) return;
+    const res = await ctx.native.openViewer(s.url, 'capture');
+    if (!res || !res.ok || !res.page) { if (res && res.error && res.error !== 'cancelled') toast(res.error); return; }
+    const p = res.page;
+    const og = parseInstagramOg({ title: p.ogTitle || '', description: p.ogDesc || '' });
+    const caption = og.caption || p.caption || [p.ogTitle, p.ogDesc].filter(Boolean).join('\n');
+    closeSheet();
+    ctx.ingest.retry(r.sourceId, { caption: (caption || '').slice(0, 4000), pageText: cleanPageText(p.text, 2000), location: p.location || s.location || '' });
+    toast('Reading what was on the page…');
   },
   async 'review-hint'(ctx) {
     const { r } = current(ctx);

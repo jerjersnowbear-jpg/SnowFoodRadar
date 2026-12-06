@@ -28,6 +28,7 @@ export function renderYou(ctx) {
   const stamps = been.slice(0, 30);
   const slots = Math.max(10, Math.ceil((stamps.length + 1) / 5) * 5);
   const key = ctx.native.getSecret('gemini');
+  const signins = ctx.native.signinStatus();
   const info = ctx.native.info();
 
   $('#view-you').innerHTML = `
@@ -71,6 +72,16 @@ export function renderYou(ctx) {
         <div class="row">${key ? `<span class="chip on">Key saved ••••${esc(key.slice(-4))}</span><button class="btn small" data-act="ai-test">Test</button><button class="btn small danger" data-act="ai-remove">Remove</button>` : `<button class="btn small primary" data-act="ai-key">Add Gemini key</button><button class="btn small ghost" data-act="ai-help">How to get one</button>`}</div>
         ${key ? `<div class="setting"><div class="grow"><b>Use AI</b><span>Turn off to use only the free reader.</span></div><label class="toggle"><input type="checkbox" data-act="set-bool" data-k="useAi" ${s.useAi ? 'checked' : ''}><span></span></label></div>
         <div class="setting"><div class="grow"><b>Model</b><span>${esc(s.aiModel || 'Automatic (latest Flash)')}</span></div><button class="btn small" data-act="ai-model">Change</button></div>` : ''}
+      </div>
+
+      <div class="card">
+        <h3>📸 Instagram and Facebook (optional)</h3>
+        <p class="small muted" style="margin:6px 0 10px">Some posts only show their caption to signed-in people. Sign in here once and SnowFood Radar reads those posts the way your browser would. You type your password into Instagram or Facebook's own page; SnowFood Radar never sees it.</p>
+        <div class="row wrap">
+          <button class="btn small ${signins.instagram ? '' : 'primary'}" data-act="signin" data-v="instagram">${signins.instagram ? '✓ Instagram' : 'Sign in to Instagram'}</button>
+          <button class="btn small ${signins.facebook ? '' : 'primary'}" data-act="signin" data-v="facebook">${signins.facebook ? '✓ Facebook' : 'Sign in to Facebook'}</button>
+          ${signins.instagram || signins.facebook ? '<button class="btn small danger" data-act="signout">Sign out</button>' : ''}
+        </div>
       </div>
 
       <div class="card">
@@ -144,6 +155,20 @@ export const youActions = {
   async 'ai-model'(ctx) {
     const v = await promptDialog('Gemini model', { body: 'Leave empty for automatic (recommended). Example: gemini-flash-latest', value: ctx.store.settings.aiModel || '', placeholder: 'Automatic' });
     if (v !== null) ctx.store.setSetting('aiModel', v.trim());
+  },
+  async signin(ctx, el) {
+    if (!ctx.native.available) { toast('Sign-in works in the Android app'); return; }
+    const url = el.dataset.v === 'facebook' ? 'https://m.facebook.com/login/' : 'https://www.instagram.com/accounts/login/';
+    await ctx.native.openViewer(url, 'signin');
+    renderYou(ctx);
+    const st = ctx.native.signinStatus();
+    toast(st[el.dataset.v] ? 'Signed in' : 'Not signed in');
+  },
+  async signout(ctx) {
+    if (!(await confirmDialog('Sign out of Instagram and Facebook?', 'This only affects SnowFood Radar, not the Instagram or Facebook apps.', 'Sign out', 'danger'))) return;
+    await ctx.native.clearSignins();
+    renderYou(ctx);
+    toast('Signed out');
   },
   'set-bool'(ctx, el) { ctx.store.setSetting(el.dataset.k, el.checked); },
   'map-style'(ctx, el) { ctx.store.setSetting('mapStyle', el.dataset.v); ctx.mapView?.setMode(el.dataset.v); },

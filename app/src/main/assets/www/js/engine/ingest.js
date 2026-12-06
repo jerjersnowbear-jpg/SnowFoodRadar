@@ -46,10 +46,15 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       return { kind: 'map', ...r };
     }
     for (const u of postUrls) created.push(addLink(u, { sharedText }));
+    let mediaAttached = false;
     for (const m of media) {
-      const target = created.find((c) => c.source)?.source;
-      if (target) {
-        store.updateSource(target.id, { mediaToken: m.token, mediaMime: m.mime });
+      const link = created.find((c) => c.source);
+      // The first file goes with the link it was shared with; extra files get their own entries.
+      if (link && !mediaAttached) {
+        mediaAttached = true;
+        store.updateSource(link.source.id, { mediaToken: m.token, mediaMime: m.mime });
+        // Already processed before: scan it again so the new video actually gets read.
+        if (link.duplicate) retry(link.source.id);
       } else {
         const s = store.addSource({ platform: 'media', url: '', key: null, sharedText, mediaToken: m.token, mediaMime: m.mime, title: m.name || 'Shared ' + (m.mime || '').split('/')[0] });
         created.push({ source: s, duplicate: false });
@@ -136,9 +141,16 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     let meta = { caption: source.caption || '', author: source.author || '', thumb: source.thumb || '' };
     if (source.url && !source.caption) {
       step(source, 'Reading the post');
-      meta = await fetchPostMeta(native.http, source.url, source.platform);
+      meta = await fetchPostMeta(native.http, source.url, source.platform, {
+        render: native.renderPage ? (u, o) => native.renderPage(u, o) : null,
+        onStep: (label) => step(source, label),
+      });
       notes.push(...(meta.notes || []));
-      store.updateSource(source.id, { caption: meta.caption, title: meta.title || source.title, author: meta.author, authorUrl: meta.authorUrl || '', thumbRemote: meta.thumb || '', thumb: meta.thumb || '' });
+      store.updateSource(source.id, {
+        caption: meta.caption, title: meta.title || source.title, author: meta.author, authorUrl: meta.authorUrl || '',
+        thumbRemote: meta.thumb || '', thumb: meta.thumb || '',
+        location: meta.location || source.location || '', pageText: meta.pageText || source.pageText || '',
+      });
     }
 
     // 3. Cover image: keep a local copy (social CDN links expire) and read its text.
@@ -180,9 +192,9 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const fresh = store.source(source.id);
     const ctx = {
       platform: fresh.platform, url: fresh.url, author: fresh.author, caption: fresh.caption, sharedText: fresh.sharedText,
-      ocr, hint: fresh.hint, userCity: nearestCityLabel(loc),
+      ocr, hint: fresh.hint, userCity: nearestCityLabel(loc), location: fresh.location || '', pageText: fresh.pageText || '',
     };
-    const free = analyzeText({ caption: ctx.caption, sharedText: ctx.sharedText, ocr: ctx.ocr, author: ctx.author, handle: meta.handle, hint: ctx.hint });
+    const free = analyzeText({ caption: ctx.caption, sharedText: ctx.sharedText, ocr: ctx.ocr, author: ctx.author, handle: meta.handle, hint: ctx.hint, location: ctx.location, pageText: ctx.pageText });
     let analysis = free;
     let by = 'free';
     if (useAi) {
@@ -202,15 +214,16 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
           const o = await native.ocrMedia(fresh.mediaToken);
           if (o && o.ok && o.text) {
             ctx.ocr = (ctx.ocr ? ctx.ocr + '\n' : '') + o.text;
-            analysis = analyzeText({ caption: ctx.caption, sharedText: ctx.sharedText, ocr: ctx.ocr, author: ctx.author, hint: ctx.hint });
+            analysis = analyzeText({ caption: ctx.caption, sharedText: ctx.sharedText, ocr: ctx.ocr, author: ctx.author, hint: ctx.hint, location: ctx.location, pageText: ctx.pageText });
           }
         }
       }
     }
     if (fresh.mediaToken) { native.releaseMedia(fresh.mediaToken); store.updateSource(source.id, { mediaToken: null }); }
 
+    const recipe = by === 'ai' ? !!analysis.recipe : !!free.recipe;
     const storedAnalysis = {
-      by, summary: analysis.summary || '', isFood: analysis.isFood, cuisine: analysis.cuisine, dishes: analysis.dishes || [],
+      by, summary: analysis.summary || '', isFood: analysis.isFood, recipe, cuisine: analysis.cuisine, dishes: analysis.dishes || [],
       city: analysis.city ? cityLabel(analysis.city) : '',
       places: analysis.places.map(stripRefs),
     };
@@ -232,7 +245,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       want.dishes = want.dishes && want.dishes.length ? want.dishes : (wants.length === 1 ? analysis.dishes || [] : []);
       want.cuisine = want.cuisine || analysis.cuisine;
       try {
-        const res = await locate(want, { cityRef: want.cityRef || analysis.city || null, userLoc: loc }, fresh);
+        const res = await locate(want, { cityRef: want.cityRef || analysis.city || null, userLoc: loc, recipe }, fresh);
         if (res.placeId) pinned.push(res.placeId); else reviews.push(res.review);
       } catch (e) {
         notes.push(String(e.message || e));
@@ -250,9 +263,11 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   }
 
   async function locate(want, ctx, source) {
-    const auto = store.settings.autoPin;
+    // Never auto-pin a home recipe: it names a restaurant without being a visit there.
+    const auto = store.settings.autoPin && !ctx.recipe;
     const scored = await geo.findRestaurant(want, ctx);
     const d = decide(scored);
+    if (ctx.recipe) d.why = 'This looks like a home recipe, not a visit. Pin it anyway?';
     if (d.auto && auto) {
       const p = pin(d.best.place, want, source.id, { by: 'osm', score: Math.round(d.best.score * 100) / 100, why: d.why });
       return { placeId: p.id };
@@ -312,10 +327,16 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     store.updateSource(sourceId, { review, status: review.length ? 'review' : s.placeIds.length ? 'pinned' : 'dismissed' });
   }
 
-  async function retry(sourceId, { hint } = {}) {
+  async function retry(sourceId, { hint, pageText, location, caption } = {}) {
     const s = store.source(sourceId);
     if (!s) return;
-    store.updateSource(sourceId, { hint: hint != null ? hint : s.hint, status: 'queued', review: [], caption: s.caption });
+    store.updateSource(sourceId, {
+      hint: hint != null ? hint : s.hint,
+      pageText: pageText != null ? String(pageText).slice(0, 3000) : s.pageText,
+      location: location != null ? location : s.location,
+      caption: caption != null ? caption : s.caption,
+      status: 'queued', review: [],
+    });
     enqueue(sourceId);
   }
 

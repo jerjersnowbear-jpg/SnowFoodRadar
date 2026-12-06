@@ -39,14 +39,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class Bridge {
     static final ExecutorService IO = Executors.newFixedThreadPool(3);
     private static final ExecutorService HEAVY = Executors.newSingleThreadExecutor();
-    private static final int RC_SAVE = 41, RC_OPEN = 42, RC_PICK = 43;
+    private static final int RC_SAVE = 41, RC_OPEN = 42, RC_PICK = 43, RC_VIEWER = 44;
     private static final int RC_LOC = 51, RC_ALERT_FINE = 52, RC_ALERT_BG = 53, RC_ALERT_NOTIF = 54;
 
     private final MainActivity act;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final SharedPreferences secrets;
 
-    private int saveCb = -1, openCb = -1, pickCb = -1;
+    private int saveCb = -1, openCb = -1, pickCb = -1, viewerCb = -1;
     private String saveText;
     private final List<Integer> locCallbacks = new ArrayList<>();
     private String alertPlaces;
@@ -132,6 +132,57 @@ public class Bridge {
     public void http(String reqJson, int cb) {
         IO.execute(() -> {
             try { resolve(cb, Net.request(new JSONObject(reqJson))); } catch (Exception e) { resolve(cb, err(e.getMessage())); }
+        });
+    }
+
+    // ---------- reading posts like a browser ----------
+
+    @JavascriptInterface
+    public void renderPage(String reqJson, int cb) {
+        try {
+            JSONObject r = new JSONObject(reqJson);
+            String url = r.getString("url");
+            int settle = Math.max(500, Math.min(r.optInt("settleMs", 3500), 15000));
+            int timeout = Math.max(3000, Math.min(r.optInt("timeoutMs", 15000), 40000));
+            main.post(() -> {
+                if (act.isDestroyed()) { resolve(cb, err("closed")); return; }
+                PageReader.read(act, url, settle, timeout, res -> resolve(cb, res));
+            });
+        } catch (Exception e) { resolve(cb, err(e.getMessage())); }
+    }
+
+    @JavascriptInterface
+    public void openViewer(String reqJson, int cb) {
+        main.post(() -> {
+            try {
+                JSONObject r = new JSONObject(reqJson);
+                Intent i = new Intent(act, PostViewerActivity.class)
+                        .putExtra(PostViewerActivity.EXTRA_URL, r.getString("url"))
+                        .putExtra(PostViewerActivity.EXTRA_MODE, r.optString("mode", "capture"));
+                viewerCb = cb;
+                act.startActivityForResult(i, RC_VIEWER);
+            } catch (Exception e) { viewerCb = -1; resolve(cb, err(e.getMessage())); }
+        });
+    }
+
+    @JavascriptInterface
+    public String signinStatus() {
+        JSONObject o = new JSONObject();
+        try {
+            android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+            String ig = cm.getCookie("https://www.instagram.com");
+            String fb = cm.getCookie("https://www.facebook.com");
+            o.put("instagram", ig != null && ig.contains("sessionid="));
+            o.put("facebook", fb != null && fb.contains("c_user="));
+        } catch (Exception ignored) { }
+        return o.toString();
+    }
+
+    @JavascriptInterface
+    public void clearSignins(int cb) {
+        main.post(() -> {
+            android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+            cm.removeAllCookies(done -> { cm.flush(); resolve(cb, ok()); });
         });
     }
 
@@ -240,6 +291,16 @@ public class Bridge {
                     resolve(cb, ok().put("text", text).put("name", uri.getLastPathSegment()));
                 } catch (Exception e) { resolve(cb, err("Could not read the file: " + e.getMessage())); }
             });
+        } else if (rc == RC_VIEWER && viewerCb >= 0) {
+            final int cb = viewerCb;
+            viewerCb = -1;
+            if (result != Activity.RESULT_OK) { resolve(cb, err("cancelled")); return; }
+            try {
+                JSONObject o = ok();
+                String page = data == null ? null : data.getStringExtra(PostViewerActivity.EXTRA_RESULT);
+                if (page != null) o.put("page", new JSONObject(page));
+                resolve(cb, o);
+            } catch (Exception e) { resolve(cb, err(e.getMessage())); }
         } else if (rc == RC_PICK && pickCb >= 0) {
             final int cb = pickCb;
             pickCb = -1;

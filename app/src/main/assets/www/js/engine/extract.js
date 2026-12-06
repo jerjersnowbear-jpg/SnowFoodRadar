@@ -13,6 +13,10 @@ const IN_CITY_RE = /\b(?:in|located in|based in|right here in|over in|down in|ou
 const CITY_ST_RE = /\b([A-Z][\p{L}.'’-]+(?:\s+[A-Z][\p{L}.'’-]+){0,3}),\s*([A-Z]{2})\b/gu;
 const MENTION_RE = /(^|[^\w@])@([A-Za-z0-9._]{3,40})/g;
 const CAP_SEQ_RE = /(?<![#@\p{L}])((?:[A-Z0-9][\p{L}\p{N}'’.-]*\s+(?:(?:&|and|of|the|de|la|el)\s+)?){0,4}[A-Z][\p{L}'’.-]*)/gu;
+const POSSESSIVE_RE = /(?<![\p{L}#@])([A-Z][\p{L}]*['’][sS](?:\s+(?:&\s+)?[A-Z][\p{L}'’&-]*){1,4})/gu;
+const LOWER_KEYWORDS = /\b(Ate At|Eating At|Dinner At|Lunch At|Brunch At|Went To|Stopped By|Check Out|Checked Out|Visited|Visiting|Trying|Tried|At)\b/g;
+const LEAD_NOISE = /^(?:\d{1,2}[.)]|copy ?cat|trying|tried|visiting|best|famous|viral|iconic|the iconic|legendary|new|my|our|the)\s+/i;
+const LIST_RE = /(?:^|\s)\d{1,2}[.)]\s+([A-Z][^\n#📍\d]{2,50}?)(?=\s+\d{1,2}[.)]\s|\s*[\n#,!?|]|\s*$)/gu;
 const HASHTAG_RE = /#([\p{L}\p{N}_]{2,60})/gu;
 
 const STOP_NAMES = new Set(['the', 'this', 'that', 'here', 'there', 'home', 'my', 'our', 'it', 'a', 'an', 'i', 'we', 'they', 'you',
@@ -60,13 +64,15 @@ function findFoodTerms(text) {
   const cuisineScore = {};
   let masked = lower;
   for (const t of FOOD_TERMS) {
-    const needle = ' ' + t.term + ' ';
-    let idx = masked.indexOf(needle);
     let hits = 0;
-    while (idx !== -1) {
-      hits++;
-      masked = masked.slice(0, idx + 1) + ' '.repeat(t.term.length) + masked.slice(idx + 1 + t.term.length);
-      idx = masked.indexOf(needle);
+    for (const variant of [t.term + 'es', t.term + 's', t.term]) {
+      const needle = ' ' + variant + ' ';
+      let idx = masked.indexOf(needle);
+      while (idx !== -1) {
+        hits++;
+        masked = masked.slice(0, idx + 1) + ' '.repeat(variant.length) + masked.slice(idx + 1 + variant.length);
+        idx = masked.indexOf(needle);
+      }
     }
     if (hits) {
       cuisineScore[t.cuisine] = (cuisineScore[t.cuisine] || 0) + hits * (t.kind === 'dish' ? 2 : 3);
@@ -108,17 +114,45 @@ function splitNameAndPlace(text) {
   return { name: cleanName(name), city, region, address: street ? normalizeSpaces(street[0]) : '' };
 }
 
+function isFoodTerm(x) {
+  const k = String(x || '').toLowerCase();
+  return FOOD_TERM_SET.has(k) || FOOD_TERM_SET.has(k.replace(/s$/, '')) || FOOD_TERM_SET.has(k.replace(/es$/, ''));
+}
+
+// "Ben's Chili Bowl Half Smokes" -> "Ben's Chili Bowl"; "Astro Doughnuts DC" -> "Astro Doughnuts" (+ city).
+function trimPhrase(phrase) {
+  let words = normalizeSpaces(phrase).split(' ');
+  let city = null;
+  while (words.length && LEAD_NOISE.test(words[0] + ' ')) words = words.slice(1);
+  for (let guard = 0; guard < 4 && words.length > 1; guard++) {
+    const last = words[words.length - 1];
+    const lastTwo = words.slice(-2).join(' ');
+    const c = lookupCity(last) || (/^[A-Z]{2}$/.test(last) && US_STATES[last] ? { state: last } : null);
+    if (c) { if (c.name) city = city || c; words = words.slice(0, -1); continue; }
+    if (endsWithVenueWord(words.join(' '))) break;
+    if (isFoodTerm(lastTwo) && words.length > 3) { words = words.slice(0, -2); continue; }
+    if (isFoodTerm(last) && !endsWithVenueWord(words.join(' ')) && words.length > 2) { words = words.slice(0, -1); continue; }
+    break;
+  }
+  return { name: words.join(' '), city };
+}
+
 function endsWithVenueWord(s) {
   const l = s.toLowerCase();
   return VENUE_SUFFIXES.some((w) => l.endsWith(' ' + w) || l === w);
 }
 
-export function analyzeText({ caption = '', sharedText = '', ocr = '', author = '', handle = '', hint = '' } = {}) {
+const RECIPE_RE = /\b(copy ?cat|recipe|recipes|at home|homemade|home-made|how to make|make (?:it|them|this|these) at home|diy|from scratch|ingredients)\b/i;
+
+export function analyzeText({ caption = '', sharedText = '', ocr = '', author = '', handle = '', hint = '', location = '', pageText = '' } = {}) {
   const sources = [
     { kind: 'hint', text: hint, weight: 1.0 },
+    // The venue tagged on the post (Instagram location), as strong as a 📍 line.
+    { kind: 'tag', text: location ? '📍 ' + location : '', weight: 1.0 },
     { kind: 'shared', text: sharedText, weight: 0.9 },
     { kind: 'caption', text: caption, weight: 0.85 },
     { kind: 'screen', text: ocr, weight: 0.7 },
+    { kind: 'page', text: pageText, weight: 0.6 },
   ].filter((s) => s.text && s.text.trim())
     // Captions are often one line: put each location pin on its own line.
     .map((s) => ({ ...s, text: s.text.replace(/\s*(📍|📌)/gu, '\n$1') }));
@@ -178,15 +212,32 @@ export function analyzeText({ caption = '', sharedText = '', ocr = '', author = 
       }
       const street = line.match(STREET_RE);
       if (street) addresses.push(normalizeSpaces(street[0]));
-      for (const am of line.matchAll(AT_RE)) {
+      // Title Case captions ("Trying Half Smoke At Ben's Chili Bowl"): treat the connector words as lowercase.
+      const atLine = line.replace(LOWER_KEYWORDS, (m) => m.toLowerCase());
+      for (const am of atLine.matchAll(AT_RE)) {
         const name = am[1];
         if (/^(?:\d|the\s+(?:end|moment|time))/i.test(name)) continue;
-        add(name, (endsWithVenueWord(cleanName(name)) ? 0.72 : 0.55) * src.weight, line);
+        const tp = trimPhrase(name);
+        voteCity(tp.city, 2);
+        add(tp.name, (endsWithVenueWord(cleanName(tp.name)) ? 0.72 : 0.62) * src.weight, line);
+      }
+      // Numbered lists: "1. Harbor Crab House 2. Dock Street Crabs".
+      for (const lm of line.matchAll(LIST_RE)) {
+        const tp = trimPhrase(lm[1]);
+        voteCity(tp.city, 1);
+        add(tp.name, (endsWithVenueWord(tp.name) ? 0.7 : 0.6) * src.weight, line);
+      }
+      // Possessive names: "Ben's Chili Bowl", "Mama Lou's", "JOE'S PIZZA".
+      for (const pm of line.matchAll(POSSESSIVE_RE)) {
+        const tp = trimPhrase(pm[1]);
+        voteCity(tp.city, 1.5);
+        if (tp.name.split(' ').length >= 2) add(tp.name, 0.55 * src.weight, line);
       }
       // Capitalized names that end like a business: "Joe's Pizza", "Mama Lou's Kitchen".
       for (const cm of line.matchAll(CAP_SEQ_RE)) {
-        const phrase = cm[1];
-        if (phrase.split(/\s+/).length >= 2 && endsWithVenueWord(phrase)) add(phrase, 0.6 * src.weight, line);
+        const tp = trimPhrase(cm[1]);
+        voteCity(tp.city, 1);
+        if (tp.name.split(/\s+/).length >= 2 && endsWithVenueWord(tp.name)) add(tp.name, 0.6 * src.weight, line);
       }
       if (src.kind === 'screen' || src.kind === 'hint') {
         // Signs and overlays: "SMOKE & EMBER BBQ"
@@ -194,7 +245,14 @@ export function analyzeText({ caption = '', sharedText = '', ocr = '', author = 
         if (s && s.split(' ').length <= 6 && endsWithVenueWord(s)) add(titleCase(s), 0.62 * src.weight + (src.kind === 'hint' ? 0.2 : 0), line);
         else if (src.kind === 'hint' && s && s.split(' ').length <= 6 && !lookupCity(s)) add(s, 0.75, line);
       }
-      for (const cm of line.matchAll(IN_CITY_RE)) voteCity(lookupCity(cm[1], cm[2] || ''), 2);
+      for (const cm of line.matchAll(IN_CITY_RE)) {
+        // "in Washington DC At Ben's" -> try "Washington DC At Ben's", "Washington DC", "Washington".
+        const words = cm[1].split(/\s+/);
+        for (let n = words.length; n >= 1; n--) {
+          const c = lookupCity(words.slice(0, n).join(' '), n === words.length ? cm[2] || '' : '');
+          if (c) { voteCity(c, 2); break; }
+        }
+      }
       for (const cm of line.matchAll(CITY_ST_RE)) voteCity(lookupCity(cm[1], cm[2]), 2);
       for (const mm of line.matchAll(MENTION_RE)) {
         const h = mm[2].replace(/\.$/, '');
@@ -222,6 +280,8 @@ export function analyzeText({ caption = '', sharedText = '', ocr = '', author = 
   }
   return {
     isFood: foodScore(all, terms),
+    // A home recipe or copycat post names a restaurant without being a visit to it.
+    recipe: !location && !hint && RECIPE_RE.test([caption, sharedText, pageText].join(' ')),
     places: list.map((c) => ({
       name: c.name,
       city: c.city ? c.city.name : '',

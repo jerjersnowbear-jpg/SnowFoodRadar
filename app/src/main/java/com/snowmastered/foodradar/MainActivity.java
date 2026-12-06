@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
 
     WebView web;
     Bridge bridge;
+    private FrameLayout root;
     private boolean pageReady = false;
     private final List<String> pending = new ArrayList<>();
 
@@ -47,7 +48,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(0xFF0E1A21);
         web = new WebView(this);
         web.setBackgroundColor(0xFF0E1A21);
@@ -125,6 +126,18 @@ public class MainActivity extends Activity {
     private void handleIntent(Intent i) {
         if (i == null) return;
         String action = i.getAction();
+        // Debug builds only: automated device tests can drive the interface.
+        String debugJs = i.getStringExtra("snowfood.debug.eval");
+        String debugB64 = i.getStringExtra("snowfood.debug.b64");
+        if (debugJs == null && debugB64 != null) {
+            try { debugJs = new String(android.util.Base64.decode(debugB64, android.util.Base64.DEFAULT), java.nio.charset.StandardCharsets.UTF_8); } catch (Exception ignored) { }
+            i.removeExtra("snowfood.debug.b64");
+        }
+        if (debugJs != null && (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            i.removeExtra("snowfood.debug.eval");
+            try { deliver(new JSONObject().put("type", "debugEval").put("js", debugJs).toString()); } catch (Exception ignored) { }
+            return;
+        }
         String openPlace = i.getStringExtra(AlertReceiver.EXTRA_PLACE);
         if (openPlace != null) {
             try { deliver(new JSONObject().put("type", "openPlace").put("id", openPlace).toString()); } catch (Exception ignored) { }
@@ -182,6 +195,11 @@ public class MainActivity extends Activity {
     private static ArrayList<Parcelable> parcelableList(Intent i) {
         if (Build.VERSION.SDK_INT >= 33) return i.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Parcelable.class);
         return i.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+    }
+
+    /** Hidden helper views (the page reader) sit behind the app and are never shown. */
+    void addHiddenView(View v) {
+        root.addView(v, 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
     }
 
     /** Send an event to the page, or hold it until the page says it is ready. */
