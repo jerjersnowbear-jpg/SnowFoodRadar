@@ -150,17 +150,30 @@ export function scoreCandidate(want, place, ctx = {}) {
     if (n && n === place.housenumber) { score += 0.16; reasons.push('address matches'); }
     else if (n && place.housenumber && n !== place.housenumber) score -= 0.12;
   }
-  return { score: Math.max(0, Math.min(1, score)), sim, reasons };
+  // "on U Street" in the caption picks the U Street branch of a chain.
+  if (ctx.text && place.street) {
+    const core = place.street.toLowerCase().replace(/^\d+\s+/, '')
+      .replace(/\b(northwest|northeast|southwest|southeast|nw|ne|sw|se)\b/g, '')
+      .replace(/\b(street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|way|pike|place|pl)\b.*$/, '').trim();
+    if (core && core.length <= 30) {
+      const re = new RegExp(`(^|[^a-z0-9])${core.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+(st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|pike|way)\\b`, 'i');
+      if (re.test(ctx.text)) { score += 0.12; reasons.push('street named in the post'); }
+    }
+  }
+  return { score: Math.max(0, Math.min(1, score)), raw: score, sim, reasons };
 }
 
 // Decide whether the top result is safe to pin automatically.
 export function decide(scored) {
-  const list = scored.slice().sort((a, b) => b.score - a.score);
+  const list = scored.slice().sort((a, b) => (b.raw ?? b.score) - (a.raw ?? a.score));
   const best = list[0];
   if (!best) return { auto: false, best: null, list, why: 'no map results' };
   const sameName = list.filter((s) => s.sim >= 0.85 && s.place.isFood);
   const second = list.find((s) => s !== best && s.place.osm !== best.place.osm);
   if (!best.place.isFood) return { auto: false, best, list, why: 'top result is not a food place' };
+  // The post names this branch's street and no other branch: that settles a chain.
+  const streetHit = (x) => (x.reasons || []).includes('street named in the post');
+  if (streetHit(best) && !list.some((x) => x !== best && streetHit(x)) && best.sim >= 0.68) return { auto: true, best, list, why: best.reasons.join(', ') };
   if (best.sim < 0.68) return { auto: false, best, list, why: 'names only partly match' };
   if (best.score < 0.72) return { auto: false, best, list, why: 'low confidence' };
   if (sameName.length > 1 && second && second.score > best.score - 0.08 && haversine(best.place, second.place) > 250) {

@@ -158,3 +158,40 @@ test('Title Case titles and possessive names', () => {
   const b = analyzeText({ ocr: "BEN'S CHILI BOWL\nSINCE 1958" });
   assert.equal(b.places[0].name, "Ben's Chili Bowl");
 });
+
+test('street named in the post picks the right branch of a chain', async () => {
+  const { scoreCandidate, featureToPlace, decide } = await import(`${W}/engine/match.js`);
+  const { lookupCity } = await import(`${W}/data/cities.js`);
+  const F = (lat, street, hn) => featureToPlace({ geometry: { coordinates: [-77.02, lat] }, properties: { name: "Ben's Chili Bowl", osm_type: 'N', osm_id: Math.round(lat * 1e5), osm_key: 'amenity', osm_value: 'fast_food', city: 'Washington', countrycode: 'US', street, housenumber: hn } });
+  const opts = [F(38.873, 'N Street Southeast', '1500'), F(38.917, 'U Street Northwest', '1213')];
+  const run = (text) => decide(opts.map((p) => ({ place: p, ...scoreCandidate({ name: "Ben's Chili Bowl" }, p, { cityRef: lookupCity('DC'), text }) })));
+  const named = run("Half smoke at Ben's Chili Bowl on U Street");
+  assert.equal(named.auto, true);
+  assert.match(named.best.place.street, /U Street/);
+  assert.equal(run("Ben's Chili Bowl half smoke").auto, false);
+});
+
+test('TikTok page data gives the caption when the preview is empty', async () => {
+  const { parseTikTokHtml, parseTikTokText } = await import(`${W}/engine/meta.js`);
+  assert.equal(parseTikTokHtml('{"itemStruct":{"desc":"Trying Half Smoke At Ben\\u2019s Chili Bowl #dc","author":{"nickname":"Bilal"}}}').caption, 'Trying Half Smoke At Ben’s Chili Bowl #dc');
+  assert.equal(parseTikTokText({ ogDesc: '54.3K Likes, 420 Comments. TikTok video from Bilal Dawson (@bilaldawson): "Trying Half Smoke At Ben’s Chili Bowl". Half Smoke original sound' }), 'Trying Half Smoke At Ben’s Chili Bowl');
+  const { store, ingest, idle } = setup({ routes: {
+    'https://www.tiktok.com/oembed': () => ({ ok: true, status: 200, url: '', body: '{"code":400,"status_msg":"Something went wrong"}' }),
+    'https://www.tiktok.com/@': () => ({ ok: true, status: 200, url: '', body: '<script>{"itemStruct":{"desc":"Trying Half Smoke in Washington DC At Ben\\u2019s Chili Bowl"}}</script>' }),
+  } });
+  await ingest.handleShare({ text: 'https://www.tiktok.com/@bilaldawson/video/7601262793374829844' });
+  await idle();
+  const s = store.db.sources[0];
+  assert.match(s.caption, /Chili Bowl/);
+  assert.equal(s.status, 'pinned', JSON.stringify(s.notes));
+  assert.ok(s.notes.some((n) => /no caption \(Something went wrong\)/.test(n)));
+});
+
+test('an unreadable post asks for help instead of saying not food', async () => {
+  const { store, ingest, idle } = setup({ routes: { 'https://www.instagram.com/': () => ({ ok: true, status: 200, url: '', body: '' }) } });
+  await ingest.handleShare({ text: 'https://www.instagram.com/reel/CwNOTHING/' });
+  await idle();
+  const s = store.db.sources[0];
+  assert.equal(s.status, 'review');
+  assert.match(s.review[0].why, /Could not read/);
+});

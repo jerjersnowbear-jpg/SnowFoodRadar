@@ -10,15 +10,29 @@ for line in open(sys.argv[2]):
     e, url = line.split(None, 1)
     expect[url] = e
 places = {p['id']: p for p in data.get('places', [])}
+
+def norm(u):
+    return (u or '').split('?')[0].rstrip('/')
+
 rows, ok = [], 0
 for s in reversed(data.get('sources', [])):
     url = s.get('originalUrl') or s.get('url') or ''
-    key = next((u for u in expect if u.split('?')[0].rstrip('/') in url or url.split('?')[0].rstrip('/') in u), None)
-    want = expect.get(key, 'any')
+    want = next((e for u, e in expect.items() if norm(u) == norm(url)), 'any')
     got = s.get('status')
-    good = want == 'any' or (want == 'pin' and got == 'pinned') or (want == 'review' and got == 'review')
+    reviews = s.get('review') or []
+    options = [o.get('name', '') + ' @ ' + (o.get('address') or '') for r in reviews for o in (r.get('options') or [])][:4]
+    found = got == 'pinned' or (got == 'review' and options)
+    good = want == 'any' or (want == 'pin' and got == 'pinned') or (want == 'review' and got == 'review') or (want == 'found' and found)
     ok += good
     names = [places[i]['name'] for i in s.get('placeIds', []) if i in places]
-    rows.append(f"{'PASS' if good else 'MISS'}  {got:9} expect={want:6} {url}\n      caption: {(s.get('caption') or '')[:110]!r}\n      location: {s.get('location', '')!r} pinned: {names} notes: {s.get('notes')}")
+    rows.append('\n'.join([
+        f"{'PASS' if good else 'MISS'}  {got:9} expect={want:6} {url}",
+        f"      caption: {(s.get('caption') or '')[:120]!r}",
+        f"      location tag: {s.get('location', '')!r}  page text: {len(s.get('pageText') or '')} chars  read by: {(s.get('analysis') or {}).get('by')}",
+        f"      candidates: {[p.get('name') for p in (s.get('analysis') or {}).get('places', [])]}",
+        f"      pinned: {names}  why asked: {[r.get('why') for r in reviews]}",
+        f"      options: {options}",
+        f"      notes: {s.get('notes')}",
+    ]))
 print('\n'.join(rows))
 print(f"\n{ok}/{len(rows)} links behaved as expected; {len(places)} places on the map")

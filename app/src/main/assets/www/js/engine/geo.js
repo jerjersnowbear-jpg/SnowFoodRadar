@@ -67,7 +67,7 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
     }
     if (!seen.size && lastErr) throw lastErr;
     return [...seen.values()].map((place) => ({ place, ...scoreCandidate(want, place, { ...ctx, cityRef: city }) }))
-      .sort((a, b) => b.score - a.score);
+      .sort((a, b) => (b.raw ?? b.score) - (a.raw ?? a.score));
   }
 
   // Geocode a street address (used when AI read an address but the restaurant

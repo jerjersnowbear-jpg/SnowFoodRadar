@@ -121,3 +121,15 @@ jobs:
         with:
           name: device-results
           path: device-results/
+
+      - name: Keep the latest results on the device-results branch
+        if: always()
+        run: |
+          [ -d device-results ] || exit 0
+          cd device-results
+          rm -f logcat-full.txt
+          git init -q
+          git checkout -q -b device-results
+          git add -A
+          git -c user.name="SnowFood CI" -c user.email="ci@users.noreply.github.com" commit -q -m "Emulator results for ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" device-results

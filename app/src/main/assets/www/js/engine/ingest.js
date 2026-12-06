@@ -230,8 +230,11 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     store.updateSource(source.id, { analysis: storedAnalysis });
 
     if (!analysis.places.length) {
-      const status = analysis.isFood < 0.15 && !fresh.hint ? 'notfood' : 'review';
-      store.updateSource(source.id, { status, step: '', notes, review: status === 'review' ? [{ want: { name: '', city: storedAnalysis.city, dishes: storedAnalysis.dishes }, options: [], why: 'No restaurant name found in the post' }] : [] });
+      // Only call it "not food" when we could actually read it. An unreadable post waits for help.
+      const hadText = !!(fresh.caption || fresh.pageText || ctx.ocr || fresh.location || fresh.hint);
+      const status = hadText && analysis.isFood < 0.15 && !fresh.hint ? 'notfood' : 'review';
+      const why = hadText ? 'No restaurant name found in the post' : 'Could not read this post. Try Read it from the post, or type the name';
+      store.updateSource(source.id, { status, step: '', notes, review: status === 'review' ? [{ want: { name: '', city: storedAnalysis.city, dishes: storedAnalysis.dishes }, options: [], why }] : [] });
       emit({ type: 'done', id: source.id, status });
       return;
     }
@@ -245,7 +248,8 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       want.dishes = want.dishes && want.dishes.length ? want.dishes : (wants.length === 1 ? analysis.dishes || [] : []);
       want.cuisine = want.cuisine || analysis.cuisine;
       try {
-        const res = await locate(want, { cityRef: want.cityRef || analysis.city || null, userLoc: loc, recipe }, fresh);
+        const text = [fresh.caption, fresh.pageText, fresh.sharedText, fresh.hint, ctx.ocr].filter(Boolean).join('\n');
+        const res = await locate(want, { cityRef: want.cityRef || analysis.city || null, userLoc: loc, recipe, text }, fresh);
         if (res.placeId) pinned.push(res.placeId); else reviews.push(res.review);
       } catch (e) {
         notes.push(String(e.message || e));

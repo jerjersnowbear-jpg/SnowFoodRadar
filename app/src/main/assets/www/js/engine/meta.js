@@ -110,6 +110,29 @@ export function cleanPageText(text, max = 2500) {
   return out.join('\n').slice(0, max);
 }
 
+const UNAVAILABLE = /video unavailable|may no longer exist|content isn.t available|this page isn.t available|link you followed may be broken|something went wrong/i;
+
+// TikTok's web page carries the caption as "desc" in its page data, or in the description tag.
+export function parseTikTokHtml(html) {
+  html = String(html || '');
+  const out = { caption: '', author: '' };
+  const d = html.match(/"desc"\s*:\s*"((?:[^"\\]|\\.){3,4000})"/);
+  if (d) out.caption = unescapeJsonString(d[1]);
+  const a = html.match(/"author"\s*:\s*\{[^{}]*?"nickname"\s*:\s*"((?:[^"\\]|\\.)*)"/) || html.match(/"nickname"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+  if (a) out.author = unescapeJsonString(a[1]);
+  if (!out.caption) out.caption = parseTikTokText({ ogDesc: parseMeta(html).description });
+  return out;
+}
+
+// "123 Likes, 4 Comments. TikTok video from Name (@handle): "caption". original sound"
+export function parseTikTokText(r) {
+  const d = String((r && (r.ogDesc || '')) || '');
+  const m = d.match(/TikTok video from [^:]*:\s*["“]([\s\S]+?)["”]\.?(?:\s|$)/);
+  if (m) return m[1].trim();
+  if (r && r.caption) return r.caption;
+  return '';
+}
+
 function looksLikeCaption(s) {
   const t = String(s || '').trim();
   return t.length >= 8 && !/^(instagram|facebook|log in|sign up|watch|reels?)$/i.test(t) && !/^(log in|sign up) to/i.test(t);
@@ -162,6 +185,7 @@ export async function fetchPostMeta(http, url, platform = platformOf(url), { ren
         res.author = j.author_name || '';
         res.authorUrl = j.author_url || '';
         res.thumb = j.thumbnail_url || '';
+        if (!j.title) res.notes.push(`${platform} shared no caption${j.status_msg || j.message ? ` (${j.status_msg || j.message})` : ''}`);
         if (platform === 'tiktok' && j.author_url) {
           const h = j.author_url.match(/@([^/?]+)/);
           if (h) res.handle = h[1];
@@ -225,22 +249,24 @@ export async function fetchPostMeta(http, url, platform = platformOf(url), { ren
         const by = meta.title.match(/^(.*?)\s+(?:\||-)\s+/);
         if (by) res.author = by[1];
       }
-      if (!res.caption) {
-        // Facebook's public embed shows the post text without a login for public videos.
-        const plugin = `https://www.facebook.com/plugins/${/\/(?:posts|permalink|photo|story)/.test(url) ? 'post' : 'video'}.php?href=${encodeURIComponent(url)}&show_text=true&width=500`;
+      const fbVideo = /\/(?:reel|reels|videos|watch)\b|fb\.watch|[?&]v=\d/.test(url);
+      const fbPost = /\/(?:posts|permalink|photo|story)/.test(url);
+      if (!res.caption && (fbVideo || fbPost)) {
+        // Facebook's public embed shows the post text without a login for public videos and posts.
+        const plugin = `https://www.facebook.com/plugins/${fbPost ? 'post' : 'video'}.php?href=${encodeURIComponent(url)}&show_text=true&width=500`;
         const r = await rendered(plugin, { settleMs: 3000 });
         if (r) {
           const t = cleanPageText(r.caption || r.text, 1500);
-          if (looksLikeCaption(t)) res.caption = t;
+          if (looksLikeCaption(t) && !UNAVAILABLE.test(t)) res.caption = t;
         }
       }
       if (!res.caption) {
         const r = await rendered(url, { settleMs: 4000 });
         if (r) {
-          const desc = [r.ogTitle, r.ogDesc].filter(looksLikeCaption).join('\n');
+          const desc = [r.ogTitle, r.ogDesc].filter((x) => looksLikeCaption(x) && !UNAVAILABLE.test(x)).join('\n');
           res.caption = desc || (r.headings || []).find(looksLikeCaption) || '';
           res.thumb = res.thumb || r.ogImage || '';
-          res.pageText = cleanPageText(r.text, 1500);
+          res.pageText = UNAVAILABLE.test(r.text || '') ? '' : cleanPageText(r.text, 1500);
         }
       }
       if (!res.caption && !res.pageText) res.notes.push('Facebook did not share the caption for this post');
@@ -253,6 +279,31 @@ export async function fetchPostMeta(http, url, platform = platformOf(url), { ren
       res.address = meta.address;
       res.lat = meta.lat; res.lng = meta.lng;
       res.siteName = meta.siteName;
+    }
+    // TikTok / YouTube: if the official preview gave nothing, read the public page.
+    if (!res.caption && (platform === 'tiktok' || platform === 'youtube')) {
+      const html = await page(url);
+      if (platform === 'tiktok') {
+        const t = parseTikTokHtml(html);
+        res.caption = t.caption;
+        res.author = res.author || t.author;
+      } else {
+        const m = parseMeta(html);
+        const title = (m.title || '').replace(/\s*-\s*YouTube$/, '');
+        if (title && title !== 'YouTube') res.caption = [title, m.description].filter(Boolean).join('\n');
+      }
+      res.thumb = res.thumb || parseMeta(html).image || '';
+    }
+    // Last resort for any site: let the browser view run the page.
+    if (!res.caption && !res.pageText && render && platform !== 'instagram' && platform !== 'facebook') {
+      const r = await rendered(url, { settleMs: 3500 });
+      if (r) {
+        const t = platform === 'tiktok' ? parseTikTokText(r) : '';
+        const desc = [r.ogTitle, r.ogDesc].filter((x) => looksLikeCaption(x) && !UNAVAILABLE.test(x)).join('\n');
+        res.caption = t || r.caption || desc || (r.headings || []).find(looksLikeCaption) || '';
+        res.thumb = res.thumb || r.ogImage || '';
+        if (!res.caption) res.pageText = cleanPageText(r.text, 1500);
+      }
     }
   } catch (e) {
     res.notes.push('Could not read post details: ' + (e && e.message ? e.message : e));
