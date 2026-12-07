@@ -6,7 +6,7 @@ import { createGeo } from './engine/geo.js';
 import { createAi } from './engine/ai.js';
 import { createIngest } from './engine/ingest.js';
 import { PLATFORMS } from './engine/links.js';
-import { normName } from './engine/match.js';
+import { normName, sourceAddress, exactSourceAddress, validPlaceCoords } from './engine/match.js';
 import { cuisineById } from './data/food.js';
 import { createMapView } from './ui/mapview.js';
 import { $, $$, esc, icon, toast, closeSheet, closeDialog, sheetOpen, safeImg } from './ui/dom.js';
@@ -225,10 +225,12 @@ function renderSearch() {
 async function searchWorld(q) {
   const my = ++searchSeq;
   try {
-    const res = await geo.lookup(q, state.loc || ctx.mapView?.center());
+    const address=sourceAddress(q);
+    const point=address?await geo.resolveSourceAddress(address):null;
+    const res=address?(point&&validPlaceCoords(point)&&exactSourceAddress(address,point)?[{...point,name:address.street}]:[]):await geo.lookup(q, state.loc || ctx.mapView?.center());
     if (my !== searchSeq) return;
     const box = $('#search-results');
-    if (!res.length) { toast('Nothing found for that'); return; }
+    if (!res.length) { toast(address?'Address coordinates unavailable; you can still save the address in the restaurant review.':'Nothing found for that'); return; }
     box.innerHTML = res.slice(0, 6).map((r) => `<button data-act="fly" data-lat="${r.lat}" data-lng="${r.lng}"><span style="font-size:20px">${r.isFood ? '🍽️' : '📍'}</span><span class="grow"><b class="ell" style="display:block">${esc(r.name)}</b><span class="small muted ell" style="display:block">${esc(r.address || '')}</span></span></button>`).join('');
     box.classList.remove('hidden');
   } catch (e) { toast(String(e.message || e)); }
