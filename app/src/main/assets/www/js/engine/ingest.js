@@ -308,7 +308,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     }
     for(const old of (fresh.acceptedAddressCarry||[])){
       const key=sourceAddress(old.want?.address)?.query.toLowerCase();
-      if(!key){if(old.manualDetails||old.mapDraft)keepReviews.unshift(old);continue;}
+      if(!key){if(old.manualDetails||old.mapDraft){const n=keepReviews.findIndex(r=>normName(r.want?.name)===normName(old.want?.name));if(n>=0)keepReviews[n]=old;else keepReviews.unshift(old);}continue;}
       const already=pinned.some(id=>{const p=store.place(id);return p&&sourceAddress(p.address)?.query.toLowerCase()===key&&nameSimilarity(p.name,old.want.name)>=0.9;});
       if(already)continue;
       const n=keepReviews.findIndex(r=>sourceAddress(r.want?.address)?.query.toLowerCase()===key&&nameSimilarity(r.want.name,old.want.name)>=0.9);
@@ -498,7 +498,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     }
     return null;
   }
-  function editReviewDetails(sourceId,idx,{name,address}={}){
+  function editReviewDetails(sourceId,idx,{name,address,allowIncomplete=false}={}){
     const s=store.source(sourceId),r=s?.review?.[idx];
     if(!r||s.status!=='review'||activeId===sourceId)throw Error('Review is no longer available');
     name=String(name||'').trim();address=String(address||'').trim();
@@ -507,8 +507,9 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const da=sourceAddress(draft?.address);
     const sameAddress=address===String(draft?.address||'').trim()||!!(a&&da&&a.query.toLowerCase()===da.query.toLowerCase()&&a.unit.toLowerCase()===da.unit.toLowerCase())||!!(draft?.precise&&!draft.address&&address===String(r.want?.address||'').trim()&&r.mapDraft?.name&&nameSimilarity(r.mapDraft.name,name)>=0.9);
     const usePoint=!!(draft?.precise&&validPlaceCoords(draft)&&sameAddress);
-    if(!a&&!usePoint)throw Error('Enter the street address, city and state (ZIP optional), or share a selected map pin');
-    const updated={...r,manualDetails:true,singleVenue:r.singleVenue??s.review.length===1,userCorrected:true,addressAccepted:!!a,acceptedAt:Date.now(),originalAddress:r.originalAddress||r.want?.address||'',want:{...r.want,name,address:a?.address||address,city:a?.city||'',region:a?.region||'',country:a?.country||'',addressIncomplete:false},mapDraft:usePoint?draft:null,mapOrigin:r.mapOrigin||draft?.url||'',mapReturnAt:null,options:[],buildingOption:null,lookupDiagnostics:[],why:'Your restaurant details are saved'};
+    if(!a&&!usePoint&&!allowIncomplete)throw Error('Enter the street address, city and state (ZIP optional), or share a selected map pin');
+    if(address.length>500)throw Error('Address is too long');
+    const updated={...r,manualDetails:true,savedDestination:true,singleVenue:r.singleVenue??s.review.length===1,userCorrected:true,addressAccepted:!!a,acceptedAt:Date.now(),originalAddress:r.originalAddress||r.want?.address||'',want:{...r.want,name,address:a?.address||address,city:a?.city||'',region:a?.region||'',country:a?.country||'',addressIncomplete:!a&&!usePoint},mapDraft:usePoint?draft:null,mapOrigin:r.mapOrigin||draft?.url||'',mapReturnAt:null,options:[],buildingOption:null,lookupDiagnostics:[],why:'Your restaurant details are saved'};
     const before=s.review;store.updateSource(sourceId,{review:before.map((x,j)=>j===idx?updated:x)});
     if(store.flush()===false){store.updateSource(sourceId,{review:before});throw Error('Could not save restaurant details');}
     if(usePoint){

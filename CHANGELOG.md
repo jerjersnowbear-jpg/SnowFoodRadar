@@ -1,3 +1,9 @@
+## 0.7.4 (candidate)
+
+- One Save place action, two editable fields, collapsed recovery options.
+- Save named destinations with incomplete addresses; close the sheet immediately after saving and resolve complete addresses without blocking the user.
+- Show pending saved destinations in Inbox and test the Android save button.
+
 ## 0.7.3 (candidate)
 
 - Retry full-word street directions and types; broaden Virginia provider retrieval if street-name indexing returns no rows without relaxing exact matching.

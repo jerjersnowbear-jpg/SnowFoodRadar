@@ -272,7 +272,7 @@ ingest.on((e) => {
       pulse(`<div class="done-ico">📍</div><div class="grow"><div class="t1 ell">Pinned ${esc(names.join(', ') || 'it')}</div><div class="t2 ell">${esc(sourceLabel(s))}</div></div><button class="btn small primary" data-act="open-place" data-id="${first}">View</button>`, 6500);
       if (first && state.tab === 'map' && !sheetOpen()) { ctx.mapView?.select(first); }
     } else if (e.status === 'review') {
-      pulse(`<div class="done-ico" style="background:rgba(255,181,71,.15)">👀</div><div class="grow"><div class="t1 ell">Help me pick the right spot</div><div class="t2 ell">${esc(sourceLabel(s))}</div></div><button class="btn small amber" data-act="open-review" data-id="${s.id}" data-i="0">Check</button>`, 9000);
+      pulse(`<div class="done-ico" style="background:rgba(255,181,71,.15)">👀</div><div class="grow"><div class="t1 ell">Confirm your place</div><div class="t2 ell">${esc(sourceLabel(s))}</div></div><button class="btn small amber" data-act="open-review" data-id="${s.id}" data-i="0">Confirm</button>`, 9000);
     } else if (e.status === 'notfood') {
       pulse(`<div class="done-ico" style="background:var(--panel2)">🤔</div><div class="grow"><div class="t1">That didn't look like food</div><div class="t2 ell">Saved in Inbox if you want to add it anyway</div></div>`, 5000);
     } else {
@@ -390,9 +390,13 @@ window.SnowApp = {
     // emulator. Uses the same native HTTP and review methods as actual users.
     async verifyManualAddress(name,address){
       const source=store.addSource({platform:'manual',status:'review',caption:address,review:[{want:{name,address},options:[],why:'Android live address regression'}]});
-      ingest.editReviewDetails(source.id,0,{name,address});
-      await ingest.resolveAcceptedAddress(source.id,0);
-      store.flush();
+      ctx.openReview(source.id,0);
+      const sheet=document.querySelector('#sheet-body');
+      const help=sheet.querySelector('#review-help');
+      const visibleActions=[...sheet.querySelectorAll('button[data-act]')].filter(b=>!b.closest('details'));
+      if(!help||help.open||visibleActions.length!==1||visibleActions[0].dataset.act!=='save-review-details')throw Error('Review is not streamlined');
+      visibleActions[0].click();
+      if(document.querySelector('#sheet').classList.contains('show'))throw Error('Save did not close review');
     },
     summary: () => JSON.stringify(store.db.sources.map((s) => ({ url: s.url, status: s.status, caption: (s.caption || '').slice(0, 80), places: s.placeIds.map((id) => store.place(id)?.name) }))),
   },

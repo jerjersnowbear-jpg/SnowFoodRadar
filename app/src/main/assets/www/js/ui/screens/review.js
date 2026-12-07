@@ -22,13 +22,14 @@ export function openReview(ctx, sourceId, idx = 0) {
   wire(ctx);
 }
 
-function refresh(ctx) {
+function refresh(ctx,preserveDraft=false) {
   const r = ctx.state.openReview;
   if (!r) return;
   const s = ctx.store.source(r.sourceId);
   if (!s || !s.review.length) { closeSheet(); return; }
   r.idx = Math.min(r.idx, s.review.length - 1);
-  updateSheet(html(ctx, s, r.idx, r.extra));
+  const draft=preserveDraft?{name:$('#review-name')?.value,address:$('#review-address')?.value,expanded:!!$('#review-help')?.open}:null;
+  updateSheet(html(ctx, s, r.idx, r.extra,draft));
   wire(ctx);
 }
 
@@ -56,7 +57,7 @@ function optionHtml(ctx, o, i, ref, origin) {
   </button>`;
 }
 
-function html(ctx, s, idx, extra) {
+export function html(ctx, s, idx, extra=[],draft=null) {
   const r = s.review[idx];
   const want = r.want || {};
   const ref = refPoint(ctx, want);
@@ -67,21 +68,16 @@ function html(ctx, s, idx, extra) {
   const addr=sourceAddress(want.address)||(tag&&nameSimilarity(want.name,String(s.location||'').split(',')[0])>=0.9?tag:null);
   const opts=(r.options||[]).map((o,i)=>({...o,originalIndex:i})).filter(o=>o.kind==='address'||(o.isFood&&o.score>=0.55&&nameSimilarity(want.name,o.name)>=0.68&&!(o.reasons||[]).some(r=>/conflict|invalid coordinates/i.test(r))&&(!addr||exactSourceAddress(addr,o))));
   return `
-  <div class="kicker">${s.review.length > 1 ? `Check ${idx + 1} of ${s.review.length}` : 'Quick check'}</div>
-  <h2 style="margin:4px 0 12px">${r.addressAccepted?'Address saved':want.name ? `Which “${esc(want.name)}” is it?` : 'Which restaurant is this?'}</h2>
-  <div class="row" style="align-items:flex-start">
-    <div class="src" style="padding:0;border:0"><div class="thumb">${thumb ? `<img src="${esc(thumb)}" alt="">` : '🎬'}</div></div>
-    <div class="grow">
-      <span class="plat"><i style="background:${pl.color}"></i>${esc(pl.label)}</span> <span class="small muted">${esc(s.author || '')}</span>
-      ${evidence ? `<div class="evidence selectable">${esc(evidence.slice(0, 600))}</div>` : '<div class="small muted" style="margin-top:6px">The post didn\'t share any text.</div>'}
-      ${s.url ? `<button class="btn small" data-act="open-url" data-url="${esc(s.url)}">${icon('play')} Watch it again</button>` : ''}
-    </div>
-  </div>
-  <div class="small muted" style="margin:12px 0">${esc(r.why ? 'Why I asked: ' + r.why + '.' : '')} ${want.city ? `Looking around <b>${esc([want.city, want.region].filter(Boolean).join(', '))}</b>.` : ''} ${s.analysis?.by === 'ai' ? 'Read by AI.' : ''}</div>
-
-  <div class="card small" style="margin-bottom:10px"><b>Restaurant details</b>${r.mapDraft?.precise?'<div class="small">Selected coordinates received from map link. No additional address search is needed if you keep the location.</div>':(r.mapDraft||r.mapOrigin)?'<div class="small muted">Map link received, but it did not expose a selected coordinate. Address lookup is required, or you can paste coordinates below.</div>':''}<label class="lbl" for="review-name">Restaurant name</label><input class="field selectable" id="review-name" value="${esc(want.name||'')}" placeholder="Enter restaurant name"><label class="lbl" for="review-address">Street address</label><textarea class="field selectable" id="review-address" rows="2" placeholder="Street, City, ST (ZIP optional)">${esc(addr?.address||want.address||sourceAddress(ctx.state.query)?.address||'')}</textarea><button class="btn primary block" style="margin-top:10px" data-act="save-review-details">${r.mapDraft?.precise?'Confirm restaurant and save map pin':'Save restaurant and check location'}</button><button class="btn block" style="margin-top:8px" data-act="paste-selected-coordinates">Paste map coordinates</button></div>
-  ${opts.length || extra.length ? `<div class="section-h"><h3>Tap the right one</h3></div>` : `<div class="card small muted">No match in OpenStreetMap yet. Search a different spelling, use Google Maps, or drop the pin yourself.</div>`}
-  ${(addr?.address||want.address)?`<div class="card small" style="margin-bottom:10px"><b>${r.userCorrected?'Your corrected address':r.addressAccepted?'Your accepted address':'Address from the post'}</b><div class="selectable">${esc(addr?.address||want.address)}</div><button class="btn block" style="margin-top:8px" data-act="edit-source-address">${icon('edit')} Edit address</button>${want.addressIncomplete?'<div class="small muted">Street identified; city and state may be needed (ZIP optional).</div>':''}${addr&&want.name?`<button class="btn primary block" style="margin-top:10px" data-act="${r.addressAccepted?'resolve-accepted-address':'accept-source-address'}">${r.addressAccepted?'Try to place map pin':'Use this address'}</button><div class="tiny muted" style="margin-top:6px">${r.addressAccepted?'Saved in your Inbox. No pin until coordinates are found.':'Save this destination even if map coordinates are unavailable.'}</div><button class="btn block" style="margin-top:8px" data-act="navigate-source-address">${icon('nav')} Open address in Google Maps</button>`:''}</div>`:want.name?`<button class="btn block" data-act="edit-source-address">${icon('edit')} Enter or correct address</button>`:''}
+  <div class="kicker">${s.review.length>1?'Place '+(idx+1)+' of '+s.review.length:'Want to go'}</div>
+  <h2 style="margin:4px 0 12px">${r.savedDestination||r.addressAccepted?'Saved place':'Save a place'}</h2>
+  <div class="row" style="gap:12px;margin-bottom:12px"><div class="src" style="padding:0;border:0"><div class="thumb">${thumb?`<img src="${esc(thumb)}" alt="">`:'🍴'}</div></div><div class="grow"><b>${esc(want.name||'New restaurant')}</b><div class="small muted">${esc([pl.label,s.author].filter(Boolean).join(' · '))}</div></div></div>
+  <label class="lbl" for="review-name">Restaurant name</label><input class="field selectable" id="review-name" value="${esc(draft?.name??want.name??'')}" placeholder="Restaurant name" maxlength="160">
+  <label class="lbl" for="review-address">Address <span class="muted tiny">(if known)</span></label><textarea class="field selectable" id="review-address" rows="2" maxlength="500" style="min-height:64px" placeholder="Street, city, state">${esc(draft?.address??(addr?.address||want.address||''))}</textarea>
+  <p class="small muted" style="margin:10px 0 14px">${r.savedDestination||r.addressAccepted?'Saved in your collection. Map location pending.':r.mapDraft?.precise?'Map location ready.':'We’ll find the map location for you.'}</p>
+  <button class="btn primary block" data-act="save-review-details">${r.savedDestination||r.addressAccepted?'Save changes':'Save place'}</button>
+  <details id="review-help" ${draft?.expanded?'open':''} style="margin-top:16px;border-top:1px solid var(--line)"><summary style="padding:14px 0;cursor:pointer;font-weight:600">More options <span class="muted small">· location help</span></summary>
+  <div class="small muted" style="margin-bottom:12px">${esc(r.why||'')}</div>
+  <button class="btn block" data-act="paste-selected-coordinates">Paste coordinates</button>
   ${r.buildingOption?`<div class="card small" style="margin-bottom:10px"><b>Building location found</b><div class="selectable">${esc(r.buildingOption.buildingAddress)}</div><div class="small muted">The lettered unit was not verified. Keep your original address and use this approximate building location only if it is correct.</div><button class="btn primary block" style="margin-top:10px" data-act="confirm-base-building">Use approximate building pin</button></div>`:''}
   ${r.lookupDiagnostics?.length?`<div class="card small" style="margin-bottom:10px"><b>Address lookup results</b>${r.lookupDiagnostics.map(d=>`<div class="tiny muted">${esc(d.provider)}: ${esc(d.status)}</div>`).join('')}</div>`:''}
   <button class="btn block" data-act="review-retry-address" style="margin-bottom:10px">Recheck saved caption and address</button>
@@ -100,7 +96,8 @@ function html(ctx, s, idx, extra) {
       <button class="btn" data-act="review-hint">${icon('edit')} Type a hint</button>
       <button class="btn danger" data-act="review-dismiss">Not a restaurant</button>
     </div>
-  </div>`;
+  </div>
+  <details style="margin-top:12px"><summary>Original post details</summary><div class="evidence selectable">${esc(evidence.slice(0,600))}</div></details></details>`;
 }
 
 function current(ctx) {
@@ -158,14 +155,17 @@ export const reviewActions = {
     const {r,item}=current(ctx);if(!r||!item||el?.disabled)return;
     const name=$('#review-name')?.value.trim()||'';
     const address=$('#review-address')?.value.trim()||'';
+    if(!name){$('#review-name')?.focus();toast('Enter a restaurant name');return;}
+    let saved;
     try{
       if(el)el.disabled=true;
-      const saved=ctx.ingest.editReviewDetails(r.sourceId,r.idx,{name,address});
-      if(saved.place){afterPin(ctx,saved.place);return;}
-      r.extra=[];refresh(ctx);toast('Details saved. Checking coordinates…');
-      const p=await ctx.ingest.resolveAcceptedAddress(r.sourceId,r.idx);
-      if(ctx.state.openReview===r){if(p)afterPin(ctx,p);else{refresh(ctx);toast('Details saved. Map coordinates pending.');}}
-    }catch(e){toast(String(e.message||e),6000);}finally{if(el)el.disabled=false;}
+      saved=ctx.ingest.editReviewDetails(r.sourceId,r.idx,{name,address,allowIncomplete:true});
+    }catch(e){toast(String(e.message||e),6000);if(el)el.disabled=false;return;}
+    closeSheet();
+    toast(saved.place?'Saved to your map':'Saved to Want to go');
+    if(saved.place||!saved.review?.addressAccepted)return;
+    try{await ctx.ingest.resolveAcceptedAddress(r.sourceId,r.idx);}
+    catch(e){console.warn('Saved place location lookup failed',e);}
   },
   async 'edit-source-address'(ctx,el) {
     const {r,s,item}=current(ctx);if(!r||!item)return;
@@ -230,7 +230,7 @@ export const reviewActions = {
       const expected=sourceAddress($('#review-address')?.value||item?.want?.address);const expectedName=$('#review-name')?.value.trim()||item?.want?.name||q;
       r.extra=res.filter(p=>p.isFood&&nameSimilarity(expectedName,p.name)>=0.65&&(!expected||exactSourceAddress(expected,p))).map(p=>({...p,score:null,reasons:['Search result; verify before selecting']}));
       if (!res.length) toast('No results. Try Google Maps or drop a pin.');
-      refresh(ctx);
+      refresh(ctx,true);
     } catch (e) { toast(String(e.message || e)); }
   },
   async 'fix-gmaps'(ctx) {
