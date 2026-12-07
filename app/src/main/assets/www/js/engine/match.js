@@ -215,7 +215,7 @@ export function exactSourceAddress(a,p) {
   const tysonsAlias=a.region==='VA'&&a.zip==='22102'&&['mclean','tysons','tysonscorner'].includes(norm(a.city))&&['mclean','tysons','tysonscorner'].includes(norm(p.city));
   if((!cityEqual&&!tysonsAlias)||norm(a.region)!==norm(stateAbbr(p.region)))return false;
   const zip=String(p.address||'').match(/\b\d{5}(?:-\d{4})?\b/g)?.at(-1)?.slice(0,5);
-  return (!a.zip||zip===a.zip)&&addressQueryVariants(a).some(q=>addressMatches(q,tysonsAlias?{...p,city:a.city}:p));
+  return !!zip&&(!a.zip||zip===a.zip)&&addressQueryVariants(a).some(q=>addressMatches(q,tysonsAlias?{...p,city:a.city}:p));
 }
 // A base-building address is NOT equivalent to a suffixed house number.
  // It can be offered for explicit user confirmation only.
