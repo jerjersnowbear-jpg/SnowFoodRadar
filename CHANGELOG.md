@@ -1,3 +1,9 @@
+## 0.7.2 (candidate)
+
+- Resolve alphanumeric house numbers in Virginia and local address point lookups, including split suffix fields.
+- Offer a distinct approximate building pin only with explicit confirmation when the suffix cannot be matched.
+- Add Old Towne Perks live lookup and four regression tests.
+
 ## 0.7.1 (candidate)
 
 - Preserve numeric restaurant names from Google Maps and prioritize explicit selected coordinate queries over map viewports.

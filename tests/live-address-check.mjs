@@ -11,4 +11,12 @@ for(const text of addresses){
  console.log(JSON.stringify({address:text,diagnostics,result:p?{provider:p.addressProvider,precision:p.precision,lat:p.lat,lng:p.lng,address:p.address}:null}));
  if(!p||!exactSourceAddress(a,p))failed++;
 }
+// Lettered house numbers must resolve exactly or offer a separately labeled
+// base-building point requiring explicit confirmation, never a fake exact pin.
+const lettered=sourceAddress('404B N Sycamore St, Petersburg, VA 23803');
+const diagnostics=[];
+const exact=await g.resolveSourceAddress(lettered,{report:d=>diagnostics.push(d)});
+const building=exact?null:await g.resolveBaseBuilding(lettered,{report:d=>diagnostics.push({...d,provider:d.provider+' (base building)'})});
+console.log(JSON.stringify({address:lettered.address,diagnostics,exact:exact?{provider:exact.addressProvider,precision:exact.precision,lat:exact.lat,lng:exact.lng}:null,building:building?{provider:building.addressProvider,precision:building.precision,address:building.buildingAddress,lat:building.lat,lng:building.lng}:null}));
+if(!(exact&&exactSourceAddress(lettered,exact))&&!(building&&building.precision==='building-approximate'))failed++;
 if(failed){console.error(failed+' real addresses could not be resolved; validated APK withheld');process.exitCode=1;}

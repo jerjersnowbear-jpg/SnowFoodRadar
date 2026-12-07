@@ -3,7 +3,7 @@
 // least one second apart to stay well inside the public server's fair-use terms.
 
 import { APP_UA } from './meta.js';
-import { featureToPlace, scoreCandidate, addressMatches, validPlaceCoords, exactSourceAddress, haversine, addressQueryVariants } from './match.js';
+import { featureToPlace, scoreCandidate, addressMatches, validPlaceCoords, exactSourceAddress, haversine, addressQueryVariants, baseBuildingAddress } from './match.js';
 import { lookupCity } from '../data/cities.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -108,19 +108,22 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
     };
     // Authoritative local address-point datasets, not name-search guesses.
     // Restrict queries to a numeric house number and validated five-digit ZIP.
-    const house=a.street.match(/^\d{1,6}\b/)?.[0];
+    const houseMatch=a.street.match(/^(\d{1,6})([a-z]?)\s/i);
+    const house=houseMatch?.[1], houseSuffix=houseMatch?.[2]?.toUpperCase()||'';
+    const houseValues=houseSuffix?[house,house+houseSuffix,house+' '+houseSuffix]:[house];
+    const houseSql=houseValues.map(n=>"'"+n+"'").join(',');
     if(house&&((/^\d{5}$/.test(a.zip)&&a.region==='VA'&&['mclean','tysons','tysons corner','fairfax','reston','herndon','vienna','annandale','chantilly','centreville','burke','springfield','falls church','lorton','oakton','great falls','alexandria','clifton'].includes(a.city.toLowerCase()))||a.region==='DC')){
       const dc=a.region==='DC';
       const provider=dc?'DC Master Address Repository':'Fairfax County MAR';
       const endpoint=dc?'https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Location_WebMercator/FeatureServer/0/query':'https://www.fairfaxcounty.gov/gisint1/rest/services/PLUS/DefaultMap/MapServer/0/query';
-      const where=dc?"ADDRESS_NUMBER = "+house+(/^\d{5}$/.test(a.zip)?" AND ZIPCODE = "+a.zip:'')+" AND STATUS = 'ACTIVE'":"STREET_NUM = '"+house+"' AND ZIP = '"+a.zip+"'";
+      const where=dc?"ADDRESS_NUMBER = "+house+(/^\d{5}$/.test(a.zip)?" AND ZIPCODE = "+a.zip:'')+" AND STATUS = 'ACTIVE'":"STREET_NUM IN ("+houseSql+") AND ZIP = '"+a.zip+"'";
       const fields=dc?'ADDRESS_NUMBER,ADDRESS_NUMBER_SUFFIX,STREET_NAME,STREET_TYPE,QUADRANT,CITY,STATE,ZIPCODE,STATUS':'STREET_NUM,STREET_NUM_SUF,STREET_PREFIX,STREET_NAME,STREET_TYPE,STREET_SUFFIX,CITY,STATE,ZIP';
       try{
         const data=await getJson(endpoint+'?'+new URLSearchParams({where,outFields:fields,returnGeometry:'true',outSR:'4326',f:'json',resultRecordCount:'100'}),provider);
         const raw=Array.isArray(data.features)?data.features:[];
         const hits=raw.map(f=>{
           const t=f.attributes||{};
-          const street=dc?[String(t.ADDRESS_NUMBER??'')+String(t.ADDRESS_NUMBER_SUFFIX||''),t.STREET_NAME,t.STREET_TYPE,t.QUADRANT].filter(Boolean).join(' '):[String(t.STREET_NUM||'')+String(t.STREET_NUM_SUF||''),t.STREET_PREFIX,t.STREET_NAME,t.STREET_TYPE,t.STREET_SUFFIX].filter(Boolean).join(' ');
+          const street=dc?[String(t.ADDRESS_NUMBER??'')+String(t.ADDRESS_NUMBER_SUFFIX||'').trim(),t.STREET_NAME,t.STREET_TYPE,t.QUADRANT].filter(Boolean).join(' '):[String(t.STREET_NUM||'')+String(t.STREET_NUM_SUF||'').trim(),t.STREET_PREFIX,t.STREET_NAME,t.STREET_TYPE,t.STREET_SUFFIX].filter(Boolean).join(' ');
           return {name:a.street,street,address:[street,t.CITY,[t.STATE,dc?t.ZIPCODE:t.ZIP].filter(v=>v!=null).join(' ')].join(', '),city:t.CITY,region:t.STATE,country:'US',lat:f.geometry?.y,lng:f.geometry?.x};
         }).filter(p=>exactSourceAddress(a,p));
         // Never choose from a truncated or geographically conflicting response.
@@ -134,17 +137,19 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
     if(a.region==='VA'&&house){
       const provider='Virginia statewide address points';
       const escSql=s=>String(s).replace(/'/g,"''");
-      const parts=a.street.replace(/^\d{1,6}\s+/,'').replace(/^(?:N|S|E|W|NE|NW|SE|SW)\s+/i,'').trim().split(/\s+/);
+      const parts=a.street.replace(/^\d{1,6}[a-z]?\s+/i,'').replace(/^(?:N|S|E|W|NE|NW|SE|SW)\s+/i,'').trim().split(/\s+/);
       const prefix=parts[0]||'';
       if(/^[a-z0-9'-]{1,40}$/i.test(prefix)){
         try{
-          const where="ADDRNUM = '"+house+"' AND STATE = 'VA' AND UPPER(STREET_NAME) LIKE '"+escSql(prefix.toUpperCase())+"%'"+(/^\d{5}$/.test(a.zip)?" AND ZIP_5 = "+a.zip:" AND UPPER(PO_NAME) = '"+escSql(a.city.toUpperCase())+"'");
+          const where="ADDRNUM IN ("+houseSql+") AND STATE = 'VA' AND UPPER(STREET_NAME) LIKE '"+escSql(prefix.toUpperCase())+"%'"+(/^\d{5}$/.test(a.zip)?" AND ZIP_5 = "+a.zip:" AND UPPER(PO_NAME) = '"+escSql(a.city.toUpperCase())+"'");
           const endpoint='https://dsfmportal.dcr.virginia.gov/server/rest/services/CivilReference/Civil_Reference_Layers/MapServer/1/query';
           const data=await getJson(endpoint+'?'+new URLSearchParams({where,outFields:'PREADDRNUM,ADDRNUM,ADDRNUMSUF,FULLNAME,PO_NAME,STATE,ZIP_5,STATUS',returnGeometry:'true',outSR:'4326',f:'json',resultRecordCount:'100'}),provider);
           const raw=Array.isArray(data.features)?data.features:[];
           const hits=raw.filter(f=>!/(retired|inactive|deleted|proposed)/i.test(f.attributes?.STATUS||'')).map(f=>{
             const t=f.attributes||{};
-            const street=[String(t.PREADDRNUM||'')+String(t.ADDRNUM||'')+String(t.ADDRNUMSUF||''),t.FULLNAME].filter(Boolean).join(' ');
+            const number=String(t.ADDRNUM||'').trim(), suffix=String(t.ADDRNUMSUF||'').trim();
+            const combined=number+(!suffix||number.toUpperCase().endsWith(suffix.toUpperCase())?'':suffix);
+            const street=[String(t.PREADDRNUM||'').trim()+combined.replace(/^(\d+)\s+([a-z])$/i,'$1$2'),t.FULLNAME].filter(Boolean).join(' ');
             return {name:a.street,street,address:[street,t.PO_NAME,[t.STATE,t.ZIP_5].filter(v=>v!=null).join(' ')].join(', '),city:t.PO_NAME,region:t.STATE,country:'US',lat:f.geometry?.y,lng:f.geometry?.x};
           }).filter(p=>exactSourceAddress(a,p));
           const p=!data.exceededTransferLimit&&select(hits);
@@ -194,6 +199,16 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
     return null;
   }
 
+  // A suffixed address may share a building point with its base number.
+  // Never return this as an exact match or silently promote it to a pin.
+  async function resolveBaseBuilding(a,opts={}){
+    const base=baseBuildingAddress(a);
+    if(!base)return null;
+    const p=await resolveSourceAddress(base,opts);
+    if(!p||!exactSourceAddress(base,p))return null;
+    return {...p,buildingAddress:p.address,address:a.address,precision:'building-approximate',kind:'address',isFood:false,osm:''};
+  }
+
   // Free-form search for the review screen and road trips (towns, addresses, places).
   async function lookup(q, near) {
     const c = lookupCity(q);
@@ -201,5 +216,5 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
     return search(q, { lat: near?.lat, lng: near?.lng, limit: 8, zoom: 10 });
   }
 
-  return { search, reverse, findRestaurant, findAddress, resolveSourceAddress, lookup };
+  return { search, reverse, findRestaurant, findAddress, resolveSourceAddress, resolveBaseBuilding, lookup };
 }

@@ -385,7 +385,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       city: place.city || want.city || '', region: place.region || want.region || '', country: place.country || want.country || '',
       osm: place.osm || '', kind: place.kind || '',
       cuisine: want.cuisine || null, cuisineText: want.cuisineText || '', emoji: emojiFor(want.cuisine || want.cuisineText),
-      price: want.price || '', status: 'want', match: {...match,...(place.addressProvider?{addressProvider:place.addressProvider,precision:place.precision}: {})},
+      price: want.price || '', status: 'want', match: {...match,...(place.addressProvider?{addressProvider:place.addressProvider,precision:place.precision,...(place.buildingAddress?{buildingAddress:place.buildingAddress}: {})}: {})},
     });
     store.link(p.id, sourceId, want.dishes || []);
     return p;
@@ -418,7 +418,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const now=Date.now(), before=s.review, oldCorrections=s.addressCorrections;
     const correction={name:r.want.name,originalAddress,address:addr.address,updatedAt:now};
     const corrections=(oldCorrections||[]).filter(c=>!(normName(c.name)===normName(correction.name)&&c.originalAddress===originalAddress));
-    const updated={...r,want:{...r.want,address:addr.address,city:addr.city,region:addr.region,country:addr.country,addressIncomplete:false},userCorrected:true,originalAddress,addressAccepted:true,acceptedAt:now,options:[],lookupDiagnostics:[],why:'Corrected address saved. Checking map coordinates.'};
+    const updated={...r,want:{...r.want,address:addr.address,city:addr.city,region:addr.region,country:addr.country,addressIncomplete:false},userCorrected:true,originalAddress,addressAccepted:true,acceptedAt:now,options:[],buildingOption:null,lookupDiagnostics:[],why:'Corrected address saved. Checking map coordinates.'};
     store.updateSource(sourceId,{review:before.map((x,j)=>j===reviewIndex?updated:x),addressCorrections:[...corrections,correction]});
     if(store.flush()===false){store.updateSource(sourceId,{review:before,addressCorrections:oldCorrections||[]});throw Error('Could not save the correction');}
     return updated;
@@ -431,12 +431,12 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     if(!addr||!geo.resolveSourceAddress)return null;
     if(addressResolving.has(r))return null;
     addressResolving.add(r);
-    let p;const diagnostics=[];
-    try {p=await geo.resolveSourceAddress(addr,{report:d=>diagnostics.push(d)});} catch {diagnostics.push({provider:'Address lookup',status:'request failed'});} finally {addressResolving.delete(r);}
+    let p,building;const diagnostics=[];
+    try {p=await geo.resolveSourceAddress(addr,{report:d=>diagnostics.push(d)});if(!p&&geo.resolveBaseBuilding)building=await geo.resolveBaseBuilding(addr,{report:d=>diagnostics.push({...d,provider:d.provider+' (base building)'})});} catch {diagnostics.push({provider:'Address lookup',status:'request failed'});} finally {addressResolving.delete(r);}
     const latest=store.source(sourceId);
     if(latest?.review?.[reviewIndex]!==r||activeId===sourceId)return null;
     if(!p||!validPlaceCoords(p)||!exactSourceAddress(addr,p)){
-      store.updateSource(sourceId,{review:latest.review.map((x,j)=>j===reviewIndex?{...x,lookupDiagnostics:diagnostics.slice(-12),why:'Address accepted; no matching coordinates returned'}:x)});store.flush();return null;
+      store.updateSource(sourceId,{review:latest.review.map((x,j)=>j===reviewIndex?{...x,lookupDiagnostics:diagnostics.slice(-12),buildingOption:building&&validPlaceCoords(building)?{...building,name:r.want.name}:null,why:building?'Base building located; confirm approximate pin if appropriate':'Address accepted; no matching coordinates returned'}:x)});store.flush();return null;
     }
     const place=choose(sourceId,reviewIndex,{...p,name:r.want.name,address:p.address||addr.address,kind:'address',osm:'',by:r.userCorrected?'corrected-address':'accepted-address'});
     if(place&&store.flush()===false)throw new Error('Pin could not be saved. Keep your backup and retry.');
@@ -508,7 +508,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const sameAddress=address===String(draft?.address||'').trim()||!!(a&&da&&a.query.toLowerCase()===da.query.toLowerCase()&&a.unit.toLowerCase()===da.unit.toLowerCase())||!!(draft?.precise&&!draft.address&&address===String(r.want?.address||'').trim()&&r.mapDraft?.name&&nameSimilarity(r.mapDraft.name,name)>=0.9);
     const usePoint=!!(draft?.precise&&validPlaceCoords(draft)&&sameAddress);
     if(!a&&!usePoint)throw Error('Enter the street address, city and state (ZIP optional), or share a selected map pin');
-    const updated={...r,manualDetails:true,singleVenue:r.singleVenue??s.review.length===1,userCorrected:true,addressAccepted:!!a,acceptedAt:Date.now(),originalAddress:r.originalAddress||r.want?.address||'',want:{...r.want,name,address:a?.address||address,city:a?.city||'',region:a?.region||'',country:a?.country||'',addressIncomplete:false},mapDraft:usePoint?draft:null,mapOrigin:r.mapOrigin||draft?.url||'',mapReturnAt:null,options:[],lookupDiagnostics:[],why:'Your restaurant details are saved'};
+    const updated={...r,manualDetails:true,singleVenue:r.singleVenue??s.review.length===1,userCorrected:true,addressAccepted:!!a,acceptedAt:Date.now(),originalAddress:r.originalAddress||r.want?.address||'',want:{...r.want,name,address:a?.address||address,city:a?.city||'',region:a?.region||'',country:a?.country||'',addressIncomplete:false},mapDraft:usePoint?draft:null,mapOrigin:r.mapOrigin||draft?.url||'',mapReturnAt:null,options:[],buildingOption:null,lookupDiagnostics:[],why:'Your restaurant details are saved'};
     const before=s.review;store.updateSource(sourceId,{review:before.map((x,j)=>j===idx?updated:x)});
     if(store.flush()===false){store.updateSource(sourceId,{review:before});throw Error('Could not save restaurant details');}
     if(usePoint){

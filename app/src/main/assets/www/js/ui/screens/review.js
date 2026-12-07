@@ -82,6 +82,7 @@ function html(ctx, s, idx, extra) {
   <div class="card small" style="margin-bottom:10px"><b>Restaurant details</b>${r.mapDraft?.precise?'<div class="small">Selected coordinates received from map link. No additional address search is needed if you keep the location.</div>':(r.mapDraft||r.mapOrigin)?'<div class="small muted">Map link received, but it did not expose a selected coordinate. Address lookup is required, or you can paste coordinates below.</div>':''}<label class="lbl" for="review-name">Restaurant name</label><input class="field selectable" id="review-name" value="${esc(want.name||'')}" placeholder="Enter restaurant name"><label class="lbl" for="review-address">Street address</label><textarea class="field selectable" id="review-address" rows="2" placeholder="Street, City, ST (ZIP optional)">${esc(addr?.address||want.address||sourceAddress(ctx.state.query)?.address||'')}</textarea><button class="btn primary block" style="margin-top:10px" data-act="save-review-details">${r.mapDraft?.precise?'Confirm restaurant and save map pin':'Save restaurant and check location'}</button><button class="btn block" style="margin-top:8px" data-act="paste-selected-coordinates">Paste map coordinates</button></div>
   ${opts.length || extra.length ? `<div class="section-h"><h3>Tap the right one</h3></div>` : `<div class="card small muted">No match in OpenStreetMap yet. Search a different spelling, use Google Maps, or drop the pin yourself.</div>`}
   ${(addr?.address||want.address)?`<div class="card small" style="margin-bottom:10px"><b>${r.userCorrected?'Your corrected address':r.addressAccepted?'Your accepted address':'Address from the post'}</b><div class="selectable">${esc(addr?.address||want.address)}</div><button class="btn block" style="margin-top:8px" data-act="edit-source-address">${icon('edit')} Edit address</button>${want.addressIncomplete?'<div class="small muted">Street identified; city and state may be needed (ZIP optional).</div>':''}${addr&&want.name?`<button class="btn primary block" style="margin-top:10px" data-act="${r.addressAccepted?'resolve-accepted-address':'accept-source-address'}">${r.addressAccepted?'Try to place map pin':'Use this address'}</button><div class="tiny muted" style="margin-top:6px">${r.addressAccepted?'Saved in your Inbox. No pin until coordinates are found.':'Save this destination even if map coordinates are unavailable.'}</div><button class="btn block" style="margin-top:8px" data-act="navigate-source-address">${icon('nav')} Open address in Google Maps</button>`:''}</div>`:want.name?`<button class="btn block" data-act="edit-source-address">${icon('edit')} Enter or correct address</button>`:''}
+  ${r.buildingOption?`<div class="card small" style="margin-bottom:10px"><b>Building location found</b><div class="selectable">${esc(r.buildingOption.buildingAddress)}</div><div class="small muted">The lettered unit was not verified. Keep your original address and use this approximate building location only if it is correct.</div><button class="btn primary block" style="margin-top:10px" data-act="confirm-base-building">Use approximate building pin</button></div>`:''}
   ${r.lookupDiagnostics?.length?`<div class="card small" style="margin-bottom:10px"><b>Address lookup results</b>${r.lookupDiagnostics.map(d=>`<div class="tiny muted">${esc(d.provider)}: ${esc(d.status)}</div>`).join('')}</div>`:''}
   <button class="btn block" data-act="review-retry-address" style="margin-bottom:10px">Recheck saved caption and address</button>
   ${opts.map((o) => optionHtml(ctx, o, o.originalIndex, ref, 'opt')).join('')}
@@ -117,6 +118,14 @@ function afterPin(ctx, place) {
 }
 
 export const reviewActions = {
+  async 'confirm-base-building'(ctx){
+    const {r,item}=current(ctx);if(!r||!item?.buildingOption)return;
+    const p=item.buildingOption;
+    if(!await dialog('<h2>Use approximate building location?</h2><p>'+esc(p.buildingAddress)+'</p><p class="small muted">The exact lettered address is not verified. Your original restaurant address stays saved.</p>',{actions:[{label:'Cancel',value:false},{label:'Use building pin',value:true,primary:true}]}))return;
+    if(ctx.store.source(r.sourceId)?.review?.[r.idx]!==item)return;
+    const place=ctx.ingest.choose(r.sourceId,r.idx,{...p,by:'user-confirmed-building'});
+    if(place){ctx.store.flush();afterPin(ctx,place);}
+  },
   async 'paste-selected-coordinates'(ctx){
     const {r,item}=current(ctx);if(!r||!item)return;
     const name=$('#review-name')?.value.trim()||item.want?.name||'';

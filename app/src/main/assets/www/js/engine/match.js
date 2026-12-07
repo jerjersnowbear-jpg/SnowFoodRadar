@@ -129,7 +129,7 @@ export function stateAbbr(s) { return STATE_ABBR[String(s || '').toLowerCase()] 
 const STREET_WORDS = {street:'st',avenue:'ave',road:'rd',boulevard:'blvd',drive:'dr',lane:'ln',court:'ct',place:'pl',terrace:'ter',circle:'cir',highway:'hwy',parkway:'pkwy',plaza:'plz',square:'sq',turnpike:'tpke',crossing:'xing',commons:'cmns',center:'ctr',marketplace:'marketplace',alley:'aly',crescent:'cres',expressway:'expy',freeway:'fwy',junction:'jct',landing:'lndg',ridge:'rdg',trace:'trce',walk:'walk',north:'n',south:'s',east:'e',west:'w',northeast:'ne',northwest:'nw',southeast:'se',southwest:'sw'};
 const streetTokens = (s) => String(s || '').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(/ +/).filter(Boolean).map(w=>STREET_WORDS[w]||w);
 function streetParts(value) {
-  const t=streetTokens(String(value||'').split(',')[0]);
+  const t=streetTokens(String(value||'').split(',')[0].replace(/^(\d{1,6})\s+([a-z])\s+(?=(?:N|S|E|W|NE|NW|SE|SW)\s)/i,'$1$2 '));
   const n=/^\d+[a-z]?$/.test(t[0]||'') ? t.shift() : '';
   const suffix=t.findIndex(w=>['st','ave','rd','blvd','dr','ln','ct','pl','ter','cir','hwy','pkwy','way','pike','trail','tr','loop','marketplace','plz','sq','tpke','xing','cmns','ctr','aly','cres','expy','fwy','jct','lndg','rdg','trce','walk','row','mall','promenade'].includes(w));
   if(suffix<1) return {n,street:''};
@@ -139,7 +139,7 @@ function streetParts(value) {
 // Parse a US address with an optional suite or mall label, retaining source evidence.
 export function sourceAddress(text) {
   // Normalize full state names in the state field, not in street or business names.
-  let raw=String(text||'').trim();
+  let raw=String(text||'').trim().replace(/\b(\d{1,6})\s+([a-z])\s+(?=(?:N|S|E|W|NE|NW|SE|SW)\s)/gi,'$1$2 ');
   const states=Object.keys(STATE_ABBR).sort((a,b)=>b.length-a.length).join('|');
   raw=raw.replace(new RegExp(',\\s*('+states+')\\s*,?\\s*(?=\\d{5}\\b)','ig'),(_,state)=>', '+STATE_ABBR[state.toLowerCase()]+' ');
   raw=raw.replace(/,\s*District of Columbia\s*,\s*DC\s+(?=\d{5}\b)/ig,', Washington, DC ');
@@ -201,6 +201,15 @@ export function exactSourceAddress(a,p) {
   const zip=String(p.address||'').match(/\b\d{5}(?:-\d{4})?\b/g)?.at(-1)?.slice(0,5);
   return !!zip&&(!a.zip||zip===a.zip)&&addressQueryVariants(a).some(q=>addressMatches(q,tysonsAlias?{...p,city:a.city}:p));
 }
+// A base-building address is NOT equivalent to a suffixed house number.
+ // It can be offered for explicit user confirmation only.
+export function baseBuildingAddress(a){
+  if(!a)return null;
+  const street=a.street.replace(/^(\d{1,6})[a-z]\s+/i,'$1 ');
+  if(street===a.street)return null;
+  const locality=[a.city,[a.region,a.zip].filter(Boolean).join(' ')];
+  return {...a,street,unit:'',address:[street,...locality].join(', '),query:[street,...locality].join(', ')};
+}
 export function streetMentioned(street,text) {
   const p=streetParts(street);
   if(!p.street) return false;
@@ -208,7 +217,7 @@ export function streetMentioned(street,text) {
 }
 export function addressMatches(address,place) {
   const a=streetParts(address), b=streetParts(place.street||place.address);
-  const num=String(place.housenumber||b.n||'').toLowerCase();
+  const num=String(place.housenumber||b.n||'').trim().toLowerCase().replace(/^(\d+)\s+([a-z])$/,'$1$2');
   if(!a.n||!num||a.n!==num||!a.street||a.street!==b.street) return false;
   const az=String(address).match(/\b\d{5}(?:-\d{4})?\b/g)||[];
   const bz=String(place.address||'').match(/\b\d{5}(?:-\d{4})?\b/g)||[];
