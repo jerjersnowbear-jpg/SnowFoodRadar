@@ -535,6 +535,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   async function recoverOne(s,r){
     if(!r.want?.name||addressResolving.has(r)||activeId===s.id)return false;
     const want={...r.want,address:cleanVenueAddress(r.want.name,r.want.address)}, name=want.name.trim(), a=sourceAddress(want.address);
+    if(a){want.address=a.address;want.city=a.city;want.region=a.region;}
     if(!name||sourceAddress(name)||/^\d+\s+.*\b(?:st|street|rd|road|ave|avenue|blvd|drive|dr)\b/i.test(name))return false;
     const diagnostics=[];
     const stillCurrent=()=>{const latest=store.source(s.id);return latest?.status==='review'&&latest.review.includes(r)&&activeId!==s.id?latest:null;};
@@ -709,11 +710,12 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const name = share.name || parsed.name || parsed.query || 'Pinned place';
     let place = null;
     if (parsed.precise && validPlaceCoords(parsed) && name !== 'Pinned place' && !/^[-+]?\d+(?:\.\d+)?\s*,/.test(name)) {
-      place = { name, lat: parsed.lat, lng: parsed.lng, address: share.address || '', isFood: true, kind: 'maps-link' };
+      const a=sourceAddress(cleanVenueAddress(name,share.address))||sourceAddress(parsed.query);
+      place = { name, lat: parsed.lat, lng: parsed.lng, address: a?.address||share.address||'', city:a?.city||'', region:a?.region||'',country:a?.country||'', isFood: true, kind: 'maps-link' };
       try {
         const near = await geo.search(name, { lat: parsed.lat, lng: parsed.lng, limit: 5, zoom: 16 });
         const same = near.find((n) => haversine(n, parsed) < 35 && n.isFood && nameSimilarity(n.name,name)>=0.95 && (!share.address || addressMatches(share.address,n)));
-        if (same) place = { ...same, name, address: share.address || same.address };
+        if (same) place = { ...same, name, address: a?.address || share.address || same.address };
         else if (!place.address) { const rev = await geo.reverse(parsed.lat, parsed.lng); if (rev) place.address = rev.address; }
       } catch { /* coordinates are enough */ }
     } else {
@@ -721,7 +723,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       let results=[];try{results=await geo.search(q, { lat: userLoc()?.lat, lng: userLoc()?.lng, limit: 5 });}catch{}
       // A viewport/search query is not a selected restaurant. Send candidates to review.
       const options=results.filter(p=>p.isFood && validPlaceCoords(p) && nameSimilarity(name,p.name)>=0.75).slice(0,6).map(p=>slimOption({place:p,score:0, reasons:['unverified map search result']}));
-      const a=sourceAddress(share.address)||sourceAddress(parsed.query)||sourceAddress(parsed.name);
+      const a=sourceAddress(cleanVenueAddress(name,share.address))||sourceAddress(parsed.query)||sourceAddress(parsed.name);
       const realName=name==='Pinned place'||sourceAddress(name)||/^[-+]?\d+(?:\.\d+)?\s*,/.test(name)?'':name;
       const src=store.addSource({platform:'gmaps',url:canonicalUrl(finalUrl),title:realName||'Map location',caption:share.address||'',status:'review',review:[{want:{name:realName,address:a?.address||share.address||'',city:a?.city||'',region:a?.region||'',dishes:[]},options,savedDestination:!!(realName&&a),addressAccepted:!!(realName&&a),why:'Map link has no precise restaurant pin; checking the shared address'}]});
       store.flush();
