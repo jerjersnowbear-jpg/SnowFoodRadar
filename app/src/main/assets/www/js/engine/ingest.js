@@ -5,7 +5,7 @@ import { findUrls, platformOf, contentKey, canonicalUrl, isShortLink, parseMapUr
 import { fetchPostMeta, BROWSER_UA, isWallText } from './meta.js';
 import { analyzeText, normalizeSpaces } from './extract.js';
 import { tiktokAddressEvidence, partialTikTokMatches } from './tiktok-evidence.js';
-import { decide, findSamePlace, haversine, nameSimilarity, addressMatches, validPlaceCoords, sourceAddress, exactSourceAddress, normName } from './match.js';
+import { decide, findSamePlace, haversine, nameSimilarity, addressMatches, validPlaceCoords, sourceAddress, exactSourceAddress, normName, stateAbbr } from './match.js';
 import { CITIES, cityLabel } from '../data/cities.js';
 import { emojiFor } from '../data/food.js';
 
@@ -113,7 +113,6 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
 
   function resumePending() {
     for (const s of store.db.sources) if (s.status === 'queued' || s.status === 'working') enqueue(s.id);
-    Promise.resolve().then(()=>recoverSaved()).catch(log);
   }
 
   async function pump() {
@@ -132,7 +131,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
           emit({ type: 'done', id, status: 'failed' });
         } finally { activeId = null; store.flush(); }
       }
-    } finally { running = false; Promise.resolve().then(()=>recoverSaved()).catch(log); }
+    } finally { running = false; }
   }
 
   // ---------- the pipeline ----------
@@ -493,6 +492,11 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
 
   // A saved destination is already user-approved. Recover coordinates without
   // rescanning or deleting the original post. Keep a bounded retry schedule.
+  function cleanVenueAddress(name,address){
+    const text=String(address||'').trim(), n=String(name||'').trim();
+    if(n&&text.toLowerCase().startsWith(n.toLowerCase())){const tail=text.slice(n.length).replace(/^[\s,·:]+/,'');if(/^\d{1,6}[a-z]?\s/i.test(tail))return tail;}
+    return text;
+  }
   function sameUnit(a,b){return !!(a&&b&&normName(a.unit||'')===normName(b.unit||''));}
   function venueKey(name){return normName(name).replace(/\s+(?:restaurant and lounge|restaurant lounge|restaurant|and lounge|lounge)$/,'');}
   function sameVenue(a,b){
@@ -530,7 +534,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   }
   async function recoverOne(s,r){
     if(!r.want?.name||addressResolving.has(r)||activeId===s.id)return false;
-    const want=r.want, name=want.name.trim(), a=sourceAddress(want.address);
+    const want={...r.want,address:cleanVenueAddress(r.want.name,r.want.address)}, name=want.name.trim(), a=sourceAddress(want.address);
     if(!name||sourceAddress(name)||/^\d+\s+.*\b(?:st|street|rd|road|ave|avenue|blvd|drive|dr)\b/i.test(name))return false;
     const diagnostics=[];
     const stillCurrent=()=>{const latest=store.source(s.id);return latest?.status==='review'&&latest.review.includes(r)&&activeId!==s.id?latest:null;};
@@ -552,9 +556,12 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
         const candidates=[];
         for(const hit of scored){
           const p=hit.place;if(hit.incomplete||!p?.isFood||!validPlaceCoords(p)||nameSimilarity(name,p.name)<0.95)continue;
-          if(want.city&&normName(want.city)!==normName(p.city))continue;
-          if(want.region&&normName(want.region)!==normName(p.region)&&!a)continue;
-          if(a&&!exactSourceAddress(a,p))continue;
+          const city=a?.city||want.city, region=a?.region||want.region;
+          if(city&&normName(city)!==normName(p.city))continue;
+          if(region&&normName(stateAbbr(region))!==normName(stateAbbr(p.region)))continue;
+          // A DC address without a quadrant is incomplete, not conflicting, if a uniquely named food listing supplies it.
+          const dcMissingQuadrant=a?.region==='DC'&&!/\b(?:NW|NE|SW|SE)$/i.test(a.street)&&addressMatches(a.street,{...p,street:String(p.street||p.address.split(',')[0]).replace(/\s+(?:NW|NE|SW|SE)$/i,'')})&&(!a.zip||sourceAddress(p.address)?.zip===a.zip);
+          if(a&&!exactSourceAddress(a,p)&&!dcMissingQuadrant)continue;
           if(!a&&want.address&&!addressMatches(want.address,p))continue;
           if(!a&&!want.address&&!(want.city&&want.region))continue;
           if(!sourceAddress(p.address))continue;
@@ -654,7 +661,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     if(!r||s.status!=='review'||activeId===sourceId)throw Error('Review is no longer available');
     name=String(name||'').trim();address=String(address||'').trim();
     if(!name||name.length>160)throw Error('Enter the restaurant name');
-    const a=sourceAddress(address),draft=r.mapDraft;
+    const a=sourceAddress(cleanVenueAddress(name,address)),draft=r.mapDraft;
     const da=sourceAddress(draft?.address);
     const sameAddress=address===String(draft?.address||'').trim()||!!(a&&da&&a.query.toLowerCase()===da.query.toLowerCase()&&a.unit.toLowerCase()===da.unit.toLowerCase())||!!(draft?.precise&&!draft.address&&address===String(r.want?.address||'').trim()&&r.mapDraft?.name&&nameSimilarity(r.mapDraft.name,name)>=0.9);
     const usePoint=!!(draft?.precise&&validPlaceCoords(draft)&&sameAddress);
