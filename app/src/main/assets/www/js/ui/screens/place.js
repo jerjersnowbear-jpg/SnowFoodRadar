@@ -52,8 +52,8 @@ function html(ctx, p) {
   const watchable = srcs.filter((s) => s.url && s.platform !== 'gmaps');
 
   return `
-  <div class="hero">
-    <div class="avatar ${been ? 'been' : ''}">${thumb ? `<img src="${esc(thumb)}" alt=""><span>${esc(p.emoji)}</span>` : esc(p.emoji)}</div>
+  <div class="hero ${thumb?'place-hero':''}">
+    ${thumb?`<div class="place-cover"><img src="${esc(thumb)}" alt="Saved video cover"><span class="cover-label">${esc(p.emoji)} From your saved video</span></div>`:`<div class="avatar ${been?'been':''}">${esc(p.emoji)}</div>`}
     <div class="grow">
       <h2>${esc(p.name)}</h2>
       ${meta ? `<div class="muted small" style="margin-top:3px">${esc(meta)}</div>` : ''}

@@ -66,6 +66,7 @@ export function renderYou(ctx) {
     </div>
 
     <div class="section" id="settings"><div class="kicker">Settings</div>
+      <div class="card" style="margin-top:10px"><div class="setting"><div class="grow"><b>App appearance</b><span>Choose your preferred look.</span></div><div class="seg" style="width:160px"><button class="${s.appearance!=='light'?'on':''}" data-act="appearance" data-v="dark">Dark</button><button class="${s.appearance==='light'?'on':''}" data-act="appearance" data-v="light">Light</button></div></div></div>
       <div class="card" style="margin-top:10px">
         <h3>✨ AI that watches your videos</h3>
         <p class="small muted" style="margin:6px 0 10px">Optional. With a free Google Gemini key, SnowFood Radar reads captions and cover images with AI, and for videos you share as files it watches the clip and listens to the voiceover. Without a key, the free reader uses captions and on-screen text on your phone.</p>
@@ -170,6 +171,7 @@ export const youActions = {
     renderYou(ctx);
     toast('Signed out');
   },
+  'appearance'(ctx,el) { ctx.store.setSetting('appearance',el.dataset.v==='light'?'light':'dark'); },
   'set-bool'(ctx, el) { ctx.store.setSetting(el.dataset.k, el.checked); },
   'map-style'(ctx, el) { ctx.store.setSetting('mapStyle', el.dataset.v); ctx.mapView?.setMode(el.dataset.v); },
   'set-units'(ctx, el) { ctx.store.setSetting('units', el.dataset.v); },

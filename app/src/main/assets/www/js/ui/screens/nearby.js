@@ -10,8 +10,9 @@ const CORRIDORS = [2, 5, 10, 25];
 function spotRow(ctx, p, right, extra = '') {
   const c = cuisineById(p.cuisine);
   const h = p.sourceIds.length;
+  const thumb=p.sourceIds.map(id=>safeImg(ctx.store.source(id)?.thumb)).find(Boolean);
   return `<button class="spot" data-act="open-place" data-id="${p.id}">
-    <div class="em ${p.status === 'been' ? 'been' : ''}">${esc(p.emoji)}</div>
+    <div class="em ${p.status === 'been' ? 'been' : ''}">${thumb?`<img src="${esc(thumb)}" alt="" loading="lazy"><span class="spot-emoji">${esc(p.emoji)}</span>`:esc(p.emoji)}</div>
     <div class="grow">
       <b class="ell" style="display:block">${esc(p.name)}</b>
       <div class="small muted ell">${esc([c?.label || p.cuisineText, p.city].filter(Boolean).join(' · '))}${p.dishes[0] ? ` · ${esc(p.dishes[0].name)}` : ''}</div>

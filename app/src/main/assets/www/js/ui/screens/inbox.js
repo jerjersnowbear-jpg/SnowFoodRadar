@@ -21,12 +21,14 @@ function item(ctx, s) {
     dismissed: ['failed', 'Dismissed'],
   }[s.status] || ['failed', s.status];
   const text = allSaved(s)?s.review.map(r=>[r.want?.name,r.want?.address].filter(Boolean).join(' · ')).join(' / '):s.caption || s.title || s.hint || (s.url ? s.url : 'Shared media');
+  const venue=places[0]?.name||s.review?.find(r=>r.want?.name)?.want?.name||'';
   return `
-  <div class="item ${s.status === 'review' ? 'review' : ''} ${s.status === 'working' ? 'working' : ''}">
+  <div class="item ${s.status === 'review' ? 'review' : ''} ${s.status === 'working' ? 'working' : ''} ${allSaved(s)?'saved-pending':''}">
     <div class="thumb">${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : s.status === 'working' ? '<div class="radar mini"><div class="sweep"></div></div>' : platformEmoji(s.platform)}</div>
     <div class="grow">
       <div class="row wrap" style="gap:6px"><span class="plat"><i style="background:${pl.color}"></i>${esc(pl.label)}</span><span class="small muted ell" style="max-width:45%">${esc(s.author || '')}</span><span class="tiny dim">${timeAgo(s.createdAt)}</span></div>
-      <div class="small clamp2" style="margin-top:5px">${esc(text)}</div>
+      ${venue?`<div class="item-title">${esc(venue)}</div>`:''}
+      <div class="small clamp2 muted" style="margin-top:5px">${esc(text)}</div>
       <div class="status ${status[0]}" style="margin-top:6px">${esc(status[1])}</div>
       ${places.length ? `<div class="placechips">${places.map((p) => `<button data-act="open-place" data-id="${p.id}">${esc(p.emoji)} ${esc(p.name)}</button>`).join('')}</div>` : ''}
       ${s.status === 'review' ? `<button class="btn small ${allSaved(s)?'ghost':'amber'}" style="margin-top:8px" data-act="open-review" data-id="${s.id}" data-i="${Math.max(0,s.review.findIndex(r=>!savedReview(r)))}">${allSaved(s)?'View saved place':'Confirm place'}${s.review.length > 1 ? ` (${s.review.length})` : ''}</button>` : ''}
@@ -58,14 +60,16 @@ export function renderInbox(ctx) {
   const hadFocus = prevEl && document.activeElement === prevEl;
   const scroll = v.scrollTop;
   v.innerHTML = `
+    <div class="kicker">Your food discoveries</div>
     <h1>Inbox</h1>
-    <p class="muted" style="margin:6px 0 16px">Share food videos here from TikTok, Instagram, Facebook or YouTube, or paste a link.</p>
+    <p class="muted" style="margin:6px 0 16px">Find it. Share it. Save it.</p>
+    <div class="import-panel">
     <div class="add-bar"><input id="add-url" class="field selectable" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste a link" value="${esc(prevInput)}" enterkeyhint="go"><button class="btn primary" data-act="add-url">Add</button></div>
     <div class="add-tools">
       <button class="btn" data-act="add-media">${icon('photo')} Screenshot / video</button>
       <button class="btn" data-act="bulk">${icon('stack')} Rescue old saves</button>
     </div>
-    <div class="tiny dim" style="margin-top:8px">${ai ? '✨ AI reading is on (Gemini).' : 'Free reader: captions + on-screen text + imported transcripts. Open a saved post’s menu to add a transcript. Gemini is optional.'}</div>
+    <details><summary>How video reading works</summary><div class="tiny dim" style="margin-top:8px">${ai ? '✨ AI reading is on (Gemini).' : 'Free reader: captions + on-screen text + imported transcripts. Open a saved post’s menu to add a transcript. Gemini is optional.'}</div></details></div>
     ${groups.review.length ? `<div class="section"><div class="section-h"><h2>Confirm places</h2><span class="muted small">${groups.review.length}</span></div>${groups.review.map((s) => item(ctx, s)).join('')}</div>` : ''}
     ${groups.addresses.length?`<div class="section"><div class="section-h"><h2>Want to go · location pending</h2><span class="muted small">${groups.addresses.length}</span></div>${groups.addresses.map(s=>item(ctx,s)).join('')}</div>`:''}
     ${groups.working.length ? `<div class="section"><div class="section-h"><h2>On the radar</h2><span class="muted small">${groups.working.length}</span></div>${groups.working.map((s) => item(ctx, s)).join('')}</div>` : ''}

@@ -1,3 +1,10 @@
+## 0.7.8 (visual refresh candidate)
+
+- Food-first design system with charcoal/emerald dark appearance and optional warm light appearance.
+- Larger existing video covers in Inbox, restaurant details, and Nearby; clear venue headings; calm status treatments.
+- Accessible contrast, focus states, improved tap sizes and responsive sheets. Technical import details stay collapsed.
+- No recognition engine, geocoder, permissions, signing key or package ID changes. Existing TikTok regression gates remain.
+
 ## 0.7.6 (candidate)
 
 - TikTok-only recognition priority: keep named location tags and inline pin/address captions together, including single-word names and missing ZIPs.

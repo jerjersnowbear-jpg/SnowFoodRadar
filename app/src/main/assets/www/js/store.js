@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS = {
   autoPin: true,
   units: 'mi',
   mapStyle: 'night',
+  appearance: 'dark',
   placeSearch: 'photon',
   photonUrl: '',
   photonFallbackUrl: '',

@@ -20,6 +20,12 @@ import { loadSamples } from './ui/sample.js';
 
 const store = createStore(native);
 store.load();
+function applyAppearance(){
+  const mode=store.settings.appearance;
+  document.documentElement.dataset.appearance=mode==='light'?'light':'dark';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',mode==='light'?'#f7f6f0':'#11191a');
+}
+applyAppearance();
 
 const state = {
   tab: 'map',
@@ -72,6 +78,7 @@ let renderTimer = null;
 function render() {
   clearTimeout(renderTimer);
   renderTimer = setTimeout(() => {
+    applyAppearance();
     renderTab();
     refreshMap();
     renderBadge();

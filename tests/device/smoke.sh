@@ -64,6 +64,10 @@ ui "SnowApp.onBack();SnowApp.debug.go('inbox')" 4;         shot 05-inbox
 ui "SnowApp.debug.openFirstReview()" 4;                    shot 06-review
 ui "SnowApp.onBack();SnowApp.debug.go('nearby')" 4;        shot 07-nearby
 ui "SnowApp.debug.go('you')" 4;                            shot 08-you
+ui "document.querySelector('[data-act=appearance][data-v=light]').click()" 2; shot 09-light-you
+ui "SnowApp.debug.go('inbox')" 2; shot 10-light-inbox
+ui "SnowApp.debug.go('you')" 2
+ui "document.querySelector('[data-act=appearance][data-v=dark]').click()" 2
 
 data > "$OUT/data.json"
 adb logcat -d > "$OUT/logcat-full.txt"
