@@ -18,6 +18,8 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   let lastAi = 0;
   const listeners = new Set();
   const addressResolving=new Set();
+  let recoveryRunning=false;
+  const retryDelays=[60000,300000,1800000,21600000];
   // When the user taps "Find it in Google Maps" on a review, the next shared map
   // link fixes that review instead of creating a new pin.
   const MAP_RETURN_TTL=30*60*1000;
@@ -48,7 +50,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     // place first; never turn a map-only share into an unrelated media record.
     if (mapUrls.length && !postUrls.some(u=>['tiktok','instagram','facebook','youtube','yelp'].includes(platformOf(u)))) {
       const r = await handleMapShare(mapUrls[0], raw);
-      if((r.ok||r.reviewReady)&&store.flush()!==false){
+      if((r.ok||r.reviewReady||r.savedPending)&&store.flush()!==false){
         for(const m of media){if(m.token)try{native.releaseMedia(m.token);}catch{}}
       }
       return { kind: 'map', ...r };
@@ -111,6 +113,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
 
   function resumePending() {
     for (const s of store.db.sources) if (s.status === 'queued' || s.status === 'working') enqueue(s.id);
+    Promise.resolve().then(()=>recoverSaved()).catch(log);
   }
 
   async function pump() {
@@ -129,7 +132,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
           emit({ type: 'done', id, status: 'failed' });
         } finally { activeId = null; store.flush(); }
       }
-    } finally { running = false; }
+    } finally { running = false; Promise.resolve().then(()=>recoverSaved()).catch(log); }
   }
 
   // ---------- the pipeline ----------
@@ -279,7 +282,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     step(source, 'Finding it on the map');
     const reviews = [];
     const pinned = [];
-    const wants = analysis.places.slice(0, 6);
+    const wants = dedupeWants(analysis.places).slice(0, 6);
     const manual=(fresh.acceptedAddressCarry||[]).filter(r=>r.manualDetails);
     for (const want of (manual.length===1&&manual[0].singleVenue&&wants.length===1?[]:wants)) {
       want.dishes = want.dishes && want.dishes.length ? want.dishes : (wants.length === 1 ? analysis.dishes || [] : []);
@@ -325,6 +328,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       if(n>=0)keepReviews[n]={...keepReviews[n],...(old.userCorrected?{userCorrected:true,originalAddress:old.originalAddress,want:old.want,options:[]}:{}),addressAccepted:true,acceptedAt:old.acceptedAt,why:'Address accepted. Waiting for map coordinates.'};
       else keepReviews.unshift(old);
     }
+    keepReviews=dedupeReviews(keepReviews);
     const status = keepReviews.length || !pinned.length ? 'review' : 'pinned';
     store.updateSource(source.id, { status, step: '', review: keepReviews, notes, acceptedAddressCarry:[] });
     finishMedia(source.id);
@@ -359,7 +363,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       if(point&&exactSourceAddress(addr,point)){
         const resolved={...point,name:want.name,kind:'address',osm:''};
         const corrected={...want,address:point.address||addr.address};
-        if(auto&&point.precision==='address-point'){
+        if(auto&&['address-point','address'].includes(point.precision)){
           const p=pin(resolved,corrected,source.id,{by:'tiktok-source-address',why:'Explicit restaurant address from the post'});
           return {placeId:p.id};
         }
@@ -389,10 +393,11 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       return {placeId:p.id};
     }
     let options=d.list.filter(o=>!o.conflict&&o.place.isFood&&o.sim>=0.68&&o.score>=0.55&&(!addr||exactSourceAddress(addr,o.place)));
-    // Similar but conflicting names must never prevent exact-address lookup.
-    if(addr&&!options.length&&geo.resolveSourceAddress){
+    // Even if a business listing is weak, an explicitly paired street address can be resolved independently.
+    if(addr&&geo.resolveSourceAddress&&(!options.length||source.platform==='tiktok'&&want.tiktokAddress)) {
       const p=await geo.resolveSourceAddress(addr);
-      if(p){
+      if(p&&exactSourceAddress(addr,p)){
+        if(auto&&want.tiktokAddress&&['address-point','address'].includes(p.precision)){const pinned=pin({...p,name:want.name},want,source.id,{by:'source-address',why:'Explicit restaurant address'});return {placeId:pinned.id};}
         options=[{place:{...p,name:want.name},score:0.75,sim:1,reasons:['Exact street address from source','Business listing not verified',p.precision==='interpolated'?'Approximate street position (US Census)':'Address location, not verified storefront']}];
         d.why='Found the street address from the post; confirm the address-based pin';
       }else d.why='The post supplies a complete address, but its coordinates could not be verified';
@@ -414,7 +419,8 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
 
   function pin(place, want, sourceId, match) {
     if(!validPlaceCoords(place)) throw new Error('Invalid map coordinates');
-    const existing = findSamePlace(store.db.places, place);
+    const candidateAddress=sourceAddress(place.address||want.address);
+    const existing = findSamePlace(store.db.places, place) || (candidateAddress ? store.db.places.find(p=>validPlaceCoords(p)&&normName(p.name)===normName(place.name||want.name)&&exactSourceAddress(candidateAddress,p)&&haversine(p,place)<=150&&sameUnit(candidateAddress,sourceAddress(p.address))) : null);
     if (existing) {
       store.link(existing.id, sourceId, want.dishes || []);
       if (!existing.cuisine && want.cuisine) store.updatePlace(existing.id, { cuisine: want.cuisine });
@@ -483,6 +489,109 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const place=choose(sourceId,reviewIndex,{...p,name:r.want.name,address:p.address||addr.address,kind:'address',osm:'',by:r.userCorrected?'corrected-address':'accepted-address'});
     if(place&&store.flush()===false)throw new Error('Pin could not be saved. Keep your backup and retry.');
     return place;
+  }
+
+  // A saved destination is already user-approved. Recover coordinates without
+  // rescanning or deleting the original post. Keep a bounded retry schedule.
+  function sameUnit(a,b){return !!(a&&b&&normName(a.unit||'')===normName(b.unit||''));}
+  function venueKey(name){return normName(name).replace(/\s+(?:restaurant and lounge|restaurant lounge|restaurant|and lounge|lounge)$/,'');}
+  function sameVenue(a,b){
+    const an=normName(a.name),bn=normName(b.name),ak=venueKey(a.name),bk=venueKey(b.name);
+    if(!an||!bn||!(an===bn||(ak.length>=4&&ak===bk)))return false;
+    const aa=sourceAddress(a.address),ba=sourceAddress(b.address);
+    if(aa&&ba)return aa.query.toLowerCase()===ba.query.toLowerCase()&&sameUnit(aa,ba);
+    if(a.address&&b.address)return normName(a.address)===normName(b.address);
+    // Never collapse distinct explicit cities or states.
+    if(a.city&&b.city&&normName(a.city)!==normName(b.city))return false;
+    if(a.region&&b.region&&normName(a.region)!==normName(b.region))return false;
+    return true;
+  }
+  function mergeWant(a,b){
+    const preferred=(!a.address&&b.address)||(!sourceAddress(a.address)&&sourceAddress(b.address))?b:a;
+    return {...preferred,name:preferred.name.length>=((preferred===a?b:a).name||'').length?preferred.name:(preferred===a?b:a).name,dishes:[...new Set([...(a.dishes||[]),...(b.dishes||[])])]};
+  }
+  function dedupeWants(wants){
+    const out=[];
+    for(const w of wants){const i=out.findIndex(x=>sameVenue(x,w));if(i<0)out.push(w);else out[i]=mergeWant(out[i],w);}
+    return out;
+  }
+  function dedupeReviews(reviews){
+    const out=[];
+    for(const r of reviews){
+      // Preserve unsaved alternatives and active map-return targets.
+      const i=out.findIndex(x=>!x.mapReturnAt&&!r.mapReturnAt&&sameVenue(x.want||{},r.want||{})&&
+        !(x.mapDraft&&r.mapDraft&&validPlaceCoords(x.mapDraft)&&validPlaceCoords(r.mapDraft)&&haversine(x.mapDraft,r.mapDraft)>35));
+      if(i<0){out.push(r);continue;}
+      const x=out[i], saved=t=>!!(t.savedDestination||t.addressAccepted);
+      const preferred=(r.userCorrected&&!x.userCorrected)||(saved(r)&&!saved(x))||(!x.want?.address&&r.want?.address)?r:x;
+      out[i]={...preferred,want:{...preferred.want,dishes:[...new Set([...(x.want?.dishes||[]),...(r.want?.dishes||[])])]}};
+    }
+    return out;
+  }
+  async function recoverOne(s,r){
+    if(!r.want?.name||addressResolving.has(r)||activeId===s.id)return false;
+    const want=r.want, name=want.name.trim(), a=sourceAddress(want.address);
+    if(!name||sourceAddress(name)||/^\d+\s+.*\b(?:st|street|rd|road|ave|avenue|blvd|drive|dr)\b/i.test(name))return false;
+    const diagnostics=[];
+    const stillCurrent=()=>{const latest=store.source(s.id);return latest?.status==='review'&&latest.review.includes(r)&&activeId!==s.id?latest:null;};
+    addressResolving.add(r);
+    try{
+      let point=null;
+      // Reuse an existing verified pin only when venue and address agree.
+      if(a)point=store.db.places.find(p=>normName(p.name)===normName(name)&&exactSourceAddress(a,p)&&sameUnit(a,sourceAddress(p.address)))||null;
+      // Confirmed map-share drafts are selected points, not viewport centers.
+      const draft=r.mapDraft;
+      if(!point&&draft?.precise&&validPlaceCoords(draft)&&normName(draft.name)===normName(name)&&a&&sourceAddress(draft.address)?.query.toLowerCase()===a.query.toLowerCase()&&sameUnit(a,sourceAddress(draft.address)))point={...draft,name,address:a.address,city:a.city,region:a.region,country:a.country,kind:'maps-link',osm:'',isFood:true};
+      if(!point&&a&&r.resolvedAddress&&exactSourceAddress(a,r.resolvedAddress))point={...r.resolvedAddress,name};
+      if(!point&&a&&geo.resolveSourceAddress)try{const p=await geo.resolveSourceAddress(a,{report:d=>diagnostics.push(d)});if(exactSourceAddress(a,p))point={...p,name};}catch{diagnostics.push({provider:'Address lookup',status:'request failed'});}
+      // A saved name / partial address can be resolved by a unique real food
+      // listing. Never infer a branch solely from the phone's location.
+      if(!point&&geo.findRestaurant){
+        let scored=[];
+        try{scored=await geo.findRestaurant(want,{userLoc:userLoc(),text:[s.caption,s.location,s.sharedText].filter(Boolean).join(' ')});}catch{diagnostics.push({provider:'Business search',status:'request failed'});}
+        const candidates=[];
+        for(const hit of scored){
+          const p=hit.place;if(hit.incomplete||!p?.isFood||!validPlaceCoords(p)||nameSimilarity(name,p.name)<0.95)continue;
+          if(want.city&&normName(want.city)!==normName(p.city))continue;
+          if(want.region&&normName(want.region)!==normName(p.region)&&!a)continue;
+          if(a&&!exactSourceAddress(a,p))continue;
+          if(!a&&want.address&&!addressMatches(want.address,p))continue;
+          if(!a&&!want.address&&!(want.city&&want.region))continue;
+          if(!sourceAddress(p.address))continue;
+          if(!candidates.some(x=>haversine(x,p)<35&&normName(x.name)===normName(p.name)))candidates.push(p);
+        }
+        if(candidates.length===1)point=candidates[0];
+        else if(candidates.length>1)diagnostics.push({provider:'Business search',status:'multiple matching locations'});
+      }
+      const latest=stillCurrent();if(!latest)return false;
+      const i=latest.review.indexOf(r);
+      if(point&&validPlaceCoords(point)){
+        const p=choose(s.id,i,{...point,name:point.name||name,by:'saved-location-recovery'});
+        if(p&&store.flush()!==false){emit({type:'done',id:s.id,status:store.source(s.id).status,placeIds:store.source(s.id).placeIds});return true;}
+        return false;
+      }
+      const count=(r.recoveryAttempts||0)+1, delay=retryDelays[Math.min(count-1,retryDelays.length-1)];
+      store.updateSource(s.id,{review:latest.review.map(x=>x===r?{...x,recoveryAttempts:count,recoveryNextAt:Date.now()+delay,lookupDiagnostics:diagnostics.length?diagnostics.slice(-12):x.lookupDiagnostics,why:'Saved. No reliable map match yet.'}:x)});
+      store.flush();return false;
+    }finally{addressResolving.delete(r);}
+  }
+  async function recoverSaved({force=false}={}){
+    if(recoveryRunning||running||store.settings.placeSearch==='off')return 0;
+    recoveryRunning=true;let recovered=0;
+    try{
+      for(const snapshot of [...store.db.sources]){
+        if(running)break;
+        const s=store.source(snapshot.id);if(s?.status!=='review')continue;
+        const reviews=dedupeReviews(s.review||[]);
+        if(reviews.length!==(s.review||[]).length){store.updateSource(s.id,{review:reviews});store.flush();}
+        for(const r of reviews){
+          if(running)break;
+          if(!(r.savedDestination||r.addressAccepted)||r.mapReturnAt&&Date.now()-r.mapReturnAt<MAP_RETURN_TTL||(!force&&(r.recoveryNextAt||0)>Date.now()))continue;
+          try{if(await recoverOne(s,r))recovered++;}catch(e){log(e);}
+        }
+      }
+    }finally{recoveryRunning=false;}
+    return recovered;
   }
 
   function choose(sourceId, reviewIndex, option) {
@@ -607,8 +716,13 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       const options=results.filter(p=>p.isFood && validPlaceCoords(p) && nameSimilarity(name,p.name)>=0.75).slice(0,6).map(p=>slimOption({place:p,score:0, reasons:['unverified map search result']}));
       const a=sourceAddress(share.address)||sourceAddress(parsed.query)||sourceAddress(parsed.name);
       const realName=name==='Pinned place'||sourceAddress(name)||/^[-+]?\d+(?:\.\d+)?\s*,/.test(name)?'':name;
-      const src=store.addSource({platform:'gmaps',url:canonicalUrl(finalUrl),title:realName||'Map location',caption:share.address||'',status:'review',review:[{want:{name:realName,address:a?.address||share.address||'',dishes:[]},options,why:'Map link has no precise restaurant pin; confirm details or review the candidates'}]});
-      store.flush();return {ok:false,reviewReady:true,sourceId:src.id,reviewIndex:0,error:'Map link has no precise restaurant pin; review the candidates in Inbox'};
+      const src=store.addSource({platform:'gmaps',url:canonicalUrl(finalUrl),title:realName||'Map location',caption:share.address||'',status:'review',review:[{want:{name:realName,address:a?.address||share.address||'',city:a?.city||'',region:a?.region||'',dishes:[]},options,savedDestination:!!(realName&&a),addressAccepted:!!(realName&&a),why:'Map link has no precise restaurant pin; checking the shared address'}]});
+      store.flush();
+      if(realName&&a){
+        await recoverOne(src,src.review[0]);
+        if(src.status==='pinned')return {ok:true,placeId:src.placeIds[0],sourceId:src.id};
+      }
+      return {ok:false,reviewReady:!(realName&&a),savedPending:!!(realName&&a),sourceId:src.id,reviewIndex:0,error:realName&&a?'Saved. Finding its map location.':'Map link has no precise restaurant pin; review the candidates in Inbox'};
     }
     if (!place) return { ok: false, error: 'Could not read a location from that map link' };
 
@@ -629,7 +743,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   }
 
   return {
-    handleShare, addLink, bulkImport, retry, choose, dismiss, acceptSourceAddress, editSourceAddress, editReviewDetails, resolveAcceptedAddress, setMapFixTarget, resumePending,
+    handleShare, addLink, bulkImport, retry, choose, dismiss, acceptSourceAddress, editSourceAddress, editReviewDetails, resolveAcceptedAddress, setMapFixTarget, resumePending, recoverSaved,
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     get busy() { return running || queue.length > 0; },
     get queued() { return queue.length + (running ? 1 : 0); },
