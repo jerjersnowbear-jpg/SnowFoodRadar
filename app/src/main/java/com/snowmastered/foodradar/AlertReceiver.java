@@ -48,6 +48,8 @@ public class AlertReceiver extends BroadcastReceiver {
         PendingIntent tap = PendingIntent.getActivity(c, id.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(c, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_radar)
+                .setColor(0xff62dfb2)
+                .setSubText("SnowFood Radar")
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(new Notification.BigTextStyle().bigText(body))

@@ -17,6 +17,7 @@ import { renderYou, youActions } from './ui/screens/you.js';
 import { openPlace, placeActions, refreshPlaceSheet } from './ui/screens/place.js';
 import { openReview, reviewActions } from './ui/screens/review.js';
 import { loadSamples } from './ui/sample.js';
+import { brandMark, mapPreviewMarkup, wireSignature } from './ui/signature.js';
 
 const store = createStore(native);
 store.load();
@@ -29,6 +30,8 @@ applyAppearance();
 
 const state = {
   tab: 'map',
+  savedMode: 'collection',
+  mapPreviewCollapsed: false,
   filter: { status: 'all', cuisine: null, list: null },
   query: '',
   loc: null,
@@ -60,7 +63,7 @@ const actions = { ...inboxActions, ...nearbyActions, ...youActions, ...placeActi
 function go(tab, { keepSheet = false } = {}) {
   state.tab = tab;
   if (!keepSheet) closeSheet();
-  $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+  $('#tabs button').forEach((b) => {const active=b.dataset.tab===tab;b.classList.toggle('on',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   $$('.view').forEach((v) => v.classList.toggle('on', v.id === 'view-' + tab));
   $('#pulse').classList.toggle('top', tab !== 'map');
   renderTab();
@@ -123,6 +126,7 @@ function refreshMap() {
   renderMapOverlay();
 }
 
+let previewSig='';
 function renderMapOverlay() {
   const db = store.db;
   const f = state.filter;
@@ -137,15 +141,23 @@ function renderMapOverlay() {
     ...db.lists.filter((l) => db.places.some((p) => p.lists.includes(l.id))).map((l) => chip('filter-list', l.id, `${esc(l.emoji)} ${esc(l.name)}`, f.list === l.id)),
     ...cuisines.map((c) => chip('filter-cuisine', c.id, `${c.emoji} ${esc(c.label)}`, f.cuisine === c.id)),
   ].join('') : '';
+  const preview=$('#map-preview'),track=$('#map-preview-track');
+  const visible=visiblePlaces().filter(p=>validPlaceCoords(p));
+  const show=visible.length>0&&!state.picking;
+  preview.classList.toggle('hidden',!show);preview.classList.toggle('collapsed',state.mapPreviewCollapsed);
+  $('#view-map').classList.toggle('has-previews',show&&!state.mapPreviewCollapsed);
+  preview.querySelector('[data-act=toggle-map-preview]').textContent=state.mapPreviewCollapsed?'Show':'Hide';
+  const markup=show?mapPreviewMarkup(ctx,visible):'';
+  if(markup!==previewSig){previewSig=markup;const left=track.scrollLeft;track.innerHTML=markup;track.scrollLeft=left;}
   const empty = $('#map-empty');
   $('#view-map').classList.toggle('empty', !db.places.length && !state.picking);
   if (!db.places.length && !state.picking) {
     empty.classList.remove('hidden');
     const working = ingest.busy;
     empty.innerHTML = `
-      <div class="radar"><div class="sweep"></div><div class="blip" style="left:58%;top:26%">🌮</div><div class="blip" style="left:22%;top:58%;animation-delay:.8s">🍜</div><div class="blip" style="left:64%;top:66%;animation-delay:1.5s">🍕</div></div>
+      <div class="signature-onboard-art">${brandMark()}<div class="orbit o1">🍜</div><div class="orbit o2">🌮</div><div class="orbit o3">🍕</div></div><div class="kicker">SnowFood Radar</div>
       <h1 style="margin-top:22px">${working ? 'Scanning your first find…' : 'Your food radar is empty'}</h1>
-      <p>${working ? 'Hang tight. Pins land here as soon as the restaurant is found.' : 'Send it the food videos you save, and it builds your personal map of places to eat.'}</p>
+      <p>${working ? 'Finding the restaurant and its map location.' : 'Send it the food videos you save, and it builds your personal map of places to eat.'}</p>
       <ol class="steps">
         <li><i>1</i><span>In TikTok, Instagram or Facebook, tap <b>Share</b> on a food video.</span></li>
         <li><i>2</i><span>Pick <b>SnowFood Radar</b> (under <b>More</b> the first time).</span></li>
@@ -201,6 +213,7 @@ function pickOnMap({ lat, lng } = {}) {
     if (lat != null) ctx.mapView?.flyTo(lat, lng, 15);
     state.picking = resolve;
     $('#pick').classList.remove('hidden');
+    renderMapOverlay();
     $('#map-empty').classList.add('hidden');
     toast('Move the map so the pin sits on the restaurant');
   });
@@ -271,12 +284,12 @@ ingest.on((e) => {
   const thumb = safeImg(s.thumb);
   if (e.type === 'start' || e.type === 'step') {
     pulse(`<div class="radar mini"><div class="sweep"></div></div>${thumb ? `<img class="thumb" src="${esc(thumb)}" alt="">` : ''}
-      <div class="grow"><div class="t1 ell">${esc(s.step || 'Getting started')}…</div><div class="t2 ell">${esc(sourceLabel(s))}${ingest.queued > 1 ? ` · ${ingest.queued - 1} more waiting` : ''}</div></div>`);
+      <div class="grow"><div class="t1 ell">Finding your next favorite…</div><div class="signature-progress" aria-hidden="true"><i></i></div><div class="t2 ell">${esc(sourceLabel(s))}${ingest.queued > 1 ? ` · ${ingest.queued - 1} more waiting` : ''}</div></div>`);
   } else if (e.type === 'done') {
     if (e.status === 'pinned') {
       const names = (e.placeIds || s.placeIds).map((id) => store.place(id)?.name).filter(Boolean);
       const first = (e.placeIds || s.placeIds)[0];
-      pulse(`<div class="done-ico">📍</div><div class="grow"><div class="t1 ell">Pinned ${esc(names.join(', ') || 'it')}</div><div class="t2 ell">${esc(sourceLabel(s))}</div></div><button class="btn small primary" data-act="open-place" data-id="${first}">View</button>`, 6500);
+      pulse(`<div class="done-ico signature-success">${icon('check')}</div><div class="grow"><div class="t1 ell">Saved to your map</div><div class="t2 ell">${esc(names.join(', ')||sourceLabel(s))}</div></div><button class="btn small primary" data-act="open-place" data-id="${first}">View</button>`, 6500);
       if (first && state.tab === 'map' && !sheetOpen()) { ctx.mapView?.select(first); }
     } else if (e.status === 'review') {
       pulse(`<div class="done-ico" style="background:rgba(255,181,71,.15)">👀</div><div class="grow"><div class="t1 ell">Confirm your place</div><div class="t2 ell">${esc(sourceLabel(s))}</div></div><button class="btn small amber" data-act="open-review" data-id="${s.id}" data-i="0">Confirm</button>`, 9000);
@@ -321,7 +334,8 @@ document.addEventListener('click', async (ev) => {
     case 'filter-list': state.filter = { ...state.filter, list: state.filter.list === el.dataset.v ? null : el.dataset.v, cuisine: null }; refreshMap(); fitVisible(); return;
     case 'open-place': $('#search-results').classList.add('hidden'); ctx.openPlace(el.dataset.id); return;
     case 'open-review': ctx.openReview(el.dataset.id, +(el.dataset.i || 0)); return;
-    case 'go-inbox': go('inbox'); setTimeout(() => $('#add-url')?.focus(), 80); return;
+    case 'toggle-map-preview': state.mapPreviewCollapsed=!state.mapPreviewCollapsed;renderMapOverlay();return;
+    case 'go-inbox': state.savedMode='activity';go('inbox'); setTimeout(() => $('#add-url')?.focus(), 80); return;
     case 'load-samples': { const n = loadSamples(store); toast(`Added ${n} sample spots`); refreshMap(); setTimeout(() => ctx.mapView?.fit(store.db.places), 300); return; }
     case 'search-world': searchWorld(el.dataset.q); return;
     case 'fly': $('#search-results').classList.add('hidden'); ctx.mapView?.flyTo(+el.dataset.lat, +el.dataset.lng, 14); return;
@@ -418,6 +432,7 @@ window.SnowApp = {
 
 // ---------- start ----------
 
+wireSignature();
 initMap();
 render();
 native.ready();

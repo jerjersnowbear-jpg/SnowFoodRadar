@@ -8,10 +8,13 @@
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/refresh.css">
+<link rel="stylesheet" href="css/signature.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-map" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5V4l-6 2.5L9 4zM9 4v13M15 6.5v13"/></symbol>
     <symbol id="i-radar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12 18.4 5.6"/></g><circle cx="16" cy="15" r="1.6" fill="currentColor"/></symbol>
     <symbol id="i-inbox" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M3 13h5l1.5 3h5L16 13h5M5.5 5h13L21 13v6H3v-6l2.5-8z"/></symbol>
@@ -52,6 +55,7 @@
         <button class="icon-btn" id="btn-fit" aria-label="Show all spots"><svg><use href="#i-fit"/></svg></button>
         <button class="icon-btn" id="btn-locate" aria-label="My location"><svg><use href="#i-locate"/></svg></button>
       </div>
+      <div id="map-preview" class="map-preview hidden" aria-label="Saved places on the map"><div class="map-preview-head"><b>Your saved places</b><button data-act="toggle-map-preview" aria-label="Show or hide restaurant previews">Hide</button></div><div id="map-preview-track" class="map-preview-track"></div></div>
       <div id="map-banner" class="map-banner hidden"></div>
       <div id="map-empty" class="empty-hero hidden"></div>
       <div id="pick" class="hidden"><div class="crosshair">📍</div><div class="pick-bar"><button class="btn grow" data-act="pick-cancel">Cancel</button><button class="btn primary grow" data-act="pick-ok">Pin it here</button></div></div>
@@ -63,7 +67,7 @@
   <nav id="tabs">
     <button data-tab="map" class="on"><svg><use href="#i-map"/></svg>Map</button>
     <button data-tab="nearby"><svg><use href="#i-radar"/></svg>Nearby</button>
-    <button data-tab="inbox"><svg><use href="#i-inbox"/></svg>Inbox<span id="inbox-badge" class="badge hidden"></span></button>
+    <button data-tab="inbox"><svg><use href="#i-bookmark"/></svg>Saved<span id="inbox-badge" class="badge hidden"></span></button>
     <button data-tab="you"><svg><use href="#i-you"/></svg>You</button>
   </nav>
 </div>

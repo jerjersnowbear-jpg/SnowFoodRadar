@@ -5,6 +5,7 @@ import { cuisineById } from '../../data/food.js';
 import { PLATFORMS } from '../../engine/links.js';
 import { backupJson, parseBackup, kml, csv } from '../exports.js';
 import { loadSamples, clearSamples } from '../sample.js';
+import {brandMark,collectionCover,cuisineIcon} from '../signature.js';
 
 function hashDeg(id) { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0; return (Math.abs(h) % 17) - 8; }
 
@@ -32,7 +33,7 @@ export function renderYou(ctx) {
   const info = ctx.native.info();
 
   $('#view-you').innerHTML = `
-    <div class="kicker">Your food passport</div>
+    <div class="passport-hero"><div class="row">${brandMark()}<div><div class="kicker">SnowFood Radar</div><div class="small muted">Your food passport</div></div></div>
     <h1 style="margin-top:4px">${db.places.length} ${db.places.length === 1 ? 'spot' : 'spots'} on your radar</h1>
     <div class="stats" style="margin-top:16px">
       <div class="stat"><b>${db.places.length - been.length}</b><span>Want to go</span></div>
@@ -43,6 +44,7 @@ export function renderYou(ctx) {
       <div class="stat"><b>${Object.keys(creators).length}</b><span>Creators</span></div>
     </div>
 
+    </div><div class="signature-milestones"><div><b>${been.length>=1?'✓':'○'} First taste</b><span class="small muted">1 visited place</span></div><div><b>${cities.size>=3?'✓':'○'} City explorer</b><span class="small muted">3 saved cities</span></div><div><b>${Object.keys(cuisines).length>=5?'✓':'○'} Curious palate</b><span class="small muted">5 cuisines saved</span></div></div>
     <div class="section"><div class="section-h"><h2>Stamps</h2><span class="muted small">${been.length} visited</span></div>
       <div class="passport">${Array.from({ length: slots }, (_, i) => {
         const p = stamps[i];
@@ -53,21 +55,18 @@ export function renderYou(ctx) {
 
     ${topC.length ? `<div class="section"><h2 style="margin-bottom:12px">What you crave</h2>${topC.map(([id, n]) => {
       const c = cuisineById(id);
-      return `<div class="row" style="margin-bottom:10px"><span style="width:28px;font-size:20px">${c.emoji}</span><span class="small" style="width:110px">${esc(c.label)}</span><div class="bar grow"><i style="width:${Math.round((n / maxC) * 100)}%"></i></div><span class="small muted" style="width:24px;text-align:right">${n}</span></div>`;
+      return `<div class="row" style="margin-bottom:10px"><span class="cuisine-tile">${cuisineIcon(id)}</span><span class="small" style="width:110px">${esc(c.label)}</span><div class="bar grow"><i style="width:${Math.round((n / maxC) * 100)}%"></i></div><span class="small muted" style="width:24px;text-align:right">${n}</span></div>`;
     }).join('')}</div>` : ''}
 
     ${topCreators.length ? `<div class="section"><h2 style="margin-bottom:10px">Creators you trust</h2>${topCreators.map(([name, c]) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="plat"><i style="background:${(PLATFORMS[c.plat] || PLATFORMS.web).color}"></i>${esc((PLATFORMS[c.plat] || PLATFORMS.web).label)}</span><b class="grow ell">${esc(name)}</b><span class="small muted">${c.n} ${c.n === 1 ? 'spot' : 'spots'}</span></div>`).join('')}</div>` : ''}
 
     <div class="section"><div class="section-h"><h2>Lists</h2><button class="btn small ghost" data-act="new-list-you">${icon('plus')} New</button></div>
-      <div class="chips wrap">${db.lists.map((l) => {
-        const n = db.places.filter((p) => p.lists.includes(l.id)).length;
-        return `<button class="chip" data-act="show-list" data-v="${l.id}">${esc(l.emoji)} ${esc(l.name)} <span class="dim">${n}</span></button>`;
-      }).join('')}</div>
+      <div class="signature-list-grid">${db.lists.map(l=>collectionCover(ctx,l,db.places)).join('')}</div>
     </div>
 
     <div class="section" id="settings"><div class="kicker">Settings</div>
       <div class="card" style="margin-top:10px"><div class="setting"><div class="grow"><b>App appearance</b><span>Choose your preferred look.</span></div><div class="seg" style="width:160px"><button class="${s.appearance!=='light'?'on':''}" data-act="appearance" data-v="dark">Dark</button><button class="${s.appearance==='light'?'on':''}" data-act="appearance" data-v="light">Light</button></div></div></div>
-      <div class="card" style="margin-top:10px">
+      <details class="signature-details"><summary>Advanced video reading and map settings</summary><div class="card" style="margin-top:10px">
         <h3>✨ AI that watches your videos</h3>
         <p class="small muted" style="margin:6px 0 10px">Optional. With a free Google Gemini key, SnowFood Radar reads captions and cover images with AI, and for videos you share as files it watches the clip and listens to the voiceover. Without a key, the free reader uses captions and on-screen text on your phone.</p>
         <div class="row">${key ? `<span class="chip on">Key saved ••••${esc(key.slice(-4))}</span><button class="btn small" data-act="ai-test">Test</button><button class="btn small danger" data-act="ai-remove">Remove</button>` : `<button class="btn small primary" data-act="ai-key">Add Gemini key</button><button class="btn small ghost" data-act="ai-help">How to get one</button>`}</div>
@@ -92,7 +91,7 @@ export function renderYou(ctx) {
         <div class="setting"><div class="grow"><b>Place search</b><span>${s.placeSearch === 'off' ? 'Off: you place every pin yourself.' : s.photonUrl ? 'Your server: ' + esc(s.photonUrl) : 'Photon (OpenStreetMap), free public server'}</span></div><button class="btn small" data-act="place-search">Change</button></div>
       </div>
 
-      <div class="card">
+      </details><div class="card">
         <h3>Backups</h3>
         <p class="small muted" style="margin:6px 0 10px">Your map lives on this phone. Save a backup before switching phones or uninstalling.</p>
         <div class="add-tools" style="margin-top:0">

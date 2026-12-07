@@ -2,6 +2,7 @@
 
 import { $, esc, icon, toast, promptDialog, confirmDialog, dialog, timeAgo, safeImg } from '../dom.js';
 import { PLATFORMS } from '../../engine/links.js';
+import { brandMark, collectionMarkup } from '../signature.js';
 
 const SHOW = { pinned: 30 };
 const savedReview=r=>!!(r.savedDestination||r.addressAccepted);
@@ -23,7 +24,7 @@ function item(ctx, s) {
   const text = allSaved(s)?s.review.map(r=>[r.want?.name,r.want?.address].filter(Boolean).join(' · ')).join(' / '):s.caption || s.title || s.hint || (s.url ? s.url : 'Shared media');
   const venue=places[0]?.name||s.review?.find(r=>r.want?.name)?.want?.name||'';
   return `
-  <div class="item ${s.status === 'review' ? 'review' : ''} ${s.status === 'working' ? 'working' : ''} ${allSaved(s)?'saved-pending':''}">
+  <div class="item ${s.status === 'review' ? 'review' : ''} ${s.status === 'working' ? 'working' : ''} ${allSaved(s)?'saved-pending':''} ${s.status==='review'?'swipe-review':''}">
     <div class="thumb">${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : s.status === 'working' ? '<div class="radar mini"><div class="sweep"></div></div>' : platformEmoji(s.platform)}</div>
     <div class="grow">
       <div class="row wrap" style="gap:6px"><span class="plat"><i style="background:${pl.color}"></i>${esc(pl.label)}</span><span class="small muted ell" style="max-width:45%">${esc(s.author || '')}</span><span class="tiny dim">${timeAgo(s.createdAt)}</span></div>
@@ -61,8 +62,9 @@ export function renderInbox(ctx) {
   const scroll = v.scrollTop;
   v.innerHTML = `
     <div class="kicker">Your food discoveries</div>
-    <h1>Inbox</h1>
-    <p class="muted" style="margin:6px 0 16px">Find it. Share it. Save it.</p>
+    <h1>${ctx.state.savedMode==='activity'?'Your inbox':'Your collection'}</h1>
+    <p class="muted" style="margin:6px 0 16px">Discover. Save. Taste.</p>
+    <div class="seg signature-switch"><button class="${ctx.state.savedMode!=='activity'?'on':''}" data-act="saved-mode" data-v="collection">Places · ${ctx.store.db.places.length}</button><button class="${ctx.state.savedMode==='activity'?'on':''}" data-act="saved-mode" data-v="activity">Inbox · ${all.length}</button></div>
     <div class="import-panel">
     <div class="add-bar"><input id="add-url" class="field selectable" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste a link" value="${esc(prevInput)}" enterkeyhint="go"><button class="btn primary" data-act="add-url">Add</button></div>
     <div class="add-tools">
@@ -70,13 +72,14 @@ export function renderInbox(ctx) {
       <button class="btn" data-act="bulk">${icon('stack')} Rescue old saves</button>
     </div>
     <details><summary>How video reading works</summary><div class="tiny dim" style="margin-top:8px">${ai ? '✨ AI reading is on (Gemini).' : 'Free reader: captions + on-screen text + imported transcripts. Open a saved post’s menu to add a transcript. Gemini is optional.'}</div></details></div>
+    ${ctx.state.savedMode!=='activity'?`<div class="section"><div class="section-h"><h2>Saved places</h2><div class="seg layout-switch"><button class="${ctx.store.settings.collectionLayout!=='list'?'on':''}" data-act="collection-layout" data-v="gallery">Gallery</button><button class="${ctx.store.settings.collectionLayout==='list'?'on':''}" data-act="collection-layout" data-v="list">List</button></div></div>${collectionMarkup(ctx,ctx.store.db.places,ctx.store.settings.collectionLayout)}</div>`:''}
     ${groups.review.length ? `<div class="section"><div class="section-h"><h2>Confirm places</h2><span class="muted small">${groups.review.length}</span></div>${groups.review.map((s) => item(ctx, s)).join('')}</div>` : ''}
     ${groups.addresses.length?`<div class="section"><div class="section-h"><h2>Want to go · location pending</h2><span class="muted small">${groups.addresses.length}</span></div>${groups.addresses.map(s=>item(ctx,s)).join('')}</div>`:''}
     ${groups.working.length ? `<div class="section"><div class="section-h"><h2>On the radar</h2><span class="muted small">${groups.working.length}</span></div>${groups.working.map((s) => item(ctx, s)).join('')}</div>` : ''}
-    <div class="section"><div class="section-h"><h2>Added</h2><span class="muted small">${groups.pinned.length}</span></div>
+    ${ctx.state.savedMode==='activity'?`<div class="section"><div class="section-h"><h2>Added</h2><span class="muted small">${groups.pinned.length}</span></div>
       ${groups.pinned.length ? groups.pinned.slice(0, SHOW.pinned).map((s) => item(ctx, s)).join('') : '<div class="card muted small">Nothing yet. Your first share will show up here.</div>'}
       ${groups.pinned.length > SHOW.pinned ? `<button class="btn block" data-act="show-more">Show ${Math.min(30, groups.pinned.length - SHOW.pinned)} more</button>` : ''}
-    </div>
+    </div>`:''}
     ${groups.other.length ? `<div class="section"><div class="section-h"><h2>Set aside</h2><span class="muted small">${groups.other.length}</span></div>${groups.other.map((s) => item(ctx, s)).join('')}</div>` : ''}
   `;
   const input = v.querySelector('#add-url');
@@ -86,6 +89,8 @@ export function renderInbox(ctx) {
 }
 
 export const inboxActions = {
+  'saved-mode'(ctx,el){ctx.state.savedMode=el.dataset.v==='activity'?'activity':'collection';renderInbox(ctx);},
+  'collection-layout'(ctx,el){ctx.store.setSetting('collectionLayout',el.dataset.v==='list'?'list':'gallery');renderInbox(ctx);},
   async 'add-url'(ctx) {
     const input = $('#add-url');
     const text = (input?.value || '').trim();

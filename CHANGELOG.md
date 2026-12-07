@@ -1,3 +1,10 @@
+## 0.8.0 (Signature Edition candidate)
+
+- Branded adaptive launcher and Android splash, local vector cuisine art and refined map colors, markers and clusters.
+- Saved collection gallery/list and source Inbox, swipeable map preview cards, photo collection covers, cuisine tiles and passport milestones.
+- Original video overlay, sticky directions, dish cards, progressive settings, accessible gestures and refined save/progress states.
+- Existing recognition, location verification, storage schema and signing remain unchanged. No paid assets or new permissions.
+
 ## 0.7.8 (visual refresh candidate)
 
 - Food-first design system with charcoal/emerald dark appearance and optional warm light appearance.

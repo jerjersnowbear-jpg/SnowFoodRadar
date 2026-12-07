@@ -1,17 +1,7 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <!-- radar rings -->
-    <path android:strokeColor="#5554D6B1" android:strokeWidth="2"
-        android:pathData="M22,54a32,32 0,1 0,64 0a32,32 0,1 0,-64 0" />
-    <path android:strokeColor="#8854D6B1" android:strokeWidth="2"
-        android:pathData="M34,54a20,20 0,1 0,40 0a20,20 0,1 0,-40 0" />
-    <!-- sweep -->
-    <path android:fillColor="#4054D6B1"
-        android:pathData="M54,54L54,22A32,32 0,0 1,81.7 38Z" />
-    <!-- food pin -->
-    <path android:fillColor="#FFFFB547"
-        android:pathData="M54,31C45.7,31 39,37.7 39,46C39,57.2 54,74 54,74C54,74 69,57.2 69,46C69,37.7 62.3,31 54,31Z" />
-    <path android:fillColor="#FF0E1A21"
-        android:pathData="M50.5,38.5v7.2c0,1.6 1,2.9 2.4,3.4v9.4h2.2v-9.4c1.4,-0.5 2.4,-1.8 2.4,-3.4v-7.2h-1.6v5.6h-1.2v-5.6h-1.4v5.6h-1.2v-5.6z" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+<path android:strokeColor="#5562DFB2" android:strokeWidth="2" android:pathData="M24,54a30,30 0,1 0,60 0a30,30 0,1 0,-60 0"/>
+<path android:strokeColor="#8862DFB2" android:strokeWidth="2" android:pathData="M33,54a21,21 0,1 0,42 0a21,21 0,1 0,-42 0"/>
+<path android:fillColor="#FF62DFB2" android:pathData="M54,30C43,30 35,38 35,49C35,61 54,81 54,81C54,81 73,61 73,49C73,38 65,30 54,30Z"/>
+<path android:strokeColor="#FF09261B" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M46,39v9c0,6 10,6 10,0v-9M51,39v26M62,39c-5,4 -5,12 0,12v14"/>
+<path android:fillColor="#FFF6C578" android:pathData="M76,30a4,4 0,1 0,0.01 0Z"/>
 </vector>

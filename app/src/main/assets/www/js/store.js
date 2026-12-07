@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS = {
   units: 'mi',
   mapStyle: 'night',
   appearance: 'dark',
+  collectionLayout: 'gallery',
   placeSearch: 'photon',
   photonUrl: '',
   photonFallbackUrl: '',

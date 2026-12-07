@@ -4,6 +4,7 @@
 
 /* global maplibregl */
 import { esc } from './dom.js';
+import { cuisineIcon } from './signature.js';
 
 const STYLES = {
   night: 'https://tiles.openfreemap.org/styles/positron',
@@ -12,7 +13,7 @@ const STYLES = {
 const EMPTY = { type: 'FeatureCollection', features: [] };
 
 export function nightify(style) {
-  const C = { bg: '#0B1419', land: '#0E1B21', water: '#0D2733', green: '#0F201C', building: '#13232B', road: '#1C2B33', major: '#26363E', motorway: '#3A3527', casing: '#0B1419', rail: '#1B2A31', border: '#2E4A55', label: '#8FA6AE', city: '#C9D6D9', roadLabel: '#6F858D', waterLabel: '#4E7F8F' };
+  const C = { bg: '#10191a', land: '#172322', water: '#16343b', green: '#19392d', building: '#243330', road: '#1C2B33', major: '#26363E', motorway: '#3A3527', casing: '#0B1419', rail: '#1B2A31', border: '#2E4A55', label: '#8FA6AE', city: '#C9D6D9', roadLabel: '#6F858D', waterLabel: '#4E7F8F' };
   for (const L of style.layers || []) {
     const sl = L['source-layer'] || '';
     const id = L.id || '';
@@ -67,14 +68,15 @@ function dayTweak(style) {
   return style;
 }
 
-function offlineStyle() {
+function offlineStyle(mode='night') {
+  const light=mode==='day';
   return {
     version: 8,
     sources: { world: { type: 'geojson', data: 'data/world.geojson' } },
     layers: [
-      { id: 'bg', type: 'background', paint: { 'background-color': '#0B1419' } },
-      { id: 'land', type: 'fill', source: 'world', paint: { 'fill-color': '#13252E' } },
-      { id: 'coast', type: 'line', source: 'world', paint: { 'line-color': '#2E4A55', 'line-width': 1 } },
+      { id: 'bg', type: 'background', paint: { 'background-color': light?'#eaeae0':'#10191a' } },
+      { id: 'land', type: 'fill', source: 'world', paint: { 'fill-color': light?'#cfdccf':'#243330' } },
+      { id: 'coast', type: 'line', source: 'world', paint: { 'line-color': light?'#aabfae':'#465d58', 'line-width': 1 } },
     ],
   };
 }
@@ -89,7 +91,7 @@ async function loadStyle(mode) {
     const s = await r.json();
     return { style: mode === 'day' ? dayTweak(s) : nightify(s), offline: false };
   } catch (e) {
-    return { style: offlineStyle(), offline: true };
+    return { style: offlineStyle(mode), offline: true };
   }
 }
 
@@ -141,8 +143,10 @@ export function createMapView({ container, onSelect, onOffline, initial }) {
   function pinEl(p) {
     const el = document.createElement('div');
     el.className = 'pin' + (p.status === 'been' ? ' been' : '') + (p.id === selected ? ' sel' : '');
-    el.innerHTML = `${esc(p.emoji || '🍽️')}${p.hype > 1 ? `<b>${p.hype}</b>` : ''}`;
+    el.innerHTML = `${cuisineIcon(p.cuisine)}${p.hype > 1 ? `<b>${p.hype}</b>` : ''}`;
     el.setAttribute('role', 'button');
+    el.tabIndex=0;
+    el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(p.id);}});
     el.setAttribute('aria-label', p.name || 'Saved spot');
     el.addEventListener('click', (e) => { e.stopPropagation(); onSelect(p.id); });
     return el;
@@ -214,7 +218,7 @@ export function createMapView({ container, onSelect, onOffline, initial }) {
       type: 'FeatureCollection',
       features: places.filter((p) => p.lat != null).map((p) => ({
         type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] },
-        properties: { id: p.id, emoji: p.emoji, status: p.status, hype: p.sourceIds.length, name: p.name, w: 1 + Math.min(4, p.sourceIds.length) * 0.5 },
+        properties: { id: p.id, emoji: p.emoji, cuisine:p.cuisine||'', status: p.status, hype: p.sourceIds.length, name: p.name, w: 1 + Math.min(4, p.sourceIds.length) * 0.5 },
       })),
     };
   }
