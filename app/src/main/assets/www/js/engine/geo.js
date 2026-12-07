@@ -129,6 +129,30 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
         if(p)return finish(p,provider,'address-point');
       }catch(e){report({provider,status:'request or parsing failed'});}
     }
+    // Statewide Virginia address points cover Petersburg, Richmond and other
+    // localities outside Fairfax. Require the source house, street and postal locality.
+    if(a.region==='VA'&&house){
+      const provider='Virginia statewide address points';
+      const escSql=s=>String(s).replace(/'/g,"''");
+      const parts=a.street.replace(/^\d{1,6}\s+/,'').replace(/^(?:N|S|E|W|NE|NW|SE|SW)\s+/i,'').trim().split(/\s+/);
+      const prefix=parts[0]||'';
+      if(/^[a-z0-9'-]{1,40}$/i.test(prefix)){
+        try{
+          const where="ADDRNUM = '"+house+"' AND STATE = 'VA' AND UPPER(STREET_NAME) LIKE '"+escSql(prefix.toUpperCase())+"%'"+(/^\d{5}$/.test(a.zip)?" AND ZIP_5 = "+a.zip:" AND UPPER(PO_NAME) = '"+escSql(a.city.toUpperCase())+"'");
+          const endpoint='https://dsfmportal.dcr.virginia.gov/server/rest/services/CivilReference/Civil_Reference_Layers/MapServer/1/query';
+          const data=await getJson(endpoint+'?'+new URLSearchParams({where,outFields:'PREADDRNUM,ADDRNUM,ADDRNUMSUF,FULLNAME,PO_NAME,STATE,ZIP_5,STATUS',returnGeometry:'true',outSR:'4326',f:'json',resultRecordCount:'100'}),provider);
+          const raw=Array.isArray(data.features)?data.features:[];
+          const hits=raw.filter(f=>!/(retired|inactive|deleted|proposed)/i.test(f.attributes?.STATUS||'')).map(f=>{
+            const t=f.attributes||{};
+            const street=[String(t.PREADDRNUM||'')+String(t.ADDRNUM||'')+String(t.ADDRNUMSUF||''),t.FULLNAME].filter(Boolean).join(' ');
+            return {name:a.street,street,address:[street,t.PO_NAME,[t.STATE,t.ZIP_5].filter(v=>v!=null).join(' ')].join(', '),city:t.PO_NAME,region:t.STATE,country:'US',lat:f.geometry?.y,lng:f.geometry?.x};
+          }).filter(p=>exactSourceAddress(a,p));
+          const p=!data.exceededTransferLimit&&select(hits);
+          report({provider,status:p?'matched':raw.length?'address mismatch or ambiguity':'no address points',returned:raw.length,matched:hits.length});
+          if(p)return finish(p,provider,'address-point');
+        }catch{report({provider,status:'request or parsing failed'});}
+      }
+    }
     // A state address-point locator can outperform incomplete OSM business data.
     // Only point/subaddress candidates with full matching evidence are accepted.
     if(a.region==='MD'){

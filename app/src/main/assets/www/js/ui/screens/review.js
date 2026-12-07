@@ -79,7 +79,7 @@ function html(ctx, s, idx, extra) {
   </div>
   <div class="small muted" style="margin:12px 0">${esc(r.why ? 'Why I asked: ' + r.why + '.' : '')} ${want.city ? `Looking around <b>${esc([want.city, want.region].filter(Boolean).join(', '))}</b>.` : ''} ${s.analysis?.by === 'ai' ? 'Read by AI.' : ''}</div>
 
-  <div class="card small" style="margin-bottom:10px"><b>Restaurant details</b>${r.mapDraft?'<div class="small muted">Map location received. Confirm the details to finish saving.</div>':''}<label class="lbl" for="review-name">Restaurant name</label><input class="field selectable" id="review-name" value="${esc(want.name||'')}" placeholder="Enter restaurant name"><label class="lbl" for="review-address">Street address</label><textarea class="field selectable" id="review-address" rows="2" placeholder="Street, City, ST (ZIP optional)">${esc(addr?.address||want.address||sourceAddress(ctx.state.query)?.address||'')}</textarea><button class="btn primary block" style="margin-top:10px" data-act="save-review-details">Save restaurant and check location</button></div>
+  <div class="card small" style="margin-bottom:10px"><b>Restaurant details</b>${r.mapDraft?.precise?'<div class="small">Selected coordinates received from map link. No additional address search is needed if you keep the location.</div>':(r.mapDraft||r.mapOrigin)?'<div class="small muted">Map link received, but it did not expose a selected coordinate. Address lookup is required, or you can paste coordinates below.</div>':''}<label class="lbl" for="review-name">Restaurant name</label><input class="field selectable" id="review-name" value="${esc(want.name||'')}" placeholder="Enter restaurant name"><label class="lbl" for="review-address">Street address</label><textarea class="field selectable" id="review-address" rows="2" placeholder="Street, City, ST (ZIP optional)">${esc(addr?.address||want.address||sourceAddress(ctx.state.query)?.address||'')}</textarea><button class="btn primary block" style="margin-top:10px" data-act="save-review-details">${r.mapDraft?.precise?'Confirm restaurant and save map pin':'Save restaurant and check location'}</button><button class="btn block" style="margin-top:8px" data-act="paste-selected-coordinates">Paste map coordinates</button></div>
   ${opts.length || extra.length ? `<div class="section-h"><h3>Tap the right one</h3></div>` : `<div class="card small muted">No match in OpenStreetMap yet. Search a different spelling, use Google Maps, or drop the pin yourself.</div>`}
   ${(addr?.address||want.address)?`<div class="card small" style="margin-bottom:10px"><b>${r.userCorrected?'Your corrected address':r.addressAccepted?'Your accepted address':'Address from the post'}</b><div class="selectable">${esc(addr?.address||want.address)}</div><button class="btn block" style="margin-top:8px" data-act="edit-source-address">${icon('edit')} Edit address</button>${want.addressIncomplete?'<div class="small muted">Street identified; city and state may be needed (ZIP optional).</div>':''}${addr&&want.name?`<button class="btn primary block" style="margin-top:10px" data-act="${r.addressAccepted?'resolve-accepted-address':'accept-source-address'}">${r.addressAccepted?'Try to place map pin':'Use this address'}</button><div class="tiny muted" style="margin-top:6px">${r.addressAccepted?'Saved in your Inbox. No pin until coordinates are found.':'Save this destination even if map coordinates are unavailable.'}</div><button class="btn block" style="margin-top:8px" data-act="navigate-source-address">${icon('nav')} Open address in Google Maps</button>`:''}</div>`:want.name?`<button class="btn block" data-act="edit-source-address">${icon('edit')} Enter or correct address</button>`:''}
   ${r.lookupDiagnostics?.length?`<div class="card small" style="margin-bottom:10px"><b>Address lookup results</b>${r.lookupDiagnostics.map(d=>`<div class="tiny muted">${esc(d.provider)}: ${esc(d.status)}</div>`).join('')}</div>`:''}
@@ -117,6 +117,20 @@ function afterPin(ctx, place) {
 }
 
 export const reviewActions = {
+  async 'paste-selected-coordinates'(ctx){
+    const {r,item}=current(ctx);if(!r||!item)return;
+    const name=$('#review-name')?.value.trim()||item.want?.name||'';
+    const address=$('#review-address')?.value.trim()||item.want?.address||'';
+    if(!name){toast('Enter the restaurant name first');return;}
+    const value=await promptDialog('Paste selected map coordinates',{body:'In Google Maps, touch and hold the exact restaurant location on the map. Copy the latitude and longitude from the dropped pin. Only use coordinates you have checked.',placeholder:'Latitude, longitude',okLabel:'Save this map pin'});
+    if(!value)return;
+    const m=value.trim().match(/^([-+]?\d+(?:\.\d+)?)\s*,\s*([-+]?\d+(?:\.\d+)?)$/);
+    if(!m||Math.abs(Number(m[1]))>90||Math.abs(Number(m[2]))>180||(Number(m[1])===0&&Number(m[2])===0)){toast('Enter valid latitude and longitude separated by a comma');return;}
+    if(ctx.store.source(r.sourceId)?.review?.[r.idx]!==item)return;
+    const a=sourceAddress(address);
+    const p=ctx.ingest.choose(r.sourceId,r.idx,{name,address,lat:Number(m[1]),lng:Number(m[2]),city:a?.city||'',region:a?.region||'',country:a?.country||'',kind:'manual',osm:'',isFood:true,by:'user-confirmed-coordinates'});
+    if(p){ctx.store.flush();afterPin(ctx,p);}
+  },
   async 'paste-map-link'(ctx){
     const {r,item}=current(ctx);if(!r||!item)return;
     const value=await promptDialog('Paste Google Maps link',{placeholder:'https://maps.app.goo.gl/…',multiline:true,okLabel:'Import location'});

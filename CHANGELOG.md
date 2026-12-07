@@ -1,3 +1,10 @@
+## 0.7.1 (candidate)
+
+- Preserve numeric restaurant names from Google Maps and prioritize explicit selected coordinate queries over map viewports.
+- Distinguish selected coordinates from link-only imports; preserve map-link provenance.
+- Add direct user-confirmed coordinate entry without a secondary geocoder.
+- Add statewide Virginia address-point lookup and live checks for Petersburg and Chesterfield addresses.
+
 ## 0.7.0 (candidate)
 
 - Process map links before accompanying preview images.

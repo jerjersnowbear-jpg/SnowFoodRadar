@@ -504,10 +504,11 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     name=String(name||'').trim();address=String(address||'').trim();
     if(!name||name.length>160)throw Error('Enter the restaurant name');
     const a=sourceAddress(address),draft=r.mapDraft;
-    const sameAddress=address===String(draft?.address||'').trim()||!!(a&&sourceAddress(draft?.address)?.address.toLowerCase()===a.address.toLowerCase());
+    const da=sourceAddress(draft?.address);
+    const sameAddress=address===String(draft?.address||'').trim()||!!(a&&da&&a.query.toLowerCase()===da.query.toLowerCase()&&a.unit.toLowerCase()===da.unit.toLowerCase())||!!(draft?.precise&&!draft.address&&address===String(r.want?.address||'').trim()&&r.mapDraft?.name&&nameSimilarity(r.mapDraft.name,name)>=0.9);
     const usePoint=!!(draft?.precise&&validPlaceCoords(draft)&&sameAddress);
     if(!a&&!usePoint)throw Error('Enter the street address, city and state (ZIP optional), or share a selected map pin');
-    const updated={...r,manualDetails:true,singleVenue:r.singleVenue??s.review.length===1,userCorrected:true,addressAccepted:!!a,acceptedAt:Date.now(),originalAddress:r.originalAddress||r.want?.address||'',want:{...r.want,name,address:a?.address||address,city:a?.city||'',region:a?.region||'',country:a?.country||'',addressIncomplete:false},mapDraft:usePoint?draft:null,mapReturnAt:null,options:[],lookupDiagnostics:[],why:'Your restaurant details are saved'};
+    const updated={...r,manualDetails:true,singleVenue:r.singleVenue??s.review.length===1,userCorrected:true,addressAccepted:!!a,acceptedAt:Date.now(),originalAddress:r.originalAddress||r.want?.address||'',want:{...r.want,name,address:a?.address||address,city:a?.city||'',region:a?.region||'',country:a?.country||'',addressIncomplete:false},mapDraft:usePoint?draft:null,mapOrigin:r.mapOrigin||draft?.url||'',mapReturnAt:null,options:[],lookupDiagnostics:[],why:'Your restaurant details are saved'};
     const before=s.review;store.updateSource(sourceId,{review:before.map((x,j)=>j===idx?updated:x)});
     if(store.flush()===false){store.updateSource(sourceId,{review:before});throw Error('Could not save restaurant details');}
     if(usePoint){
@@ -524,7 +525,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const candidateName=rawName&&!sourceAddress(rawName)&&!/^[-+]?\d+(?:\.\d+)?\s*,/.test(rawName)&&rawName!=='Pinned place'?rawName:'';
     const name=candidateName||item.want?.name||'';
     const draft={name,address:a?.address||share.address||'',precise:!!parsed.precise&&validPlaceCoords(parsed),lat:parsed.precise?parsed.lat:null,lng:parsed.precise?parsed.lng:null,url:finalUrl};
-    const updated={...item,want:{...item.want,name,address:draft.precise?draft.address:a?.address||item.want?.address||'',city:a?.city||'',region:a?.region||'',country:a?.country||''},mapDraft:draft,mapReturnAt:null,manualDetails:true,singleVenue:item.singleVenue??s.review.length===1,options:[],addressAccepted:false,why:draft.precise?'Map location received. Confirm or edit its name and address.':'Map link received. Confirm restaurant details to look up coordinates.'};
+    const updated={...item,want:{...item.want,name,address:draft.address||item.want?.address||'',city:a?.city||'',region:a?.region||'',country:a?.country||''},mapDraft:draft,mapOrigin:finalUrl,mapReturnAt:null,manualDetails:true,singleVenue:item.singleVenue??s.review.length===1,options:[],addressAccepted:false,why:draft.precise?'Selected map coordinates received. Confirm the restaurant details.':'Google Maps shared a link without readable selected coordinates. Confirm details for independent address lookup.'};
     if(store.source(s.id)?.review?.[idx]!==item)return {ok:false,error:'Original review changed; open it again'};
     store.updateSource(s.id,{review:s.review.map((r,j)=>j===idx?updated:r)});
     if(store.flush()===false)throw Error('Could not save map return');
@@ -535,7 +536,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   async function handleMapShare(url, text) {
     let finalUrl = url;
     if (isShortLink(url)) {try{finalUrl=await resolve(url);}catch{}}
-    let parsed={};try{parsed=parseMapUrl(finalUrl)||{};}catch{}
+    let parsed={};try{if(['gmaps','applemaps'].includes(platformOf(finalUrl)))parsed=parseMapUrl(finalUrl)||{};}catch{}
     const share = parseMapShareText(text) || {};
     const target=pendingMapTarget();
     if(target)return stageMapReturn(target,parsed,share,finalUrl);

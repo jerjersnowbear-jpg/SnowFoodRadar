@@ -158,7 +158,7 @@ export function parseMapUrl(u) {
   }
   const q = p.searchParams.get('q') || p.searchParams.get('query') || p.searchParams.get('destination') || p.searchParams.get('daddr') || p.searchParams.get('address') || '';
   const ll = p.searchParams.get('ll') || p.searchParams.get('sll') || p.searchParams.get('coordinate') || '';
-  if (out.lat == null && (m = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/))) {
+  if (!out.precise && (m = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/))) {
     out.lat = num(m[1]); out.lng = num(m[2]); out.precise = true;
   } else if (q) {
     out.query = q.replace(/\+/g, ' ').trim();
@@ -179,7 +179,7 @@ export function parseMapShareText(text) {
     .filter(l=>l&&!/^(?:google maps|maps|shared via google maps|check out this place(?: on google maps)?)[.!:]?$/i.test(l));
   if(!lines.length)return null;
   const addressLine=lines.find(l=>/\b\d{1,6}\s+[^,\n]+,\s*[^,\n]+/.test(l))||'';
-  const nameLine=lines.find(l=>l!==addressLine&&!/^\d/.test(l)&&l.length<=160)||'';
+  const nameLine=lines.find(l=>l!==addressLine&&!/^[-+]?\d+(?:\.\d+)?\s*,\s*[-+]?\d/.test(l)&&l.length<=160)||'';
   const name=nameLine.replace(/^["“]|["”]$/g,'');
   return {name,address:addressLine||lines.find(l=>l!==nameLine&&/^\d/.test(l))||''};
 }
