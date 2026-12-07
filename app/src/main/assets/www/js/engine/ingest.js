@@ -175,10 +175,14 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       });
     }
 
-    // 3. Cover image: keep a local copy (social CDN links expire) and read its text.
+    // 3. Do not hold up a complete, explicit TikTok address for cover OCR or
+    // optional AI. Preserve the original link and the remote cover reference.
+    const earlyInput={caption:source.caption,sharedText:source.sharedText,location:source.location,author:source.author};
+    const early=source.platform==='tiktok'?analyzeText(earlyInput):null;
+    const fastTikTok=!!(early&&!early.recipe&&tiktokAddressEvidence(earlyInput,early).some(p=>sourceAddress(p.address))&&!source.mediaToken&&!source.transcript);
     let coverB64 = null;
     let coverMime = 'image/jpeg';
-    if (meta.thumb && native.available) {
+    if (meta.thumb && native.available && !fastTikTok) {
       const r = await native.http({ url: meta.thumb, as: 'base64', maxBytes: 2500000, timeoutMs: 15000, headers: { 'User-Agent': BROWSER_UA } });
       if (r && r.ok && r.body && !r.truncated) {
         coverB64 = r.body;
@@ -196,7 +200,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     let ocr = source.ocr || '';
     const transcript = String(source.transcript || '').slice(0, 30000);
     const evidenceText = [source.sharedText, transcript].filter(Boolean).join('\n');
-    const useAi = !transcript && hasAiKey() && store.settings.useAi;
+    const useAi = !fastTikTok && !transcript && hasAiKey() && store.settings.useAi;
     if (!useAi && native.available) {
       if (coverB64) {
         step(source, 'Reading text on the cover');
@@ -366,6 +370,8 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       if(source.platform==='tiktok'&&want.name&&want.address&&!ctx.recipe&&geo.search){
         let hits=[];
         try{hits=partialTikTokMatches(want,await geo.search([want.name,want.address,want.city,want.region].filter(Boolean).join(' '),{limit:10}));}catch{}
+        // Some directories index a street better than the combined venue query.
+        if(!hits.length)try{hits=partialTikTokMatches(want,await geo.search([want.address,want.city,want.region].filter(Boolean).join(' '),{limit:10}));}catch{}
         if(hits.length===1){
           const p=hits[0];
           return {review:{want:stripRefs({...want,address:p.address,city:p.city,region:p.region,country:p.country,addressIncomplete:false}),options:[],resolvedAddress:{...p,precision:'address',addressProvider:'Photon'},why:'Found a matching restaurant and completed the address. Confirm to save.'}};

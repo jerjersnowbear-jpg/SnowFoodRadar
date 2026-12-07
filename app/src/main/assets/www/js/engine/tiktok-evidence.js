@@ -6,6 +6,7 @@ const marker=/📍|📌|\b(?:address|addy|located at)\s*:/giu;
 const clean=s=>String(s||'').replace(/[\uFE0F]/g,'').replace(/^\s*(?:see more\s*)/i,'').replace(/^[\s,;:!]+|[\s,;:!]+$/g,'').trim();
 const validName=s=>s.length>=2&&s.length<=100&&/\p{L}/u.test(s)&&!streetRE.test(s)&&!/[#@]/.test(s)&&!/\b(?:restaurants|food spots|places to eat|best food|check out|address|located at)\b/i.test(s);
 const key=s=>normName(s).replace(/\s/g,'');
+function partialAddress(t){const street=t.match(streetRE);if(!street)return '';const zip=t.slice(street.index+street[0].length).match(/\b\d{5}(?:-\d{4})?\b/)?.[0];return [street[0].trim(),zip].filter(Boolean).join(', ');}
 function beforeAddress(text){
  let n=clean(text).replace(/[\p{Extended_Pictographic}\uFE0F]+/gu,'|');
  n=n.split(/[!?;\n|]/).filter(x=>x.trim()).at(-1)||'';
@@ -20,6 +21,8 @@ export function tiktokAddressEvidence({location='',caption='',sharedText=''},ana
  if(comma>0){
   const name=clean(tag.slice(0,comma)),tail=tag.slice(comma+1),a=sourceAddress(tail);
   if(validName(name)&&!lookupCity(name)&&a)return [{name,address:a.address,city:a.city,region:a.region,country:a.country,confidence:1,evidence:tag,tiktokAddress:true}];
+  const partial=partialAddress(tail);
+  if(validName(name)&&!lookupCity(name)&&partial)return [{name,address:partial,city:'',region:'',confidence:0.95,evidence:tag,tiktokAddress:true,addressIncomplete:true}];
  }
  const pairs=[];
  for(const raw of [...new Set([caption,sharedText].filter(Boolean))]){
@@ -36,7 +39,7 @@ export function tiktokAddressEvidence({location='',caption='',sharedText=''},ana
   if(!prefix&&known.length===1)name=known[0].name;
   if(!validName(name))continue;
   const a=sourceAddress(tail.slice(street.index));
-  const partial=street[0].trim();
+  const partial=partialAddress(tail.slice(street.index));
   // Never attach a street to a second explicit venue or a second street.
   if(streetRE.test(tail.slice(street.index+street[0].length)))continue;
   const strongOthers=(analysis.places||[]).filter(p=>p.address&&sourceAddress(p.address)&&a&&sourceAddress(p.address).query.toLowerCase()!==a.query.toLowerCase());
@@ -50,5 +53,5 @@ export function tiktokAddressEvidence({location='',caption='',sharedText=''},ana
 // only after name and house/street match. A candidate is never auto-pinned
 // using an inferred city or ZIP.
 export function partialTikTokMatches(want,places){
- return places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180&&!(p.lat===0&&p.lng===0)&&p.isFood&&nameSimilarity(want.name,p.name)>=0.9&&addressMatches(want.address,p)&&(!want.city||key(want.city)===key(p.city))&&(!want.region||stateAbbr(want.region).toUpperCase()===stateAbbr(p.region).toUpperCase())&&sourceAddress(p.address));
+ return places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180&&!(p.lat===0&&p.lng===0)&&p.isFood&&nameSimilarity(want.name,p.name)>=0.9&&addressMatches(want.address,p)&&(!want.city||key(want.city)===key(p.city))&&(!want.region||String(stateAbbr(want.region)||'').toUpperCase()===String(stateAbbr(p.region)||'').toUpperCase())&&sourceAddress(p.address));
 }
