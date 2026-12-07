@@ -53,3 +53,13 @@ test('map links and screenshots without video links do not display video playbac
   assert.doesNotMatch(html({store:f.store,state:{}},s,0),/Watch it again/);
  }
 });
+
+test('genuinely ambiguous TikTok branches show as simple choices before More options',()=>{
+ const f=fixture(),s={...f.s,review:[{want:{name:"Joe's Pizza",address:''},options:[
+ {name:"Joe's Pizza",address:'123 Main St, New York, NY 10001',isFood:true,score:.9,kind:'amenity:restaurant',reasons:[]},
+ {name:"Joe's Pizza",address:'456 Main St, New York, NY 10001',isFood:true,score:.9,kind:'amenity:restaurant',reasons:[]}
+ ]}]};
+ const h=html({store:f.store,state:{}},s,0);const [primary]=h.split('<details id="review-help"');
+ assert.match(primary,/Which location/);assert.match(primary,/123 Main St/);assert.match(primary,/456 Main St/);
+ assert.equal((primary.match(/data-act="choose-option"/g)||[]).length,2);
+});

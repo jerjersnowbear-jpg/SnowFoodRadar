@@ -28,4 +28,23 @@ if not bakery:
 assert bakery[0].get('match', {}).get('addressProvider'), 'Pin lacks provider provenance'
 assert bakery[0].get('sourceIds'), 'Pin lost its source link'
 print('Android native geocoder and manual save verified for Buttery Baking House')
+# These are full/partial caption regression cases from actual screenshots,
+# processed on Android with live provider responses (not mock coordinates).
+for name, street in [('Stanley’s','2601 Park Ave'),('Jean’s kitchen & bakery','32 Halifax St')]:
+    matches = [s for s in sources.values() if s.get('title') == 'TikTok caption regression: '+name]
+    assert len(matches) == 1, f'TikTok caption case missing: {name}'
+    source = matches[0]
+    assert source.get('status') == 'pinned', f'TikTok caption did not automatically pin {name}: {source.get("review")}'
+    assert any(places[pid].get('name','').casefold() == name.casefold() and places[pid].get('address','').startswith(street) for pid in source.get('placeIds', [])), f'TikTok caption pinned wrong venue/address: {name}'
+    print('Android TikTok caption-to-pin passed: '+name)
+# A real public TikTok link with a known explicit tagged address must not
+# require hunting for that address. A provider-confirmed coordinate ready
+# for a single save is acceptable if its precision is interpolated.
+tagged = [s for s in sources.values() if '7510251536283405610' in (s.get('url') or '')]
+assert len(tagged)==1, 'Live TikTok tagged-address share missing'
+s=tagged[0]
+def expected(p):
+    return p.get('address','').startswith('1001 H St NE') or p.get('address','').startswith('1001 H Street Northeast')
+assert any(expected(places[pid]) for pid in s.get('placeIds', [])) or any(r.get('resolvedAddress') and expected(r['resolvedAddress']) for r in s.get('review',[])), 'Live TikTok explicit tagged address was not resolved'
+print('Real TikTok tagged-address share resolved without manual address entry')
 print(f'Emulator state validated: {len(sources)} sources, {len(places)} places')

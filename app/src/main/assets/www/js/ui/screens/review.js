@@ -68,6 +68,7 @@ export function html(ctx, s, idx, extra=[],draft=null) {
   const tag=sourceAddress(s.location);
   const addr=sourceAddress(want.address)||(tag&&nameSimilarity(want.name,String(s.location||'').split(',')[0])>=0.9?tag:null);
   const opts=(r.options||[]).map((o,i)=>({...o,originalIndex:i})).filter(o=>o.kind==='address'||(o.isFood&&o.score>=0.55&&nameSimilarity(want.name,o.name)>=0.68&&!(o.reasons||[]).some(r=>/conflict|invalid coordinates/i.test(r))&&(!addr||exactSourceAddress(addr,o))));
+  const choices=s.platform==='tiktok'&&!r.savedDestination&&!r.addressAccepted&&!r.resolvedAddress&&!r.mapDraft?.precise&&opts.length>1?opts.slice(0,4):[];
   return `
   <div class="kicker">${s.review.length>1?'Place '+(idx+1)+' of '+s.review.length:'Want to go'}</div>
   <h2 style="margin:4px 0 12px">${r.savedDestination||r.addressAccepted?'Saved place':'Save a place'}</h2>
@@ -76,13 +77,14 @@ export function html(ctx, s, idx, extra=[],draft=null) {
   <label class="lbl" for="review-address">Address <span class="muted tiny">(if known)</span></label><textarea class="field selectable" id="review-address" rows="2" maxlength="500" style="min-height:64px" placeholder="Street, city, state">${esc(draft?.address??(addr?.address||want.address||''))}</textarea>
   <p class="small muted" style="margin:10px 0 14px">${r.savedDestination||r.addressAccepted?'Saved in your collection. Map location pending.':(r.mapDraft?.precise||r.resolvedAddress)?'Location found. Ready to save.':'We’ll find the map location for you.'}</p>
   <button class="btn primary block" data-act="save-review-details">${r.savedDestination||r.addressAccepted?'Save changes':'Save place'}</button>
+  ${choices.length?`<div style="margin-top:14px"><b>Which location?</b><div class="small muted">These locations match the video. Tap the correct one to save.</div>${choices.map(o=>`<button class="btn block" style="margin-top:8px;text-align:left;justify-content:flex-start" data-act="choose-option" data-src="opt" data-i="${o.originalIndex}"><span><b>${esc(o.name)}</b><span class="small muted" style="display:block">${esc(o.address||[o.city,o.region].filter(Boolean).join(', '))}</span></span></button>`).join('')}</div>`:''}
   <details id="review-help" ${draft?.expanded?'open':''} style="margin-top:16px;border-top:1px solid var(--line)"><summary style="padding:14px 0;cursor:pointer;font-weight:600">More options <span class="muted small">· location help</span></summary>
   <div class="small muted" style="margin-bottom:12px">${esc(r.why||'')}</div>
   <button class="btn block" data-act="paste-selected-coordinates">Paste coordinates</button>
   ${r.buildingOption?`<div class="card small" style="margin-bottom:10px"><b>Building location found</b><div class="selectable">${esc(r.buildingOption.buildingAddress)}</div><div class="small muted">The lettered unit was not verified. Keep your original address and use this approximate building location only if it is correct.</div><button class="btn primary block" style="margin-top:10px" data-act="confirm-base-building">Use approximate building pin</button></div>`:''}
   ${r.lookupDiagnostics?.length?`<div class="card small" style="margin-bottom:10px"><b>Address lookup results</b>${r.lookupDiagnostics.map(d=>`<div class="tiny muted">${esc(d.provider)}: ${esc(d.status)}</div>`).join('')}</div>`:''}
   <button class="btn block" data-act="review-retry-address" style="margin-bottom:10px">Recheck saved caption and address</button>
-  ${opts.map((o) => optionHtml(ctx, o, o.originalIndex, ref, 'opt')).join('')}
+  ${opts.filter(o=>!choices.includes(o)).map((o) => optionHtml(ctx, o, o.originalIndex, ref, 'opt')).join('')}
   ${extra.map((o, i) => optionHtml(ctx, o, i, ref, 'extra')).join('')}
 
   <div class="section">

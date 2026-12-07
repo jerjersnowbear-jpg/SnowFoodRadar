@@ -50,5 +50,5 @@ export function tiktokAddressEvidence({location='',caption='',sharedText=''},ana
 // only after name and house/street match. A candidate is never auto-pinned
 // using an inferred city or ZIP.
 export function partialTikTokMatches(want,places){
- return places.filter(p=>p.isFood&&nameSimilarity(want.name,p.name)>=0.9&&addressMatches(want.address,p)&&(!want.city||key(want.city)===key(p.city))&&(!want.region||stateAbbr(want.region).toUpperCase()===stateAbbr(p.region).toUpperCase())&&sourceAddress(p.address));
+ return places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180&&!(p.lat===0&&p.lng===0)&&p.isFood&&nameSimilarity(want.name,p.name)>=0.9&&addressMatches(want.address,p)&&(!want.city||key(want.city)===key(p.city))&&(!want.region||stateAbbr(want.region).toUpperCase()===stateAbbr(p.region).toUpperCase())&&sourceAddress(p.address));
 }

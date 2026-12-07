@@ -388,6 +388,11 @@ window.SnowApp = {
     fitAll: () => ctx.mapView?.fit(store.db.places),
     // Exercised through the debug-only native evaluation bridge on a disposable
     // emulator. Uses the same native HTTP and review methods as actual users.
+    // Captions from user-reported failures; disposable debug emulator only.
+    async verifyTikTokCaption(name,caption){
+      const source=store.addSource({platform:'tiktok',status:'review',caption,title:'TikTok caption regression: '+name});
+      await ingest.retry(source.id,{caption});
+    },
     async verifyManualAddress(name,address){
       const source=store.addSource({platform:'manual',status:'review',caption:address,review:[{want:{name,address},options:[],why:'Android live address regression'}]});
       ctx.openReview(source.id,0);
