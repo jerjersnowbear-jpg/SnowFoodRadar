@@ -90,7 +90,7 @@ function render() {
 }
 
 function renderBadge() {
-  const n = store.db.sources.filter((s) => s.status === 'review').length;
+  const n = store.db.sources.filter(s=>s.status==='review'&&s.review?.some(r=>!r.savedDestination&&!r.addressAccepted)).length;
   const b = $('#inbox-badge');
   b.textContent = n;
   b.classList.toggle('hidden', !n);
@@ -146,7 +146,7 @@ function renderMapOverlay() {
   const show=visible.length>0&&!state.picking;
   preview.classList.toggle('hidden',!show);preview.classList.toggle('collapsed',state.mapPreviewCollapsed);
   $('#view-map').classList.toggle('has-previews',show&&!state.mapPreviewCollapsed);
-  preview.querySelector('[data-act=toggle-map-preview]').textContent=state.mapPreviewCollapsed?'Show':'Hide';
+  const previewToggle=preview.querySelector('[data-act=toggle-map-preview]');previewToggle.textContent=state.mapPreviewCollapsed?'Show':'Hide';previewToggle.setAttribute('aria-expanded',String(!state.mapPreviewCollapsed));
   const markup=show?mapPreviewMarkup(ctx,visible):'';
   if(markup!==previewSig){previewSig=markup;const left=track.scrollLeft;track.innerHTML=markup;track.scrollLeft=left;}
   const empty = $('#map-empty');
@@ -334,6 +334,7 @@ document.addEventListener('click', async (ev) => {
     case 'filter-list': state.filter = { ...state.filter, list: state.filter.list === el.dataset.v ? null : el.dataset.v, cuisine: null }; refreshMap(); fitVisible(); return;
     case 'open-place': $('#search-results').classList.add('hidden'); ctx.openPlace(el.dataset.id); return;
     case 'open-review': ctx.openReview(el.dataset.id, +(el.dataset.i || 0)); return;
+    case 'close-sheet': closeSheet();return;
     case 'toggle-map-preview': state.mapPreviewCollapsed=!state.mapPreviewCollapsed;renderMapOverlay();return;
     case 'go-inbox': state.savedMode='activity';go('inbox'); setTimeout(() => $('#add-url')?.focus(), 80); return;
     case 'load-samples': { const n = loadSamples(store); toast(`Added ${n} sample spots`); refreshMap(); setTimeout(() => ctx.mapView?.fit(store.db.places), 300); return; }
@@ -424,6 +425,29 @@ window.SnowApp = {
       if(!help||help.open||visibleActions.length!==1||visibleActions[0].dataset.act!=='save-review-details')throw Error('Review is not streamlined');
       visibleActions[0].click();
       if(document.querySelector('#sheet').classList.contains('show'))throw Error('Save did not close review');
+    },
+    verifySignatureUi(){
+      const assert=(condition,message)=>{if(!condition)throw Error(message);};
+      go('inbox');state.savedMode='collection';renderTab();
+      assert(!!$('#collection-results .signature-place'),'Collection cards missing');
+      const initial=store.db.places.length;
+      $('[data-act=collection-layout][data-v=list]').click();
+      assert(!!$('#collection-results .signature-collection.list'),'List switch failed');
+      $('[data-act=collection-layout][data-v=gallery]').click();
+      assert(!!$('#collection-results .signature-collection.gallery'),'Gallery switch failed');
+      const search=$('#collection-search');search.value='__no_place_matches__';search.dispatchEvent(new Event('input'));
+      assert(!$('#collection-results .signature-place'),'Collection search failed');
+      search.value='';search.dispatchEvent(new Event('input'));
+      assert($('#collection-results').querySelectorAll('.signature-place').length===initial,'Collection count changed');
+      go('map');assert(!$('#map-preview').classList.contains('hidden'),'Map preview missing');
+      $('[data-act=toggle-map-preview]').click();assert($('#map-preview').classList.contains('collapsed'),'Map preview collapse failed');
+      $('[data-act=toggle-map-preview]').click();assert(!$('#map-preview').classList.contains('collapsed'),'Map preview restore failed');
+      ctx.openPlace(store.db.places[0].id);assert(!!$('#sheet-foot [data-act=directions]'),'Sticky directions missing');
+      closeSheet();go('you');assert(!!$('.passport-hero')&&!!$('.signature-list-grid'),'Passport design missing');
+      $('[data-act=appearance][data-v=light]').click();applyAppearance();assert(document.documentElement.dataset.appearance==='light','Light appearance failed');
+      renderTab();$('[data-act=appearance][data-v=dark]').click();applyAppearance();assert(document.documentElement.dataset.appearance==='dark','Dark appearance failed');
+      assert(store.db.places.length===initial,'UI altered saved places');
+      console.info('SIGNATURE_UI_CHECKS_PASSED');
     },
     summary: () => JSON.stringify(store.db.sources.map((s) => ({ url: s.url, status: s.status, caption: (s.caption || '').slice(0, 80), places: s.placeIds.map((id) => store.place(id)?.name) }))),
   },

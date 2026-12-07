@@ -32,6 +32,7 @@ export function renderYou(ctx) {
   const signins = ctx.native.signinStatus();
   const info = ctx.native.info();
 
+  const advancedOpen=!!$('#view-you .signature-details')?.open;
   $('#view-you').innerHTML = `
     <div class="passport-hero"><div class="row">${brandMark()}<div><div class="kicker">SnowFood Radar</div><div class="small muted">Your food passport</div></div></div>
     <h1 style="margin-top:4px">${db.places.length} ${db.places.length === 1 ? 'spot' : 'spots'} on your radar</h1>
@@ -66,7 +67,7 @@ export function renderYou(ctx) {
 
     <div class="section" id="settings"><div class="kicker">Settings</div>
       <div class="card" style="margin-top:10px"><div class="setting"><div class="grow"><b>App appearance</b><span>Choose your preferred look.</span></div><div class="seg" style="width:160px"><button class="${s.appearance!=='light'?'on':''}" data-act="appearance" data-v="dark">Dark</button><button class="${s.appearance==='light'?'on':''}" data-act="appearance" data-v="light">Light</button></div></div></div>
-      <details class="signature-details"><summary>Advanced video reading and map settings</summary><div class="card" style="margin-top:10px">
+      <details class="signature-details" ${advancedOpen?'open':''}><summary>Advanced video reading and map settings</summary><div class="card" style="margin-top:10px">
         <h3>✨ AI that watches your videos</h3>
         <p class="small muted" style="margin:6px 0 10px">Optional. With a free Google Gemini key, SnowFood Radar reads captions and cover images with AI, and for videos you share as files it watches the clip and listens to the voiceover. Without a key, the free reader uses captions and on-screen text on your phone.</p>
         <div class="row">${key ? `<span class="chip on">Key saved ••••${esc(key.slice(-4))}</span><button class="btn small" data-act="ai-test">Test</button><button class="btn small danger" data-act="ai-remove">Remove</button>` : `<button class="btn small primary" data-act="ai-key">Add Gemini key</button><button class="btn small ghost" data-act="ai-help">How to get one</button>`}</div>

@@ -6,7 +6,7 @@ import { PLATFORMS } from '../../engine/links.js';
 import { placeCuisineLabel } from '../../store.js';
 import { fmtDist } from '../spatial.js';
 import { directionsUrl } from '../exports.js';
-import { cuisineIcon } from '../signature.js';
+import { cuisineIcon, platformGlyph } from '../signature.js';
 
 export function openPlace(ctx, id, { fly = true } = {}) {
   const p = ctx.store.place(id);
@@ -27,7 +27,9 @@ export function refreshPlaceSheet(ctx) {
   const notes = body.querySelector('#place-notes');
   if (notes && document.activeElement === notes) return; // don't clobber typing
   const top = body.scrollTop;
+  const expanded=!!body.querySelector('.signature-details')?.open;
   updateSheet(html(ctx, p));
+  if(expanded)body.querySelector('.signature-details').open=true;
   body.scrollTop = top;
   wire(ctx);
 }
@@ -39,7 +41,7 @@ function wire(ctx) {
 
 function platBadge(s) {
   const pl = PLATFORMS[s.platform] || PLATFORMS.web;
-  return `<span class="plat"><i style="background:${pl.color}"></i>${esc(pl.label)}</span>`;
+  return `<span class="plat">${platformGlyph(s.platform)}${esc(pl.label)}</span>`;
 }
 
 function profileFoot(p){return `<button class="btn primary block" data-act="directions">${icon('nav')} Directions</button>`;}
@@ -67,8 +69,7 @@ function html(ctx, p) {
     <button class="want ${!been ? 'on' : ''}" data-act="set-status" data-v="want">Want to go</button>
     <button class="been ${been ? 'on' : ''}" data-act="set-status" data-v="been">Been here</button>
   </div>
-  <div class="actions">
-    <button data-act="set-status" data-v="${been?'want':'been'}">${icon(been?'bookmark':'check')}${been?'Want to go':'Visited'}</button>
+  <div class="actions signature-profile-actions">
     <button data-act="watch" ${watchable.length ? '' : 'disabled style="opacity:.4"'}>${icon('play')}Watch</button>
     <button data-act="share-place">${icon('share')}Share</button>
     <button data-act="edit-place">${icon('edit')}Edit</button>

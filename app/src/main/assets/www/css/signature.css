@@ -79,3 +79,18 @@
 @media(max-width:350px){.signature-collection.gallery{grid-template-columns:1fr}.map-preview{left:8px;right:64px}.signature-milestones{grid-template-columns:1fr}}
 @media(max-height:520px){.map-preview{bottom:18px}.map-preview-track .signature-place{max-height:90px;min-height:82px}.map-preview-track .signature-card-foot{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.signature-progress i{width:100%}}
+
+/* Loading, accessibility, small-screen refinement */
+.collection-search{margin:4px 0 12px}.plat svg{width:15px;height:15px}
+.swipe-action{display:none;margin-top:8px}.swipe-revealed .swipe-action{display:inline-flex}
+.swipe-review{touch-action:pan-y}
+.signature-profile-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sheet button.grab{width:100%;min-height:32px}
+.signature-cover:has(.signature-photo:not(.image-ready):not(.image-failed))::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 15%,var(--wash) 45%,transparent 75%);animation:cover-shimmer 1.6s linear infinite;pointer-events:none}
+@keyframes cover-shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.signature-photo.image-ready{animation:cover-reveal .2s ease-out}
+@keyframes cover-reveal{from{opacity:.65}to{opacity:1}}
+.btn:focus-visible,.signature-place:focus-visible{outline-offset:2px}
+.dialog .btns{flex-wrap:wrap}.dialog .btns .btn{min-width:80px}
+@media(max-width:380px){.layout-switch{width:122px}.layout-switch button{padding:4px}.section-h h2{font-size:19px}.signature-place-info{padding:9px}.signature-place-info strong{font-size:16px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

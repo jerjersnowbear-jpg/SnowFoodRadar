@@ -34,6 +34,13 @@ export function placeCard(ctx,p,compact=false){
  (p.dishes?.[0]?'<span class="signature-dish">'+esc(p.dishes[0].name)+'</span>':'')+
  '<span class="signature-card-foot"><span>'+icon(p.status==='been'?'check':'bookmark')+' '+(p.status==='been'?'Visited':'Want to go')+'</span>'+(d!=null?'<span>'+esc(fmtDist(d,ctx.store.settings.units))+'</span>':'')+'</span></div></button>';
 }
+export function collectionFilter(places,query){
+ const tokens=String(query||'').trim().toLowerCase().split(/\s+/).filter(Boolean);
+ return places.filter(p=>{const hay=[p.name,p.city,p.address,cuisineById(p.cuisine)?.label,p.cuisineText,...(p.dishes||[]).map(d=>d.name)].join(' ').toLowerCase();return tokens.every(t=>hay.includes(t));});
+}
+export function platformGlyph(platform){
+ return icon(({tiktok:'play',instagram:'photo',facebook:'share',youtube:'play',gmaps:'map',applemaps:'map',media:'photo',manual:'edit'})[platform]||'share');
+}
 export function collectionMarkup(ctx,places,layout='gallery'){
  if(!places.length)return '<div class="signature-empty">'+brandMark()+'<h3>Your next favorite starts here</h3><p class="muted">Share a food video to start your collection.</p></div>';
  return '<div class="signature-collection '+(layout==='list'?'list':'gallery')+'">'+places.map(p=>placeCard(ctx,p,layout==='list')).join('')+'</div>';
@@ -54,6 +61,6 @@ export function wireSignature(){
  document.addEventListener('load',e=>{if(e.target?.matches?.('img.signature-photo'))e.target.classList.add('image-ready');},true);
  let start=null;
  document.addEventListener('touchstart',e=>{const card=e.target.closest('.swipe-review');if(card&&e.touches.length===1)start={card,x:e.touches[0].clientX,y:e.touches[0].clientY};else start=null;},{passive:true});
- document.addEventListener('touchend',e=>{if(!start)return;const t=e.changedTouches[0],s=start;start=null;if(t&&swipeIntent(t.clientX-s.x,t.clientY-s.y)){s.card.classList.add('swipe-revealed');s.card.querySelector('[data-act="open-review"]')?.focus({preventScroll:true});}},{passive:true});
+ document.addEventListener('touchend',e=>{if(!start)return;const t=e.changedTouches[0],s=start;start=null;if(t&&swipeIntent(t.clientX-s.x,t.clientY-s.y)){s.card.classList.add('swipe-revealed');(s.card.querySelector('[data-act="quick-save-review"]')||s.card.querySelector('[data-act="open-review"]'))?.focus({preventScroll:true});}},{passive:true});
  document.addEventListener('touchcancel',()=>{start=null;},{passive:true});
 }

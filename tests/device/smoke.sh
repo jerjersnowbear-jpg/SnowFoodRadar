@@ -68,9 +68,14 @@ ui "document.querySelector('[data-act=appearance][data-v=light]').click()" 2; sh
 ui "SnowApp.debug.go('inbox')" 2; shot 10-light-inbox
 ui "SnowApp.debug.go('you')" 2
 ui "document.querySelector('[data-act=appearance][data-v=dark]').click()" 2
+ui "SnowApp.debug.verifySignatureUi()" 3
+ui "SnowApp.debug.go('inbox')" 2; shot 11-signature-collection
+ui "document.querySelector('[data-act=collection-layout][data-v=list]').click()" 2; shot 12-signature-list
+ui "document.querySelector('[data-act=collection-layout][data-v=gallery]').click()" 2
 
 data > "$OUT/data.json"
 adb logcat -d > "$OUT/logcat-full.txt"
+if ! grep -q SIGNATURE_UI_CHECKS_PASSED "$OUT/logcat-full.txt"; then echo "Signature interface validation failed"; exit 1; fi
 grep -E "SnowFoodRadar|AndroidRuntime|FATAL|chromium" "$OUT/logcat-full.txt" > "$OUT/logcat.txt" || true
 if adb shell pidof "$PKG" > /dev/null; then echo "App still running: yes" | tee "$OUT/alive.txt"; else echo "App still running: NO (crash?)" | tee "$OUT/alive.txt"; fi
 
