@@ -359,6 +359,7 @@ window.SnowApp = {
       const r = await ingest.handleShare({ text: msg.text, subject: msg.subject, media: msg.media || [] });
       if (r.kind === 'map') {
         if (r.ok) { toast(r.fixed ? 'Fixed with your map link' : 'Pinned from your map link'); go('map'); ctx.openPlace(r.placeId); }
+        else if(r.savedPending){go('inbox');toast('Saved. Finding its map location.');}
         else if(r.reviewReady){go('inbox');ctx.openReview(r.sourceId,r.reviewIndex||0);toast('Confirm restaurant details');}
         else { toast(r.error); if(String(r.error||'').includes('review the candidates')) go('inbox'); }
       } else {
@@ -405,7 +406,7 @@ window.SnowApp = {
     },
     summary: () => JSON.stringify(store.db.sources.map((s) => ({ url: s.url, status: s.status, caption: (s.caption || '').slice(0, 80), places: s.placeIds.map((id) => store.place(id)?.name) }))),
   },
-  onResume() { getLoc({ prompt: false }); ingest.resumePending(); },
+  onResume() { getLoc({ prompt: false }); ingest.resumePending(); recoverWhenIdle(); },
 };
 
 // ---------- start ----------
@@ -415,3 +416,9 @@ render();
 native.ready();
 ingest.resumePending();
 getLoc({ prompt: false }).then(() => syncAlerts());
+
+// Resume existing saved destinations without requiring the user to reopen each card.
+function recoverWhenIdle(){if(!document.hidden&&!sheetOpen()&&!ingest.busy)ingest.recoverSaved().catch(console.error);}
+setTimeout(recoverWhenIdle,1500);
+setInterval(recoverWhenIdle,30000);
+window.addEventListener('online',recoverWhenIdle);
