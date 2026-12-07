@@ -100,7 +100,7 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
       if(!hits.length||hits.some(p=>haversine(p,hits[0])>100))return null;
       return hits[0];
     };
-    const finish=(p,provider,precision)=>{const zip=String(p.address||'').match(/\b\d{5}(?:-\d{4})?\b/g)?.at(-1)?.slice(0,5);return {...p,osm:'',address:a.zip?a.address:a.address+' '+zip,kind:'address',addressProvider:provider,precision,isFood:false};};
+    const finish=(p,provider,precision)=>{const zip=String(p.address||'').match(/\b\d{5}(?:-\d{4})?\b/g)?.at(-1)?.slice(0,5);return {...p,osm:'',address:a.zip||!zip?a.address:a.address+' '+zip,kind:'address',addressProvider:provider,precision,isFood:false};};
     const getJson=async (url,provider)=>{
       const now=Date.now(),wait=Math.max(0,nextSlot-now);nextSlot=Math.max(now,nextSlot)+spacingMs;if(wait)await sleep(wait);
       const r=await http({url,headers:{'User-Agent':APP_UA,Accept:'application/json'},timeoutMs:15000});
