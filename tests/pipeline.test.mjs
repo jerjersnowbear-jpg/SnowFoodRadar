@@ -227,12 +227,15 @@ test('AI reads a multi-restaurant post and proposes both for confirmation', { ti
 });
 
 test('AI rate limit falls back to the free reader', { timeout: 20000 }, async () => {
-  const { store, ingest, idle } = setupAi({ geminiStatus: 429 });
-  await ingest.handleShare({ text: 'https://vm.tiktok.com/ZMabc/' });
+  // Use an unstructured caption that still takes the optional AI path.
+  // Explicit tagged addresses now deliberately skip AI to save time.
+  const { store, ingest, idle, calls } = setupAi({ geminiStatus: 429 });
+  await ingest.handleShare({ text: 'https://www.tiktok.com/@tacoqueen/video/7322222222222222222' });
   await idle();
   const s = store.db.sources[0];
   assert.equal(s.status, 'pinned');
   assert.equal(s.analysis.by, 'free');
+  assert.ok(calls.length>0, 'rate-limited AI was actually called');
   assert.ok(s.notes.some((n) => /rate limit/i.test(n)));
 });
 
