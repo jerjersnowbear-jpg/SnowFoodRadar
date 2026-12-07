@@ -49,3 +49,9 @@ test('multiple pin markers never become one invented venue/address pair',()=>{
  const caption='Cafe One 📍 12 Main St, Richmond, VA 23220 Cafe Two 📍 14 Main St, Richmond, VA 23220';
  assert.deepEqual(tiktokAddressEvidence({caption},analyzeText({caption})),[]);
 });
+
+test('introductory food description is not part of restaurant name',()=>{
+ const caption='Trying Half Smoke in Washington DC At Ben’s Chili Bowl\nAddress: 1213 U St NW, Washington, DC 20009';
+ const p=tiktokAddressEvidence({caption},analyzeText({caption}))[0];
+ assert.equal(p.name,'Ben’s Chili Bowl');
+});

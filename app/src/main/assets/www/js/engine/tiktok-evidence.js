@@ -1,5 +1,6 @@
 // Preserve the relationship between a named venue and its own address.
 import {sourceAddress,nameSimilarity,normName,addressMatches,stateAbbr} from './match.js';
+import {lookupCity} from '../data/cities.js';
 const streetRE=/\b\d{1,6}[a-z]?\s+[\p{L}\p{N}.'’ -]{1,80}?\s(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|court|ct|place|pl|circle|cir|highway|hwy|parkway|pkwy|way|pike|trail|marketplace|square|plaza|row|loop|terrace|ter|crossing|commons|center|mall)\b\.?(?:\s+(?:NW|NE|SW|SE|N|S|E|W)\b)?/iu;
 const marker=/📍|📌|\b(?:address|addy|located at)\s*:/giu;
 const clean=s=>String(s||'').replace(/[\uFE0F]/g,'').replace(/^\s*(?:see more\s*)/i,'').replace(/^[\s,;:!]+|[\s,;:!]+$/g,'').trim();
@@ -8,7 +9,7 @@ const key=s=>normName(s).replace(/\s/g,'');
 function beforeAddress(text){
  let n=clean(text).replace(/[\p{Extended_Pictographic}\uFE0F]+/gu,'|');
  n=n.split(/[!?;\n|]/).filter(x=>x.trim()).at(-1)||'';
- n=n.replace(/^.*\b(?:check out|checked out|stopped by|went to|visited|trying|tried|ate at|eating at|we love)\s+/i,'').trim();
+ n=n.replace(/^.*\b(?:check out|checked out|stopped by|went to|visited|trying|tried|ate at|eating at|we love|at)\s+/i,'').trim();
  return clean(n.replace(/^[,.:]+|[,.:]+$/g,''));
 }
 export function tiktokAddressEvidence({location='',caption='',sharedText=''},analysis){
@@ -18,7 +19,7 @@ export function tiktokAddressEvidence({location='',caption='',sharedText=''},ana
  const comma=tag.indexOf(',');
  if(comma>0){
   const name=clean(tag.slice(0,comma)),tail=tag.slice(comma+1),a=sourceAddress(tail);
-  if(validName(name)&&a)return [{name,address:a.address,city:a.city,region:a.region,country:a.country,confidence:1,evidence:tag,tiktokAddress:true}];
+  if(validName(name)&&!lookupCity(name)&&a)return [{name,address:a.address,city:a.city,region:a.region,country:a.country,confidence:1,evidence:tag,tiktokAddress:true}];
  }
  const pairs=[];
  for(const raw of [...new Set([caption,sharedText].filter(Boolean))]){
