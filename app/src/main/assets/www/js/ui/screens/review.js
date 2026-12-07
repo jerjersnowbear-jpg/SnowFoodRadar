@@ -63,6 +63,7 @@ export function html(ctx, s, idx, extra=[],draft=null) {
   const ref = refPoint(ctx, want);
   const pl = PLATFORMS[s.platform] || PLATFORMS.web;
   const thumb = safeImg(s.thumb);
+  const watchable=/^https?:\/\//i.test(s.url||'')&&!['gmaps','applemaps','manual','media'].includes(s.platform);
   const evidence = want.evidence || s.caption || s.hint || s.ocr || '';
   const tag=sourceAddress(s.location);
   const addr=sourceAddress(want.address)||(tag&&nameSimilarity(want.name,String(s.location||'').split(',')[0])>=0.9?tag:null);
@@ -70,7 +71,7 @@ export function html(ctx, s, idx, extra=[],draft=null) {
   return `
   <div class="kicker">${s.review.length>1?'Place '+(idx+1)+' of '+s.review.length:'Want to go'}</div>
   <h2 style="margin:4px 0 12px">${r.savedDestination||r.addressAccepted?'Saved place':'Save a place'}</h2>
-  <div class="row" style="gap:12px;margin-bottom:12px"><div class="src" style="padding:0;border:0"><div class="thumb">${thumb?`<img src="${esc(thumb)}" alt="">`:'🍴'}</div></div><div class="grow"><b>${esc(want.name||'New restaurant')}</b><div class="small muted">${esc([pl.label,s.author].filter(Boolean).join(' · '))}</div></div></div>
+  <div class="row" style="gap:12px;margin-bottom:12px"><div class="src" style="padding:0;border:0"><div class="thumb">${thumb?`<img src="${esc(thumb)}" alt="">`:'🍴'}</div></div><div class="grow"><b>${esc(want.name||'New restaurant')}</b><div class="small muted">${esc([pl.label,s.author].filter(Boolean).join(' · '))}</div>${watchable?`<button class="btn small ghost" style="margin-top:4px;padding:5px 0;min-height:36px;border:0;justify-content:flex-start" data-act="open-url" data-url="${esc(s.url)}">${icon('play')} Watch it again</button>`:''}</div></div>
   <label class="lbl" for="review-name">Restaurant name</label><input class="field selectable" id="review-name" value="${esc(draft?.name??want.name??'')}" placeholder="Restaurant name" maxlength="160">
   <label class="lbl" for="review-address">Address <span class="muted tiny">(if known)</span></label><textarea class="field selectable" id="review-address" rows="2" maxlength="500" style="min-height:64px" placeholder="Street, city, state">${esc(draft?.address??(addr?.address||want.address||''))}</textarea>
   <p class="small muted" style="margin:10px 0 14px">${r.savedDestination||r.addressAccepted?'Saved in your collection. Map location pending.':r.mapDraft?.precise?'Map location ready.':'We’ll find the map location for you.'}</p>

@@ -36,3 +36,20 @@ test('expanded recovery preserves draft and escapes text',()=>{
  const f=fixture();const h=html({store:f.store,state:{}},f.s,0,[],{name:'New <Cafe>',address:'Partial & address',expanded:true});
  assert.match(h,/New &lt;Cafe&gt;/);assert.match(h,/Partial &amp; address/);assert.match(h,/id="review-help" open/);
 });
+
+test('original video is directly accessible without expanding recovery options',()=>{
+ const f=fixture();const url='https://www.tiktok.com/@creator/video/123456789';
+ const h=html({store:f.store,state:{}},{...f.s,url},0);
+ const [primary]=h.split('<details id="review-help"');
+ assert.equal((primary.match(/<button /g)||[]).length,2);
+ assert.equal((primary.match(/class="btn primary block"/g)||[]).length,1);
+ assert.match(primary,/data-act="open-url" data-url="https:\/\/www\.tiktok\.com\/@creator\/video\/123456789"/);
+ assert.match(primary,/Watch it again/);
+ assert.match(primary,/Save place/);
+});
+test('map links and screenshots without video links do not display video playback',()=>{
+ const f=fixture();
+ for(const s of [{...f.s,platform:'gmaps',url:'https://maps.google.com/'},{...f.s,platform:'media',url:''},{...f.s,url:'javascript:alert(1)'}]){
+  assert.doesNotMatch(html({store:f.store,state:{}},s,0),/Watch it again/);
+ }
+});

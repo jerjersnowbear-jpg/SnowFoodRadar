@@ -1,3 +1,8 @@
+## 0.7.5 (candidate)
+
+- Restore Watch it again as a lightweight secondary action beside the source thumbnail in the simplified review. Open the original post directly without expanding location help or resetting the review.
+- Keep Save place as the sole primary action; hide playback for map-only and media-only sources with no original video link.
+
 ## 0.7.4 (candidate)
 
 - One Save place action, two editable fields, collapsed recovery options.
