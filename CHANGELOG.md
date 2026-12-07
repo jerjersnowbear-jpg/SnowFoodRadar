@@ -1,3 +1,10 @@
+## 0.6.8 (candidate)
+
+- Editable restaurant name and address for every review, including unreadable screenshots.
+- Address-only search uses the independent geocoder rather than business name search.
+- Persist Google Maps return target through process restarts and stage returned details before pinning.
+- Never accept guessed viewport pins; allow a confirmed selected coordinate or validated street address.
+
 ## 0.6.7 (candidate)
 
 - Edit extracted or accepted addresses from the review screen, save and immediately recheck coordinates.

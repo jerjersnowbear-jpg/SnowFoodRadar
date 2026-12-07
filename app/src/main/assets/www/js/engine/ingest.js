@@ -19,7 +19,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   const addressResolving=new Set();
   // When the user taps "Find it in Google Maps" on a review, the next shared map
   // link fixes that review instead of creating a new pin.
-  let mapFixTarget = null;
+  const MAP_RETURN_TTL=30*60*1000;
 
   const emit = (e) => { for (const l of listeners) { try { l(e); } catch (err) { console.error(err); } } };
 
@@ -265,7 +265,8 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const reviews = [];
     const pinned = [];
     const wants = analysis.places.slice(0, 6);
-    for (const want of wants) {
+    const manual=(fresh.acceptedAddressCarry||[]).filter(r=>r.manualDetails);
+    for (const want of (manual.length===1&&manual[0].singleVenue&&wants.length===1?[]:wants)) {
       want.dishes = want.dishes && want.dishes.length ? want.dishes : (wants.length === 1 ? analysis.dishes || [] : []);
       want.cuisine = want.cuisine || analysis.cuisine;
       try {
@@ -302,7 +303,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     }
     for(const old of (fresh.acceptedAddressCarry||[])){
       const key=sourceAddress(old.want?.address)?.query.toLowerCase();
-      if(!key)continue;
+      if(!key){if(old.manualDetails||old.mapDraft)keepReviews.unshift(old);continue;}
       const already=pinned.some(id=>{const p=store.place(id);return p&&sourceAddress(p.address)?.query.toLowerCase()===key&&nameSimilarity(p.name,old.want.name)>=0.9;});
       if(already)continue;
       const n=keepReviews.findIndex(r=>sourceAddress(r.want?.address)?.query.toLowerCase()===key&&nameSimilarity(r.want.name,old.want.name)>=0.9);
@@ -461,7 +462,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const s = store.source(sourceId);
     if (!s || activeId === sourceId) return false;
     // Preserve accepted destinations while reprocessing the remaining caption.
-    const accepted=s.review.filter(r=>r.addressAccepted);
+    const accepted=s.review.filter(r=>r.addressAccepted||r.manualDetails||r.mapDraft);
     store.updateSource(sourceId, { acceptedAddressCarry:accepted,
       transcript: transcript != null ? String(transcript).slice(0,30000) : s.transcript,
       hint: hint != null ? hint : s.hint,
@@ -474,14 +475,65 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     return true;
   }
 
-  function setMapFixTarget(target) { mapFixTarget = target; }
+  function setMapFixTarget(target) {
+    const src=target&&store.source(target.sourceId);
+    if(target&&(!src?.review?.[target.reviewIndex]||src.status!=='review'))return false;
+    for(const s of store.db.sources){
+      const next=(s.review||[]).map(r=>r.mapReturnAt?{...r,mapReturnAt:null}:r);
+      if(next.some((r,j)=>r!==s.review[j]))store.updateSource(s.id,{review:next});
+    }
+    if(src)store.updateSource(src.id,{review:src.review.map((r,j)=>j===target.reviewIndex?{...r,mapReturnAt:Date.now()}:r)});
+    return store.flush()!==false;
+  }
+  function pendingMapTarget(){
+    for(const s of store.db.sources){
+      if(s.status!=='review')continue;
+      const idx=(s.review||[]).findIndex(r=>r.mapReturnAt&&Date.now()-r.mapReturnAt<MAP_RETURN_TTL);
+      if(idx>=0)return {s,idx,item:s.review[idx]};
+    }
+    return null;
+  }
+  function editReviewDetails(sourceId,idx,{name,address}={}){
+    const s=store.source(sourceId),r=s?.review?.[idx];
+    if(!r||s.status!=='review'||activeId===sourceId)throw Error('Review is no longer available');
+    name=String(name||'').trim();address=String(address||'').trim();
+    if(!name||name.length>160)throw Error('Enter the restaurant name');
+    const a=sourceAddress(address),draft=r.mapDraft;
+    const sameAddress=address===String(draft?.address||'').trim()||!!(a&&sourceAddress(draft?.address)?.address.toLowerCase()===a.address.toLowerCase());
+    const usePoint=!!(draft?.precise&&validPlaceCoords(draft)&&sameAddress);
+    if(!a&&!usePoint)throw Error('Enter a complete street address, city, state and ZIP, or share a selected map pin');
+    const updated={...r,manualDetails:true,singleVenue:r.singleVenue??s.review.length===1,userCorrected:true,addressAccepted:!!a,acceptedAt:Date.now(),originalAddress:r.originalAddress||r.want?.address||'',want:{...r.want,name,address:a?.address||address,city:a?.city||'',region:a?.region||'',country:a?.country||'',addressIncomplete:false},mapDraft:usePoint?draft:null,mapReturnAt:null,options:[],lookupDiagnostics:[],why:'Your restaurant details are saved'};
+    const before=s.review;store.updateSource(sourceId,{review:before.map((x,j)=>j===idx?updated:x)});
+    if(store.flush()===false){store.updateSource(sourceId,{review:before});throw Error('Could not save restaurant details');}
+    if(usePoint){
+      const p=choose(sourceId,idx,{...draft,name,address:updated.want.address,city:updated.want.city,region:updated.want.region,country:updated.want.country,kind:'maps-link',isFood:true,osm:'',by:'maps-link-confirmed'});
+      if(store.flush()===false)throw Error('Pin could not be saved');
+      return {place:p};
+    }
+    return {review:updated};
+  }
+  function stageMapReturn(target,parsed,share,finalUrl){
+    const {s,idx,item}=target;
+    const a=sourceAddress(share.address)||sourceAddress(parsed.query)||sourceAddress(parsed.name);
+    const rawName=share.name||parsed.name||'';
+    const candidateName=rawName&&!sourceAddress(rawName)&&!/^[-+]?\d+(?:\.\d+)?\s*,/.test(rawName)&&rawName!=='Pinned place'?rawName:'';
+    const name=candidateName||item.want?.name||'';
+    const draft={name,address:a?.address||'',precise:!!parsed.precise&&validPlaceCoords(parsed),lat:parsed.precise?parsed.lat:null,lng:parsed.precise?parsed.lng:null,url:finalUrl};
+    const updated={...item,want:{...item.want,name,address:draft.precise?draft.address:a?.address||item.want?.address||'',city:a?.city||'',region:a?.region||'',country:a?.country||''},mapDraft:draft,mapReturnAt:null,manualDetails:true,singleVenue:item.singleVenue??s.review.length===1,options:[],addressAccepted:false,why:draft.precise?'Map location received. Confirm or edit its name and address.':'Map link received. Confirm restaurant details to look up coordinates.'};
+    if(store.source(s.id)?.review?.[idx]!==item)return {ok:false,error:'Original review changed; open it again'};
+    store.updateSource(s.id,{review:s.review.map((r,j)=>j===idx?updated:r)});
+    if(store.flush()===false)throw Error('Could not save map return');
+    return {ok:false,reviewReady:true,sourceId:s.id,reviewIndex:idx,error:'Confirm restaurant details'};
+  }
 
   // A Google/Apple Maps link: exact coordinates, so no guessing needed.
   async function handleMapShare(url, text) {
     let finalUrl = url;
-    if (isShortLink(url)) finalUrl = await resolve(url);
-    const parsed = parseMapUrl(finalUrl) || {};
+    if (isShortLink(url)) {try{finalUrl=await resolve(url);}catch{}}
+    let parsed={};try{parsed=parseMapUrl(finalUrl)||{};}catch{}
     const share = parseMapShareText(text) || {};
+    const target=pendingMapTarget();
+    if(target)return stageMapReturn(target,parsed,share,finalUrl);
     const name = share.name || parsed.name || parsed.query || 'Pinned place';
     let place = null;
     if (parsed.precise && validPlaceCoords(parsed) && name !== 'Pinned place' && !/^[-+]?\d+(?:\.\d+)?\s*,/.test(name)) {
@@ -494,21 +546,16 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       } catch { /* coordinates are enough */ }
     } else {
       const q = [name, share.address].filter(Boolean).join(' ');
-      const results = await geo.search(q, { lat: userLoc()?.lat, lng: userLoc()?.lng, limit: 5 });
+      let results=[];try{results=await geo.search(q, { lat: userLoc()?.lat, lng: userLoc()?.lng, limit: 5 });}catch{}
       // A viewport/search query is not a selected restaurant. Send candidates to review.
       const options=results.filter(p=>p.isFood && validPlaceCoords(p) && nameSimilarity(name,p.name)>=0.75).slice(0,6).map(p=>slimOption({place:p,score:0, reasons:['unverified map search result']}));
-      if(mapFixTarget && store.source(mapFixTarget.sourceId)){const t=mapFixTarget;mapFixTarget=null;const src=store.source(t.sourceId);const reviews=src.review.slice();if(reviews[t.reviewIndex])reviews[t.reviewIndex]={...reviews[t.reviewIndex],options,why:'Map link has no precise restaurant pin; choose a location'};store.updateSource(src.id,{review:reviews,status:'review'});return {ok:false,error:'Map link has no precise restaurant pin; review the candidates in Inbox'};}
-      store.addSource({platform:'gmaps',url:canonicalUrl(finalUrl),title:name,caption:share.address||'',status:'review',review:[{want:{name,address:share.address||'',dishes:[]},options,why:'Map link has no precise restaurant pin; choose a location'}]});
-      return {ok:false,error:'Map link has no precise restaurant pin; review the candidates in Inbox'};
+      const a=sourceAddress(share.address)||sourceAddress(parsed.query)||sourceAddress(parsed.name);
+      const realName=name==='Pinned place'||sourceAddress(name)||/^[-+]?\d+(?:\.\d+)?\s*,/.test(name)?'':name;
+      const src=store.addSource({platform:'gmaps',url:canonicalUrl(finalUrl),title:realName||'Map location',caption:share.address||'',status:'review',review:[{want:{name:realName,address:a?.address||share.address||'',dishes:[]},options,why:'Map link has no precise restaurant pin; confirm details or review the candidates'}]});
+      store.flush();return {ok:false,reviewReady:true,sourceId:src.id,reviewIndex:0,error:'Map link has no precise restaurant pin; review the candidates in Inbox'};
     }
     if (!place) return { ok: false, error: 'Could not read a location from that map link' };
 
-    if (mapFixTarget && store.source(mapFixTarget.sourceId)) {
-      const t = mapFixTarget;
-      mapFixTarget = null;
-      const p = choose(t.sourceId, t.reviewIndex, { ...place, by: 'maps-link' });
-      return { ok: true, fixed: true, placeId: p.id, sourceId: t.sourceId };
-    }
     const s = store.addSource({ platform: 'gmaps', url: canonicalUrl(finalUrl), key: 'map:' + place.lat.toFixed(5) + ',' + place.lng.toFixed(5), title: name, caption: share.address || '', status: 'pinned' });
     const p = pin(place, { name, dishes: [] }, s.id, { by: 'maps-link', why: 'shared map link' });
     store.updateSource(s.id, { status: 'pinned' });
@@ -526,7 +573,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   }
 
   return {
-    handleShare, addLink, bulkImport, retry, choose, dismiss, acceptSourceAddress, editSourceAddress, resolveAcceptedAddress, setMapFixTarget, resumePending,
+    handleShare, addLink, bulkImport, retry, choose, dismiss, acceptSourceAddress, editSourceAddress, editReviewDetails, resolveAcceptedAddress, setMapFixTarget, resumePending,
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     get busy() { return running || queue.length > 0; },
     get queued() { return queue.length + (running ? 1 : 0); },

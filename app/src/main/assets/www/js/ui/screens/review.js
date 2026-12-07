@@ -47,7 +47,7 @@ function optionHtml(ctx, o, i, ref, origin) {
   const d = ref && o.lat != null ? haversine(ref, o) : null;
   const kind = o.kind==='address' ? ' · address only' : o.isFood ? '' : ' · not tagged as food';
   return `<button class="option ${o.isFood ? 'food' : ''}" data-act="choose-option" data-src="${origin}" data-i="${i}">
-    <div class="score" style="--p:${pct}"><span>${pct}</span></div>
+    <div class="score" style="--p:${pct}"><span>${o.score==null?'?':pct}</span></div>
     <div class="grow">
       <b class="ell" style="display:block">${esc(o.name || 'Unnamed place')}${o.kind==='address'?' · use this address':''}</b>
       <div class="small muted ell">${esc(o.address || [o.city, o.region].filter(Boolean).join(', '))}</div>
@@ -79,6 +79,7 @@ function html(ctx, s, idx, extra) {
   </div>
   <div class="small muted" style="margin:12px 0">${esc(r.why ? 'Why I asked: ' + r.why + '.' : '')} ${want.city ? `Looking around <b>${esc([want.city, want.region].filter(Boolean).join(', '))}</b>.` : ''} ${s.analysis?.by === 'ai' ? 'Read by AI.' : ''}</div>
 
+  <div class="card small" style="margin-bottom:10px"><b>Restaurant details</b>${r.mapDraft?'<div class="small muted">Map location received. Confirm the details to finish saving.</div>':''}<label class="lbl" for="review-name">Restaurant name</label><input class="field selectable" id="review-name" value="${esc(want.name||'')}" placeholder="Enter restaurant name"><label class="lbl" for="review-address">Street address</label><textarea class="field selectable" id="review-address" rows="2" placeholder="Street, City, ST ZIP">${esc(addr?.address||want.address||'')}</textarea><button class="btn primary block" style="margin-top:10px" data-act="save-review-details">Save restaurant and check location</button></div>
   ${opts.length || extra.length ? `<div class="section-h"><h3>Tap the right one</h3></div>` : `<div class="card small muted">No match in OpenStreetMap yet. Search a different spelling, use Google Maps, or drop the pin yourself.</div>`}
   ${(addr?.address||want.address)?`<div class="card small" style="margin-bottom:10px"><b>${r.userCorrected?'Your corrected address':r.addressAccepted?'Your accepted address':'Address from the post'}</b><div class="selectable">${esc(addr?.address||want.address)}</div><button class="btn block" style="margin-top:8px" data-act="edit-source-address">${icon('edit')} Edit address</button>${want.addressIncomplete?'<div class="small muted">Street identified; additional locality evidence is needed.</div>':''}${addr&&want.name?`<button class="btn primary block" style="margin-top:10px" data-act="${r.addressAccepted?'resolve-accepted-address':'accept-source-address'}">${r.addressAccepted?'Try to place map pin':'Use this address'}</button><div class="tiny muted" style="margin-top:6px">${r.addressAccepted?'Saved in your Inbox. No pin until coordinates are found.':'Save this destination even if map coordinates are unavailable.'}</div><button class="btn block" style="margin-top:8px" data-act="navigate-source-address">${icon('nav')} Open address in Google Maps</button>`:''}</div>`:want.name?`<button class="btn block" data-act="edit-source-address">${icon('edit')} Enter or correct address</button>`:''}
   ${r.lookupDiagnostics?.length?`<div class="card small" style="margin-bottom:10px"><b>Address lookup results</b>${r.lookupDiagnostics.map(d=>`<div class="tiny muted">${esc(d.provider)}: ${esc(d.status)}</div>`).join('')}</div>`:''}
@@ -115,6 +116,19 @@ function afterPin(ctx, place) {
 }
 
 export const reviewActions = {
+  async 'save-review-details'(ctx,el) {
+    const {r,item}=current(ctx);if(!r||!item||el?.disabled)return;
+    const name=$('#review-name')?.value.trim()||'';
+    const address=$('#review-address')?.value.trim()||'';
+    try{
+      if(el)el.disabled=true;
+      const saved=ctx.ingest.editReviewDetails(r.sourceId,r.idx,{name,address});
+      if(saved.place){afterPin(ctx,saved.place);return;}
+      r.extra=[];refresh(ctx);toast('Details saved. Checking coordinates…');
+      const p=await ctx.ingest.resolveAcceptedAddress(r.sourceId,r.idx);
+      if(ctx.state.openReview===r){if(p)afterPin(ctx,p);else{refresh(ctx);toast('Details saved. Map coordinates pending.');}}
+    }catch(e){toast(String(e.message||e),6000);}finally{if(el)el.disabled=false;}
+  },
   async 'edit-source-address'(ctx,el) {
     const {r,s,item}=current(ctx);if(!r||!item)return;
     const tag=String(s.location||'');
@@ -165,10 +179,18 @@ export const reviewActions = {
     const { r, item } = current(ctx);
     const q = $('#review-q')?.value.trim();
     if (!q || !r) return;
+    const address=sourceAddress(q);
+    if(address){
+      if($('#review-address'))$('#review-address').value=address.address;
+      const name=$('#review-name')?.value.trim();
+      if(!name){$('#review-name')?.focus();toast('Address found. Enter the restaurant name, then save.');return;}
+      return reviewActions['save-review-details'](ctx);
+    }
     const ref = refPoint(ctx, item?.want);
     try {
       const res = await ctx.geo.search(q, { lat: ref?.lat, lng: ref?.lng, limit: 8, zoom: ref ? 11 : undefined });
-      r.extra = res.map((p) => ({ ...p, score: null, reasons: [p.isFood ? 'food place' : p.kind.replace(':', ' ')] })).map((p) => ({ ...p, score: p.isFood ? 0.7 : 0.4 }));
+      const expected=sourceAddress(item?.want?.address);const expectedName=$('#review-name')?.value.trim()||item?.want?.name||q;
+      r.extra=res.filter(p=>p.isFood&&nameSimilarity(expectedName,p.name)>=0.65&&(!expected||exactSourceAddress(expected,p))).map(p=>({...p,score:null,reasons:['Search result; verify before selecting']}));
       if (!res.length) toast('No results. Try Google Maps or drop a pin.');
       refresh(ctx);
     } catch (e) { toast(String(e.message || e)); }
@@ -176,13 +198,14 @@ export const reviewActions = {
   async 'fix-gmaps'(ctx) {
     const { r, item } = current(ctx);
     if (!r) return;
-    ctx.ingest.setMapFixTarget({ sourceId: r.sourceId, reviewIndex: r.idx });
+    const enteredName=$('#review-name')?.value.trim()||item?.want?.name||'';
+    const enteredAddress=$('#review-address')?.value.trim()||'';
+    const enteredQuery=$('#review-q')?.value.trim()||'';
     const tagged=sourceAddress(ctx.store.source(r.sourceId)?.location);
-    const near=item?.want?.address || (tagged&&nameSimilarity(item?.want?.name,String(ctx.store.source(r.sourceId)?.location||'').split(',')[0])>=0.9?tagged.query:'') || [item?.want?.city,item?.want?.region].filter(Boolean).join(' ');
-    const go = await dialog(`<h2>Fix it with Google Maps</h2><ol class="steps" style="max-width:none"><li><i>1</i><span>Google Maps opens with a search.</span></li><li><i>2</i><span>Open the right restaurant and tap <b>Share</b>.</span></li><li><i>3</i><span>Pick <b>SnowFood Radar</b>. The pin lands in the exact spot and this check is done.</span></li></ol>`,
+    const near=enteredAddress || item?.want?.address || (tagged&&nameSimilarity(item?.want?.name,String(ctx.store.source(r.sourceId)?.location||'').split(',')[0])>=0.9?tagged.query:'') || [item?.want?.city,item?.want?.region].filter(Boolean).join(' ');
+    const go = await dialog(`<h2>Fix it with Google Maps</h2><ol class="steps" style="max-width:none"><li><i>1</i><span>Google Maps opens with a search.</span></li><li><i>2</i><span>Open the right restaurant and tap <b>Share</b>.</span></li><li><i>3</i><span>Pick <b>SnowFood Radar</b>. Confirm or edit the returned restaurant name and address, then save.</span></li></ol>`,
       { actions: [{ label: 'Cancel', value: false, kind: 'ghost' }, { label: 'Open Google Maps', value: true, kind: 'primary' }] });
-    if (go) ctx.native.openExternal(mapsSearchUrl(item?.want?.name || $('#review-q')?.value || '', near));
-    else ctx.ingest.setMapFixTarget(null);
+    if(go){if(!ctx.ingest.setMapFixTarget({sourceId:r.sourceId,reviewIndex:r.idx})){toast('Could not save the map return target');return;}ctx.native.openExternal(mapsSearchUrl(enteredName||(!near?enteredQuery:''),near));}
   },
   async 'review-drop'(ctx) {
     const { r, item } = current(ctx);

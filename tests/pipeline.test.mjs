@@ -135,8 +135,12 @@ test('Google Maps share pins exact coordinates and can fix a review', async () =
   await idle();
   const s = store.db.sources.find((x) => x.platform === 'instagram');
   ingest.setMapFixTarget({ sourceId: s.id, reviewIndex: 0 });
-  const fixed = await ingest.handleShare({ text: 'https://maps.app.goo.gl/bens' });
-  assert.ok(fixed.fixed);
+  const fixed = await ingest.handleShare({ text: "Ben's Chili Bowl\n1213 U St NW, Washington, DC 20009\nhttps://maps.app.goo.gl/bens" });
+  assert.ok(fixed.reviewReady);
+  const draft=store.source(s.id).review[0].mapDraft;
+  assert.ok(draft.precise);
+  const saved=ingest.editReviewDetails(s.id,0,{name:"Ben's Chili Bowl",address:draft.address});
+  assert.ok(saved.place);
   assert.equal(store.source(s.id).status, 'pinned');
   assert.equal(store.db.places.length, 1, 'joined the existing pin');
   assert.equal(store.db.places[0].sourceIds.length, 2);
