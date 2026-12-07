@@ -140,6 +140,7 @@ function streetParts(value) {
 export function sourceAddress(text) {
   // Normalize full state names in the state field, not in street or business names.
   let raw=String(text||'').trim().replace(/\b(\d{1,6})\s+([a-z])\s+(?=(?:N|S|E|W|NE|NW|SE|SW)\s)/gi,'$1$2 ');
+  raw=raw.replace(/,\s*(?:WA|Wash\.?|Washington)\s*,\s*DC\b/ig,', Washington, DC');
   const states=Object.keys(STATE_ABBR).sort((a,b)=>b.length-a.length).join('|');
   raw=raw.replace(new RegExp(',\\s*('+states+')\\s*,?\\s*(?=\\d{5}\\b)','ig'),(_,state)=>', '+STATE_ABBR[state.toLowerCase()]+' ');
   raw=raw.replace(/,\s*District of Columbia\s*,\s*DC\s+(?=\d{5}\b)/ig,', Washington, DC ');
@@ -213,7 +214,7 @@ export function exactSourceAddress(a,p) {
   const tysonsAlias=a.region==='VA'&&a.zip==='22102'&&['mclean','tysons','tysonscorner'].includes(norm(a.city))&&['mclean','tysons','tysonscorner'].includes(norm(p.city));
   if((!cityEqual&&!tysonsAlias)||norm(a.region)!==norm(stateAbbr(p.region)))return false;
   const zip=String(p.address||'').match(/\b\d{5}(?:-\d{4})?\b/g)?.at(-1)?.slice(0,5);
-  return !!zip&&(!a.zip||zip===a.zip)&&addressQueryVariants(a).some(q=>addressMatches(q,tysonsAlias?{...p,city:a.city}:p));
+  return (!a.zip||zip===a.zip)&&addressQueryVariants(a).some(q=>addressMatches(q,tysonsAlias?{...p,city:a.city}:p));
 }
 // A base-building address is NOT equivalent to a suffixed house number.
  // It can be offered for explicit user confirmation only.
