@@ -41,6 +41,13 @@ for i in $(seq 1 48); do
   [ "$busy" = "0" ] && break
 done
 
+# A real Android-native network lookup must actually create a saved place.
+ui "SnowApp.debug.verifyManualAddress('Buttery Baking House','28 W Old St, Petersburg, VA 23803')" 1
+for i in $(seq 1 45); do
+  sleep 4
+  data > "$OUT/address-check.json"
+  if python3 -c "import json; d=json.load(open('$OUT/address-check.json')); assert any(p.get('name')=='Buttery Baking House' and p.get('address')=='28 W Old St, Petersburg, VA 23803' for p in d['places'])" 2>/dev/null; then break; fi
+done
 ui "SnowApp.debug.go('map');SnowApp.debug.fitAll()" 6;   shot 03-map
 ui "SnowApp.debug.openFirstPlace()" 5;                     shot 04-place
 ui "SnowApp.onBack();SnowApp.debug.go('inbox')" 4;         shot 05-inbox

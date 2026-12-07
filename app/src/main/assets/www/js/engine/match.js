@@ -190,6 +190,20 @@ export function addressQueryVariants(a) {
     const alt=a.street.replace(/\bMarion Barry (?:Ave(?:nue)?)\b/i,'Good Hope Rd');
     if(alt!==a.street)queries.push([alt,a.city,a.region+' '+a.zip].join(', '));
   }
+  // Full-word variant for providers that do not normalize abbreviated
+  // directions and suffixes consistently. Exact matching still checks both.
+  const fullWords={n:'North',s:'South',e:'East',w:'West',ne:'Northeast',nw:'Northwest',se:'Southeast',sw:'Southwest',st:'Street',ave:'Avenue',rd:'Road',blvd:'Boulevard',dr:'Drive',ln:'Lane',ct:'Court',pl:'Place',cir:'Circle',hwy:'Highway',pkwy:'Parkway',ter:'Terrace'};
+  // Only expand a leading direction and the trailing street type/direction.
+  const tokens=a.street.split(/\s+/);
+  if(tokens.length>=3){
+    const directions=/^(?:n|s|e|w|ne|nw|se|sw)$/i;
+    if(directions.test(tokens[1]))tokens[1]=fullWords[tokens[1].toLowerCase()];
+    let last=tokens.length-1;
+    if(directions.test(tokens[last])){tokens[last]=fullWords[tokens[last].toLowerCase()];last--;}
+    if(last>1&&fullWords[tokens[last].toLowerCase()])tokens[last]=fullWords[tokens[last].toLowerCase()];
+    const expanded=tokens.join(' ');
+    if(expanded!==a.street)queries.push([expanded,a.city,[a.region,a.zip].filter(Boolean).join(' ')].join(', '));
+  }
   return [...new Set(queries)];
 }
 export function exactSourceAddress(a,p) {

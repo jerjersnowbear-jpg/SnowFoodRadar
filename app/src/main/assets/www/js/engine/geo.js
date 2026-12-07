@@ -93,7 +93,8 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
   // Every provider must return the actual house number, street, city, state,
   // ZIP and coordinates. Never substitute a ZIP or city centroid.
   async function resolveSourceAddress(a, {report=()=>{}}={}) {
-    if(!a || settings().placeSearch==='off')return null;
+    if(!a){report({provider:'Address lookup',status:'address could not be parsed'});return null;}
+    if(settings().placeSearch==='off'){report({provider:'Address lookup',status:'place search disabled in Settings'});return null;}
     const city=lookupCity(a.city,a.region), queries=addressQueryVariants(a);
     const select=hits=>{
       if(!hits.length||hits.some(p=>haversine(p,hits[0])>100))return null;
@@ -143,7 +144,15 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
         try{
           const where="ADDRNUM IN ("+houseSql+") AND STATE = 'VA' AND UPPER(STREET_NAME) LIKE '"+escSql(prefix.toUpperCase())+"%'"+(/^\d{5}$/.test(a.zip)?" AND ZIP_5 = "+a.zip:" AND UPPER(PO_NAME) = '"+escSql(a.city.toUpperCase())+"'");
           const endpoint='https://dsfmportal.dcr.virginia.gov/server/rest/services/CivilReference/Civil_Reference_Layers/MapServer/1/query';
-          const data=await getJson(endpoint+'?'+new URLSearchParams({where,outFields:'PREADDRNUM,ADDRNUM,ADDRNUMSUF,FULLNAME,PO_NAME,STATE,ZIP_5,STATUS',returnGeometry:'true',outSR:'4326',f:'json',resultRecordCount:'100'}),provider);
+          const fields='PREADDRNUM,ADDRNUM,ADDRNUMSUF,FULLNAME,PO_NAME,STATE,ZIP_5,STATUS';
+          const query=where=>getJson(endpoint+'?'+new URLSearchParams({where,outFields:fields,returnGeometry:'true',outSR:'4326',f:'json',resultRecordCount:'100'}),provider);
+          let data=await query(where);
+          // The provider's STREET_NAME field is not consistently split from
+          // directional prefixes. Broaden the retrieval, not the match criteria.
+          if(!data.features?.length){
+            const locality=/^\d{5}$/.test(a.zip)?"ZIP_5 = "+a.zip:"UPPER(PO_NAME) = '"+escSql(a.city.toUpperCase())+"'";
+            data=await query("ADDRNUM IN ("+houseSql+") AND STATE = 'VA' AND "+locality);
+          }
           const raw=Array.isArray(data.features)?data.features:[];
           const hits=raw.filter(f=>!/(retired|inactive|deleted|proposed)/i.test(f.attributes?.STATUS||'')).map(f=>{
             const t=f.attributes||{};
@@ -189,12 +198,12 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
       try{
         const data=await getJson('https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?'+new URLSearchParams({address:q,benchmark:'Public_AR_Current',format:'json'}),'US Census');
         const matches=data?.result?.addressMatches;
-        if(!Array.isArray(matches))continue;
+        if(!Array.isArray(matches)){report({provider:'US Census',status:'invalid response'});continue;}
         const hits=matches.map(m=>({name:a.street,lat:m.coordinates?.y,lng:m.coordinates?.x,address:m.matchedAddress,street:String(m.matchedAddress||'').split(',')[0],city:m.addressComponents?.city,region:m.addressComponents?.state,country:'US',kind:'address'})).filter(p=>exactSourceAddress(a,p));
         const p=select(hits);
         report({provider:'US Census',status:p?'matched':'no exact address',returned:matches.length,matched:hits.length});
         if(p)return finish(p,'US Census','interpolated');
-      }catch{/* try next spelling */}
+      }catch{report({provider:'US Census',status:'request or parsing failed'});}
     }
     return null;
   }

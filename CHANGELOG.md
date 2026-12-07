@@ -1,3 +1,9 @@
+## 0.7.3 (candidate)
+
+- Retry full-word street directions and types; broaden Virginia provider retrieval if street-name indexing returns no rows without relaxing exact matching.
+- Report missing or invalid provider responses and disabled search explicitly.
+- Add Buttery Baking House to live lookup validation and require its actual saved pin through the Android native network bridge before distribution.
+
 ## 0.7.2 (candidate)
 
 - Resolve alphanumeric house numbers in Virginia and local address point lookups, including split suffix fields.

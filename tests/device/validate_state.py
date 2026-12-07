@@ -21,4 +21,11 @@ for pid, place in places.items():
         assert sid in sources and pid in sources[sid].get('placeIds', []), 'Broken place relationship'
     for dish in place.get('dishes', []):
         assert all(sid in sources for sid in dish.get('sourceIds', [])), 'Broken dish provenance'
+bakery = [p for p in places.values() if p.get('name') == 'Buttery Baking House' and p.get('address') == '28 W Old St, Petersburg, VA 23803']
+if not bakery:
+    pending = [s.get('review', []) for s in sources.values() if s.get('caption') == '28 W Old St, Petersburg, VA 23803']
+    raise AssertionError(f'Android live manual-address pin failed: {pending}')
+assert bakery[0].get('match', {}).get('addressProvider'), 'Pin lacks provider provenance'
+assert bakery[0].get('sourceIds'), 'Pin lost its source link'
+print('Android native geocoder and manual save verified for Buttery Baking House')
 print(f'Emulator state validated: {len(sources)} sources, {len(places)} places')

@@ -386,6 +386,14 @@ window.SnowApp = {
     openFirstPlace: () => { const p = store.db.places[0]; if (p) ctx.openPlace(p.id); },
     openFirstReview: () => { const s = store.db.sources.find((x) => x.status === 'review'); if (s) ctx.openReview(s.id, 0); },
     fitAll: () => ctx.mapView?.fit(store.db.places),
+    // Exercised through the debug-only native evaluation bridge on a disposable
+    // emulator. Uses the same native HTTP and review methods as actual users.
+    async verifyManualAddress(name,address){
+      const source=store.addSource({platform:'manual',status:'review',caption:address,review:[{want:{name,address},options:[],why:'Android live address regression'}]});
+      ingest.editReviewDetails(source.id,0,{name,address});
+      await ingest.resolveAcceptedAddress(source.id,0);
+      store.flush();
+    },
     summary: () => JSON.stringify(store.db.sources.map((s) => ({ url: s.url, status: s.status, caption: (s.caption || '').slice(0, 80), places: s.placeIds.map((id) => store.place(id)?.name) }))),
   },
   onResume() { getLoc({ prompt: false }); ingest.resumePending(); },
