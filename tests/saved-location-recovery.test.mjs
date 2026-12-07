@@ -25,7 +25,8 @@ test('Washington, DC does not become WA when ZIP omitted',()=>{
   assert.equal(a.city,'Washington');assert.equal(a.region,'DC');
 });
 test('ZIP optional only when not supplied by the source',()=>{
-  assert.ok(exactSourceAddress(sourceAddress('28 W Old St, Petersburg, VA'),{...point,address:'28 W Old St, Petersburg, VA'}));
+  assert.ok(exactSourceAddress(sourceAddress('28 W Old St, Petersburg, VA'),point));
+  assert.ok(!exactSourceAddress(sourceAddress('28 W Old St, Petersburg, VA'),{...point,address:'28 W Old St, Petersburg, VA'}));
   assert.ok(!exactSourceAddress(sourceAddress(address),{...point,address:'28 W Old St, Petersburg, VA 99999'}));
 });
 test('saved backlog: dedupe within a post, recover two sources into one pin, retain existing data',async()=>{
