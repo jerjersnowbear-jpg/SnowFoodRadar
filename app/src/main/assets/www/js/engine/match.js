@@ -154,7 +154,8 @@ export function sourceAddress(text) {
       const withoutZip=raw.replace(new RegExp('(?:,\\s*|\\s+)('+states+')(?=\\s*(?:$|#|[,;!?]))','ig'),(_,s)=>', '+STATE_ABBR[s.toLowerCase()]);
       const p=withoutZip.match(/\b(\d{1,6}[a-z]?\s+[^,\n]{1,80}?\s(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|court|ct|place|pl|terrace|ter|circle|cir|highway|hwy|parkway|pkwy|way|pike|trail|tr|loop|marketplace|plaza|plz|square|sq|turnpike|tpke|crossing|xing|commons|cmns|center|ctr|alley|aly|crescent|cres|expressway|expy|freeway|fwy|junction|jct|landing|lndg|ridge|rdg|trace|trce|walk|row|mall|promenade)\b\.?(?:\s+(?:NW|NE|SW|SE|N|S|E|W)\b)?)\s*(?:(suite|ste\.?|unit|#)\s*([A-Za-z0-9-]+)\s*)?[, ]+\s*([\p{L}][\p{L}.'-]*(?:\s+[\p{L}][\p{L}.'-]*){0,4})\s*,?\s+([A-Z]{2})(?=\s*(?:$|#|[,;!?]|\s+USA\b|\s+United States\b))/iu);
       if(p){
-        const [,street,unitType,unitNo,city,st]=p,region=st.toUpperCase();
+        const [,street,unitType,unitNo,parsedCity,st]=p,region=st.toUpperCase();
+        const city=region==='DC'&&/^(?:WA|Wash\.?|Washington)$/i.test(parsedCity.trim())?'Washington':parsedCity;
         if(!Object.values(STATE_ABBR).includes(region)||!streetParts(street).street)return null;
         const unit=unitType?[unitType,unitNo].join(' '):'';
         return {street,unit,city:city.trim(),region,zip:'',country:'US',address:[(street+' '+unit).trim(),city.trim(),region].join(', '),query:[street,city.trim(),region].join(', ')};
