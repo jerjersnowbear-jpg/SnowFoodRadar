@@ -4,6 +4,7 @@
 import { findUrls, platformOf, contentKey, canonicalUrl, isShortLink, parseMapUrl, parseMapShareText } from './links.js';
 import { fetchPostMeta, BROWSER_UA, isWallText } from './meta.js';
 import { analyzeText, normalizeSpaces } from './extract.js';
+import { tiktokAddressEvidence, partialTikTokMatches } from './tiktok-evidence.js';
 import { decide, findSamePlace, haversine, nameSimilarity, addressMatches, validPlaceCoords, sourceAddress, exactSourceAddress, normName } from './match.js';
 import { CITIES, cityLabel } from '../data/cities.js';
 import { emojiFor } from '../data/food.js';
@@ -245,6 +246,10 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     }
 
     const recipe = by === 'ai' ? !!analysis.recipe : !!free.recipe;
+    if(fresh.platform==='tiktok'&&!recipe&&!fresh.acceptedAddressCarry?.some(r=>r.manualDetails)){
+      const explicit=tiktokAddressEvidence(ctx,free);
+      if(explicit.length)analysis={...analysis,places:explicit};
+    }
     const storedAnalysis = {
       by, summary: analysis.summary || '', isFood: analysis.isFood, recipe, cuisine: analysis.cuisine, dishes: analysis.dishes || [],
       city: analysis.city ? cityLabel(analysis.city) : '',
@@ -259,7 +264,8 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       const status = hadText && analysis.isFood < 0.15 && !fresh.hint && !transcript ? 'notfood' : 'review';
       const why = hadText ? 'No restaurant name found in the post' : 'Could not read this post. Try Read it from the post, or type the name';
       const carry=Array.isArray(fresh.acceptedAddressCarry)?fresh.acceptedAddressCarry:[];
-      store.updateSource(source.id, { status:carry.length?'review':status, step: '', notes, review: carry.length?carry:status === 'review' ? [{ want: { name: '', city: storedAnalysis.city, dishes: storedAnalysis.dishes }, options: [], why }] : [],acceptedAddressCarry:[] });
+      const address=fresh.platform==='tiktok'?[fresh.location,fresh.caption,fresh.sharedText,fresh.hint,ctx.ocr].map(sourceAddress).find(Boolean):null;
+      store.updateSource(source.id, { status:carry.length||address?'review':status, step: '', notes, review: carry.length?carry:status === 'review'||address ? [{ want: { name: '', address:address?.address||'', city:address?.city||storedAnalysis.city, region:address?.region||'', dishes: storedAnalysis.dishes }, options: [], why }] : [],acceptedAddressCarry:[] });
       finishMedia(source.id);
       emit({ type: 'done', id: source.id, status });
       return;
@@ -341,7 +347,33 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const sourceTag=tagged&&nameSimilarity(want.name,tagName)>=0.9?tagged:null;
     const addr=sourceTag||own;
     if(addr){want={...want,address:addr.address,city:addr.city,region:addr.region,country:addr.country};ctx={...ctx,cityRef:want.cityRef?.name===addr.city?want.cityRef:null};}
-    if(want.addressIncomplete&&!addr)return {review:{want:stripRefs(want),options:[],why:'Street address found in caption; city, state or ZIP still needed to verify coordinates'}};
+    if(source.platform==='tiktok'&&want.tiktokAddress&&addr&&!ctx.recipe&&geo.resolveSourceAddress){
+      // Address-first: an explicit venue/address pair should not depend on
+      // the restaurant being present in an unrelated business directory.
+      let point=null;
+      try{point=await geo.resolveSourceAddress(addr);}catch{}
+      if(point&&exactSourceAddress(addr,point)){
+        const resolved={...point,name:want.name,kind:'address',osm:''};
+        const corrected={...want,address:point.address||addr.address};
+        if(auto&&point.precision==='address-point'){
+          const p=pin(resolved,corrected,source.id,{by:'tiktok-source-address',why:'Explicit restaurant address from the post'});
+          return {placeId:p.id};
+        }
+        return {review:{want:stripRefs(corrected),options:[],resolvedAddress:resolved,why:'Location found. Save the place to confirm.'}};
+      }
+    }
+    if(want.addressIncomplete&&!addr){
+      if(source.platform==='tiktok'&&want.name&&want.address&&!ctx.recipe&&geo.search){
+        let hits=[];
+        try{hits=partialTikTokMatches(want,await geo.search([want.name,want.address,want.city,want.region].filter(Boolean).join(' '),{limit:10}));}catch{}
+        if(hits.length===1){
+          const p=hits[0];
+          return {review:{want:stripRefs({...want,address:p.address,city:p.city,region:p.region,country:p.country,addressIncomplete:false}),options:[],resolvedAddress:{...p,precision:'address',addressProvider:'Photon'},why:'Found a matching restaurant and completed the address. Confirm to save.'}};
+        }
+        if(hits.length>1)return {review:{want:stripRefs(want),options:hits.slice(0,4).map(place=>slimOption({place,score:0.9,reasons:['Matching name and street; select the correct locality']})),why:'Several locations match. Choose the correct one.'}};
+      }
+      return {review:{want:stripRefs(want),options:[],why:'Street address found; location could not be completed automatically'}};
+    }
     let scored=[];
     try{scored=await geo.findRestaurant(want,ctx);}catch(e){if(!addr)throw e;}
     const d=decide(scored);
@@ -363,6 +395,10 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       if(p&&validPlaceCoords(p))options=[{place:{...p,name:want.name,osm:'',kind:'address',isFood:false},score:0.65,sim:1,reasons:['Street address from post; business not verified']}];
     }
     if(ctx.recipe)d.why='This looks like a home recipe, not a visit. Pin it anyway?';
+    if(source.platform==='tiktok'&&!ctx.recipe&&options.length===1&&addr&&exactSourceAddress(addr,options[0].place)){
+      const p=options[0].place;
+      return {review:{want:stripRefs({...want,address:p.address||addr.address}),options:[],resolvedAddress:{...p,name:want.name},why:'Location found. Confirm to save.'}};
+    }
     return {review:{want:stripRefs(want),options:options.slice(0,6).map(slimOption),why:d.why}};
   }
 
@@ -507,11 +543,18 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const da=sourceAddress(draft?.address);
     const sameAddress=address===String(draft?.address||'').trim()||!!(a&&da&&a.query.toLowerCase()===da.query.toLowerCase()&&a.unit.toLowerCase()===da.unit.toLowerCase())||!!(draft?.precise&&!draft.address&&address===String(r.want?.address||'').trim()&&r.mapDraft?.name&&nameSimilarity(r.mapDraft.name,name)>=0.9);
     const usePoint=!!(draft?.precise&&validPlaceCoords(draft)&&sameAddress);
+    const resolved=r.resolvedAddress;
+    const useResolved=!!(a&&resolved&&nameSimilarity(name,r.want.name)>=0.9&&exactSourceAddress(a,resolved)&&sourceAddress(r.want.address)?.unit.toLowerCase()===a.unit.toLowerCase());
     if(!a&&!usePoint&&!allowIncomplete)throw Error('Enter the street address, city and state (ZIP optional), or share a selected map pin');
     if(address.length>500)throw Error('Address is too long');
     const updated={...r,manualDetails:true,savedDestination:true,singleVenue:r.singleVenue??s.review.length===1,userCorrected:true,addressAccepted:!!a,acceptedAt:Date.now(),originalAddress:r.originalAddress||r.want?.address||'',want:{...r.want,name,address:a?.address||address,city:a?.city||'',region:a?.region||'',country:a?.country||'',addressIncomplete:!a&&!usePoint},mapDraft:usePoint?draft:null,mapOrigin:r.mapOrigin||draft?.url||'',mapReturnAt:null,options:[],buildingOption:null,lookupDiagnostics:[],why:'Your restaurant details are saved'};
     const before=s.review;store.updateSource(sourceId,{review:before.map((x,j)=>j===idx?updated:x)});
     if(store.flush()===false){store.updateSource(sourceId,{review:before});throw Error('Could not save restaurant details');}
+    if(useResolved){
+      const p=choose(sourceId,idx,{...resolved,name,address:resolved.address||a.address,by:'tiktok-confirmed-address'});
+      if(store.flush()===false)throw Error('Pin could not be saved');
+      return {place:p};
+    }
     if(usePoint){
       const p=choose(sourceId,idx,{...draft,name,address:updated.want.address,city:updated.want.city,region:updated.want.region,country:updated.want.country,kind:'maps-link',isFood:true,osm:'',by:'maps-link-confirmed'});
       if(store.flush()===false)throw Error('Pin could not be saved');

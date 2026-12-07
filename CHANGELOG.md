@@ -1,3 +1,10 @@
+## 0.7.6 (candidate)
+
+- TikTok-only recognition priority: keep named location tags and inline pin/address captions together, including single-word names and missing ZIPs.
+- Resolve explicit source addresses before business-directory lookup; automatically save verified address points, with one-tap confirmation for other resolved locations.
+- Complete partial streets through exact name/street candidate search without auto-selecting ambiguous branches.
+- Reuse resolved coordinates when confirming; prefer the fuller public TikTok caption.
+
 ## 0.7.5 (candidate)
 
 - Restore Watch it again as a lightweight secondary action beside the source thumbnail in the simplified review. Open the original post directly without expanding location help or resetting the review.
