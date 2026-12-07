@@ -147,7 +147,19 @@ export function sourceAddress(text) {
   if(!match){
     // Social captions often omit every comma: 3301 Donnell Dr District Heights MD 20747.
     const plain=raw.match(/\b(\d{1,6}[a-z]?\s+[^,\n]{1,80}?\s(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|court|ct|place|pl|terrace|ter|circle|cir|highway|hwy|parkway|pkwy|way|pike|trail|tr|loop|marketplace|plaza|plz|square|sq|turnpike|tpke|crossing|xing|commons|cmns|center|ctr|alley|aly|crescent|cres|expressway|expy|freeway|fwy|junction|jct|landing|lndg|ridge|rdg|trace|trce|walk|row|mall|promenade)\b\.?(?:\s+(?:NW|NE|SW|SE|N|S|E|W)\b)?)\s*(?:(suite|ste\.?|unit|#)\s*([A-Za-z0-9-]+)\s*)?[, ]+\s*([\p{L}][\p{L}.'-]*(?:\s+[\p{L}][\p{L}.'-]*){0,4})\s*,?\s+([A-Z]{2})\s*,?\s*(\d{5})(?:-\d{4})?\b/iu);
-    if(!plain)return null;
+    if(!plain){
+      // City + state are sufficient when a ZIP was not supplied. Normalize a
+      // trailing full state name, including punctuation in social captions.
+      const withoutZip=raw.replace(new RegExp('(?:,\\s*|\\s+)('+states+')(?=\\s*(?:$|#|[,;!?]))','ig'),(_,s)=>', '+STATE_ABBR[s.toLowerCase()]);
+      const p=withoutZip.match(/\b(\d{1,6}[a-z]?\s+[^,\n]{1,80}?\s(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|court|ct|place|pl|terrace|ter|circle|cir|highway|hwy|parkway|pkwy|way|pike|trail|tr|loop|marketplace|plaza|plz|square|sq|turnpike|tpke|crossing|xing|commons|cmns|center|ctr|alley|aly|crescent|cres|expressway|expy|freeway|fwy|junction|jct|landing|lndg|ridge|rdg|trace|trce|walk|row|mall|promenade)\b\.?(?:\s+(?:NW|NE|SW|SE|N|S|E|W)\b)?)\s*(?:(suite|ste\.?|unit|#)\s*([A-Za-z0-9-]+)\s*)?[, ]+\s*([\p{L}][\p{L}.'-]*(?:\s+[\p{L}][\p{L}.'-]*){0,4})\s*,?\s+([A-Z]{2})(?=\s*(?:$|#|[,;!?]|\s+USA\b|\s+United States\b))/iu);
+      if(p){
+        const [,street,unitType,unitNo,city,st]=p,region=st.toUpperCase();
+        if(!Object.values(STATE_ABBR).includes(region)||!streetParts(street).street)return null;
+        const unit=unitType?[unitType,unitNo].join(' '):'';
+        return {street,unit,city:city.trim(),region,zip:'',country:'US',address:[(street+' '+unit).trim(),city.trim(),region].join(', '),query:[street,city.trim(),region].join(', ')};
+      }
+      return null;
+    }
     const [,street,unitType,unitNo,city,st,zip]=plain;
     const region=st.toUpperCase();
     if(!Object.values(STATE_ABBR).includes(region)||!streetParts(street).street)return null;
@@ -187,7 +199,7 @@ export function exactSourceAddress(a,p) {
   const tysonsAlias=a.region==='VA'&&a.zip==='22102'&&['mclean','tysons','tysonscorner'].includes(norm(a.city))&&['mclean','tysons','tysonscorner'].includes(norm(p.city));
   if((!cityEqual&&!tysonsAlias)||norm(a.region)!==norm(stateAbbr(p.region)))return false;
   const zip=String(p.address||'').match(/\b\d{5}(?:-\d{4})?\b/g)?.at(-1)?.slice(0,5);
-  return zip===a.zip&&addressQueryVariants(a).some(q=>addressMatches(q,tysonsAlias?{...p,city:a.city}:p));
+  return !!zip&&(!a.zip||zip===a.zip)&&addressQueryVariants(a).some(q=>addressMatches(q,tysonsAlias?{...p,city:a.city}:p));
 }
 export function streetMentioned(street,text) {
   const p=streetParts(street);

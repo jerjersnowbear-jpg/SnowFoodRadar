@@ -98,7 +98,7 @@ jobs:
       - name: Store signed candidate (not a public release)
         uses: actions/upload-artifact@v4
         with:
-          name: SnowFoodRadar-0.6.8-prevalidation
+          name: SnowFoodRadar-0.6.9-prevalidation
           path: app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -141,9 +141,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: SnowFoodRadar-0.6.8-prevalidation
-      - run: mv app-release.apk SnowFoodRadar-0.6.8.apk
+          name: SnowFoodRadar-0.6.9-prevalidation
+      - run: mv app-release.apk SnowFoodRadar-0.6.9.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: SnowFoodRadar-0.6.8-validated-private-key
-          path: SnowFoodRadar-0.6.8.apk
+          name: SnowFoodRadar-0.6.9-validated-private-key
+          path: SnowFoodRadar-0.6.9.apk

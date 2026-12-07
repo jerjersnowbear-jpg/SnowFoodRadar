@@ -99,7 +99,7 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
       if(!hits.length||hits.some(p=>haversine(p,hits[0])>100))return null;
       return hits[0];
     };
-    const finish=(p,provider,precision)=>({...p,osm:'',address:a.address,kind:'address',addressProvider:provider,precision,isFood:false});
+    const finish=(p,provider,precision)=>{const zip=String(p.address||'').match(/\b\d{5}(?:-\d{4})?\b/g)?.at(-1)?.slice(0,5);return {...p,osm:'',address:a.zip?a.address:a.address+' '+zip,kind:'address',addressProvider:provider,precision,isFood:false};};
     const getJson=async (url,provider)=>{
       const now=Date.now(),wait=Math.max(0,nextSlot-now);nextSlot=Math.max(now,nextSlot)+spacingMs;if(wait)await sleep(wait);
       const r=await http({url,headers:{'User-Agent':APP_UA,Accept:'application/json'},timeoutMs:15000});
@@ -109,11 +109,11 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
     // Authoritative local address-point datasets, not name-search guesses.
     // Restrict queries to a numeric house number and validated five-digit ZIP.
     const house=a.street.match(/^\d{1,6}\b/)?.[0];
-    if(house&&/^\d{5}$/.test(a.zip)&&['DC','VA'].includes(a.region)){
+    if(house&&((/^\d{5}$/.test(a.zip)&&a.region==='VA'&&['mclean','tysons','tysons corner','fairfax','reston','herndon','vienna','annandale','chantilly','centreville','burke','springfield','falls church','lorton','oakton','great falls','alexandria','clifton'].includes(a.city.toLowerCase()))||a.region==='DC')){
       const dc=a.region==='DC';
       const provider=dc?'DC Master Address Repository':'Fairfax County MAR';
       const endpoint=dc?'https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Location_WebMercator/FeatureServer/0/query':'https://www.fairfaxcounty.gov/gisint1/rest/services/PLUS/DefaultMap/MapServer/0/query';
-      const where=dc?"ADDRESS_NUMBER = "+house+" AND ZIPCODE = "+a.zip+" AND STATUS = 'ACTIVE'":"STREET_NUM = '"+house+"' AND ZIP = '"+a.zip+"'";
+      const where=dc?"ADDRESS_NUMBER = "+house+(/^\d{5}$/.test(a.zip)?" AND ZIPCODE = "+a.zip:'')+" AND STATUS = 'ACTIVE'":"STREET_NUM = '"+house+"' AND ZIP = '"+a.zip+"'";
       const fields=dc?'ADDRESS_NUMBER,ADDRESS_NUMBER_SUFFIX,STREET_NAME,STREET_TYPE,QUADRANT,CITY,STATE,ZIPCODE,STATUS':'STREET_NUM,STREET_NUM_SUF,STREET_PREFIX,STREET_NAME,STREET_TYPE,STREET_SUFFIX,CITY,STATE,ZIP';
       try{
         const data=await getJson(endpoint+'?'+new URLSearchParams({where,outFields:fields,returnGeometry:'true',outSR:'4326',f:'json',resultRecordCount:'100'}),provider);

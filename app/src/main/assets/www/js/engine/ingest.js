@@ -408,7 +408,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const s=store.source(sourceId),r=s?.review?.[reviewIndex];
     if(!r||s.status!=='review'||activeId===sourceId||!r.want?.name)throw Error('This restaurant is not available for editing');
     const addr=sourceAddress(String(input||'').trim());
-    if(!addr)throw Error('Enter a complete street address, city, state and ZIP code');
+    if(!addr)throw Error('Enter the street address, city and state (ZIP optional)');
     const originalAddress=r.originalAddress||r.want.address||'';
     const now=Date.now(), before=s.review, oldCorrections=s.addressCorrections;
     const correction={name:r.want.name,originalAddress,address:addr.address,updatedAt:now};
@@ -433,7 +433,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     if(!p||!validPlaceCoords(p)||!exactSourceAddress(addr,p)){
       store.updateSource(sourceId,{review:latest.review.map((x,j)=>j===reviewIndex?{...x,lookupDiagnostics:diagnostics.slice(-12),why:'Address accepted; no matching coordinates returned'}:x)});store.flush();return null;
     }
-    const place=choose(sourceId,reviewIndex,{...p,name:r.want.name,address:addr.address,kind:'address',osm:'',by:r.userCorrected?'corrected-address':'accepted-address'});
+    const place=choose(sourceId,reviewIndex,{...p,name:r.want.name,address:p.address||addr.address,kind:'address',osm:'',by:r.userCorrected?'corrected-address':'accepted-address'});
     if(place&&store.flush()===false)throw new Error('Pin could not be saved. Keep your backup and retry.');
     return place;
   }
@@ -501,7 +501,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const a=sourceAddress(address),draft=r.mapDraft;
     const sameAddress=address===String(draft?.address||'').trim()||!!(a&&sourceAddress(draft?.address)?.address.toLowerCase()===a.address.toLowerCase());
     const usePoint=!!(draft?.precise&&validPlaceCoords(draft)&&sameAddress);
-    if(!a&&!usePoint)throw Error('Enter a complete street address, city, state and ZIP, or share a selected map pin');
+    if(!a&&!usePoint)throw Error('Enter the street address, city and state (ZIP optional), or share a selected map pin');
     const updated={...r,manualDetails:true,singleVenue:r.singleVenue??s.review.length===1,userCorrected:true,addressAccepted:!!a,acceptedAt:Date.now(),originalAddress:r.originalAddress||r.want?.address||'',want:{...r.want,name,address:a?.address||address,city:a?.city||'',region:a?.region||'',country:a?.country||'',addressIncomplete:false},mapDraft:usePoint?draft:null,mapReturnAt:null,options:[],lookupDiagnostics:[],why:'Your restaurant details are saved'};
     const before=s.review;store.updateSource(sourceId,{review:before.map((x,j)=>j===idx?updated:x)});
     if(store.flush()===false){store.updateSource(sourceId,{review:before});throw Error('Could not save restaurant details');}

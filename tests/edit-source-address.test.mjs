@@ -28,7 +28,7 @@ test('edit clears old suggestions, retains original post and persists corrected 
  assert.equal(reload.source(f.s.id).addressCorrections[0].address,corrected);
 });
 test('invalid edit leaves saved address unchanged',()=>{
- const f=fixture();assert.throws(()=>f.ingest.editSourceAddress(f.s.id,0,'1815 M St'),/complete street/);
+ const f=fixture();assert.throws(()=>f.ingest.editSourceAddress(f.s.id,0,'1815 M St'),/street address/);
  assert.equal(f.s.review[0].want.address,'1815 M St NW, District of Columbia, Di');
 });
 test('correction survives a full caption rescan',async()=>{

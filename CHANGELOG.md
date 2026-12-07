@@ -1,3 +1,9 @@
+## 0.6.9 (candidate)
+
+- Allow street, city and state without ZIP; recover ZIP from an exact geocoder result.
+- Retain strict checks on supplied ZIPs and street/locality identity.
+- Stop routing southern Virginia addresses to Fairfax County.
+
 ## 0.6.8 (candidate)
 
 - Editable restaurant name and address for every review, including unreadable screenshots.

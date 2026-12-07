@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {sourceAddress,exactSourceAddress} from '../app/src/main/assets/www/js/engine/match.js';
+import {createGeo} from '../app/src/main/assets/www/js/engine/geo.js';
+const cases=['32 Halifax St, Petersburg, VA','32 Halifax St. Petersburg Virginia #foodie','2601 Park Ave Richmond, VA','119 E Leigh St, Richmond, Virginia'];
+test('street city state accepted without ZIP',()=>{for(const text of cases){const a=sourceAddress(text);assert.ok(a,text);assert.equal(a.zip,'');assert.equal(a.region,'VA');assert.ok(a.city);}});
+const a=sourceAddress('119 E Leigh St, Richmond, VA');
+const p={street:'119 E Leigh St',address:'119 E Leigh St, Richmond, VA 23219',city:'Richmond',region:'VA',country:'US',lat:37.55,lng:-77.44};
+test('missing ZIP accepts exact provider address, not wrong street city or state',()=>{assert.ok(exactSourceAddress(a,p));for(const patch of [{street:'121 E Leigh St'},{city:'Petersburg'},{region:'MD'},{address:'119 E Leigh St, Richmond, VA'}])assert.equal(exactSourceAddress(a,{...p,...patch}),false);assert.equal(exactSourceAddress(sourceAddress('119 E Leigh St, Richmond, VA 23220'),p),false);});
+test('Census fills missing ZIP rather than guessing',async()=>{const geo=createGeo({settings:()=>({}),spacingMs:0,http:async({url})=>({ok:true,body:JSON.stringify(url.includes('geocoding.geo.census.gov')?{result:{addressMatches:[{matchedAddress:'119 E LEIGH ST, RICHMOND, VA, 23219',coordinates:{x:-77.44,y:37.55},addressComponents:{city:'Richmond',state:'VA'}}]}}:{features:[]})})});const result=await geo.resolveSourceAddress(a);assert.equal(result.address,'119 E Leigh St, Richmond, VA 23219');assert.ok(exactSourceAddress(a,result));});
