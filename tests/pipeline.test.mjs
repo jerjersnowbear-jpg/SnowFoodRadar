@@ -31,7 +31,7 @@ function makeHttp(log) {
     if (u.startsWith('https://maps.app.goo.gl/bens')) return ok('', "https://www.google.com/maps/place/Ben's+Chili+Bowl/@38.9172,-77.0293,17z/data=!4m6!3m5!8m2!3d38.91696!4d-77.02874");
     if (u.startsWith('https://photon.test/api/')) {
       const q = new URL(u).searchParams.get('q');
-      if (/Tacos El Rey/i.test(q)) return ok({ features: [feat('Tacos El Rey', 29.7601, -95.3701, { osm_key: 'amenity', osm_value: 'fast_food', street: 'Main St', housenumber: '100' }), feat('El Rey Car Wash', 29.70, -95.30, { osm_key: 'shop', osm_value: 'car_repair' })] });
+      if (/Tacos El Rey/i.test(q)) return ok({ features: [feat('Tacos El Rey', 29.7601, -95.3701, { osm_key: 'amenity', osm_value: 'fast_food', street: 'Main St', housenumber: '100', postcode: '77002' }), feat('El Rey Car Wash', 29.70, -95.30, { osm_key: 'shop', osm_value: 'car_repair' })] });
       if (/Joe/i.test(q)) return ok({ features: [feat("Joe's Pizza", 40.7306, -73.9895, { city: 'New York', state: 'New York' }), feat("Joe's Pizza", 40.7547, -73.9870, { city: 'New York', state: 'New York' })] });
       if (/Ben/i.test(q)) return ok({ features: [feat("Ben's Chili Bowl", 38.91695, -77.02875, { city: 'Washington', state: 'District of Columbia', street:'U Street NW',housenumber:'1213',postcode:'20009' })] });
       return ok({ features: [] });
