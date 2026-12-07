@@ -138,7 +138,11 @@ function streetParts(value) {
 }
 // Parse a US address with an optional suite or mall label, retaining source evidence.
 export function sourceAddress(text) {
-  const raw=String(text||'').trim();
+  // Normalize full state names in the state field, not in street or business names.
+  let raw=String(text||'').trim();
+  const states=Object.keys(STATE_ABBR).sort((a,b)=>b.length-a.length).join('|');
+  raw=raw.replace(new RegExp(',\\s*('+states+')\\s*,?\\s*(?=\\d{5}\\b)','ig'),(_,state)=>', '+STATE_ABBR[state.toLowerCase()]+' ');
+  raw=raw.replace(/,\s*District of Columbia\s*,\s*DC\s+(?=\d{5}\b)/ig,', Washington, DC ');
   const match=raw.match(/\b(\d{1,6}[a-z]?\s+[^,\n]{1,100}?\s(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|court|ct|place|pl|terrace|ter|circle|cir|highway|hwy|parkway|pkwy|way|pike|trail|tr|loop|marketplace|plaza|plz|square|sq|turnpike|tpke|crossing|xing|commons|cmns|center|ctr|alley|aly|crescent|cres|expressway|expy|freeway|fwy|junction|jct|landing|lndg|ridge|rdg|trace|trce|walk|row|mall|promenade)\b\.?(?:\s+(?:NW|NE|SW|SE|N|S|E|W)\b)?)([^,\n]*),\s*([^\n]{2,180}?)\s*,\s*([A-Z]{2})\s*,?\s*(\d{5})(?:-\d{4})?\b/i);
   if(!match){
     // Social captions often omit every comma: 3301 Donnell Dr District Heights MD 20747.

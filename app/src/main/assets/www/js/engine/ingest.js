@@ -4,7 +4,7 @@
 import { findUrls, platformOf, contentKey, canonicalUrl, isShortLink, parseMapUrl, parseMapShareText } from './links.js';
 import { fetchPostMeta, BROWSER_UA, isWallText } from './meta.js';
 import { analyzeText, normalizeSpaces } from './extract.js';
-import { decide, findSamePlace, haversine, nameSimilarity, addressMatches, validPlaceCoords, sourceAddress, exactSourceAddress } from './match.js';
+import { decide, findSamePlace, haversine, nameSimilarity, addressMatches, validPlaceCoords, sourceAddress, exactSourceAddress, normName } from './match.js';
 import { CITIES, cityLabel } from '../data/cities.js';
 import { emojiFor } from '../data/food.js';
 
@@ -16,6 +16,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   let activeId = null;
   let lastAi = 0;
   const listeners = new Set();
+  const addressResolving=new Set();
   // When the user taps "Find it in Google Maps" on a review, the next shared map
   // link fixes that review instead of creating a new pin.
   let mapFixTarget = null;
@@ -269,7 +270,20 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       want.cuisine = want.cuisine || analysis.cuisine;
       try {
         const text = [fresh.location, fresh.caption, fresh.pageText, fresh.sharedText, transcript, fresh.hint, ctx.ocr].filter(Boolean).join('\n');
-        const res = await locate(want, { cityRef: want.cityRef || analysis.city || null, userLoc: loc, recipe, text }, fresh);
+        // User corrections outrank fresh extraction. Match only the same venue
+        // name, and never assign one correction across several same-name branches.
+        const fixes=(fresh.addressCorrections||[]).filter(c=>normName(c.name)===normName(want.name));
+        const sameNames=wants.filter(w=>normName(w.name)===normName(want.name)).length;
+        let res;
+        if(fixes.length){
+          const f=fixes.length===1&&sameNames===1?fixes[0]:fixes.find(c=>c.originalAddress&&sourceAddress(c.originalAddress)?.query===sourceAddress(want.address)?.query);
+          if(f){
+            const a=sourceAddress(f.address);
+            const corrected={...stripRefs(want),address:f.address,city:a?.city||'',region:a?.region||'',country:a?.country||'',addressIncomplete:false};
+            const linked=(fresh.placeIds||[]).map(id=>store.place(id)).find(p=>p&&normName(p.name)===normName(want.name)&&sourceAddress(p.address)?.address.toLowerCase()===a?.address.toLowerCase());
+            res=linked?{placeId:linked.id}:{review:{want:corrected,addressAccepted:true,userCorrected:true,originalAddress:f.originalAddress,acceptedAt:f.updatedAt,options:[],why:'Your corrected address is saved; recheck its coordinates'}};
+          }else res={review:{want:stripRefs(want),options:[],why:'Multiple same-name locations; confirm the correct address'}};
+        }else res=await locate(want, { cityRef: want.cityRef || analysis.city || null, userLoc: loc, recipe, text }, fresh);
         if (res.placeId) pinned.push(res.placeId); else reviews.push(res.review);
       } catch (e) {
         notes.push(String(e.message || e));
@@ -292,7 +306,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       const already=pinned.some(id=>{const p=store.place(id);return p&&sourceAddress(p.address)?.query.toLowerCase()===key&&nameSimilarity(p.name,old.want.name)>=0.9;});
       if(already)continue;
       const n=keepReviews.findIndex(r=>sourceAddress(r.want?.address)?.query.toLowerCase()===key&&nameSimilarity(r.want.name,old.want.name)>=0.9);
-      if(n>=0)keepReviews[n]={...keepReviews[n],addressAccepted:true,acceptedAt:old.acceptedAt,why:'Address accepted. Waiting for map coordinates.'};
+      if(n>=0)keepReviews[n]={...keepReviews[n],...(old.userCorrected?{userCorrected:true,originalAddress:old.originalAddress,want:old.want,options:[]}:{}),addressAccepted:true,acceptedAt:old.acceptedAt,why:'Address accepted. Waiting for map coordinates.'};
       else keepReviews.unshift(old);
     }
     const status = keepReviews.length || !pinned.length ? 'review' : 'pinned';
@@ -389,19 +403,36 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     return updated;
   }
 
+  function editSourceAddress(sourceId,reviewIndex,input) {
+    const s=store.source(sourceId),r=s?.review?.[reviewIndex];
+    if(!r||s.status!=='review'||activeId===sourceId||!r.want?.name)throw Error('This restaurant is not available for editing');
+    const addr=sourceAddress(String(input||'').trim());
+    if(!addr)throw Error('Enter a complete street address, city, state and ZIP code');
+    const originalAddress=r.originalAddress||r.want.address||'';
+    const now=Date.now(), before=s.review, oldCorrections=s.addressCorrections;
+    const correction={name:r.want.name,originalAddress,address:addr.address,updatedAt:now};
+    const corrections=(oldCorrections||[]).filter(c=>!(normName(c.name)===normName(correction.name)&&c.originalAddress===originalAddress));
+    const updated={...r,want:{...r.want,address:addr.address,city:addr.city,region:addr.region,country:addr.country,addressIncomplete:false},userCorrected:true,originalAddress,addressAccepted:true,acceptedAt:now,options:[],lookupDiagnostics:[],why:'Corrected address saved. Checking map coordinates.'};
+    store.updateSource(sourceId,{review:before.map((x,j)=>j===reviewIndex?updated:x),addressCorrections:[...corrections,correction]});
+    if(store.flush()===false){store.updateSource(sourceId,{review:before,addressCorrections:oldCorrections||[]});throw Error('Could not save the correction');}
+    return updated;
+  }
+
   async function resolveAcceptedAddress(sourceId, reviewIndex) {
     const s=store.source(sourceId),r=s?.review?.[reviewIndex];
     if(!r?.addressAccepted||activeId===sourceId)return null;
     const addr=sourceAddress(r.want.address);
     if(!addr||!geo.resolveSourceAddress)return null;
+    if(addressResolving.has(r))return null;
+    addressResolving.add(r);
     let p;const diagnostics=[];
-    try {p=await geo.resolveSourceAddress(addr,{report:d=>diagnostics.push(d)});} catch {diagnostics.push({provider:'Address lookup',status:'request failed'});}
+    try {p=await geo.resolveSourceAddress(addr,{report:d=>diagnostics.push(d)});} catch {diagnostics.push({provider:'Address lookup',status:'request failed'});} finally {addressResolving.delete(r);}
     const latest=store.source(sourceId);
     if(latest?.review?.[reviewIndex]!==r||activeId===sourceId)return null;
     if(!p||!validPlaceCoords(p)||!exactSourceAddress(addr,p)){
       store.updateSource(sourceId,{review:latest.review.map((x,j)=>j===reviewIndex?{...x,lookupDiagnostics:diagnostics.slice(-12),why:'Address accepted; no matching coordinates returned'}:x)});store.flush();return null;
     }
-    const place=choose(sourceId,reviewIndex,{...p,name:r.want.name,address:addr.address,kind:'address',osm:'',by:'accepted-address'});
+    const place=choose(sourceId,reviewIndex,{...p,name:r.want.name,address:addr.address,kind:'address',osm:'',by:r.userCorrected?'corrected-address':'accepted-address'});
     if(place&&store.flush()===false)throw new Error('Pin could not be saved. Keep your backup and retry.');
     return place;
   }
@@ -495,7 +526,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   }
 
   return {
-    handleShare, addLink, bulkImport, retry, choose, dismiss, acceptSourceAddress, resolveAcceptedAddress, setMapFixTarget, resumePending,
+    handleShare, addLink, bulkImport, retry, choose, dismiss, acceptSourceAddress, editSourceAddress, resolveAcceptedAddress, setMapFixTarget, resumePending,
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     get busy() { return running || queue.length > 0; },
     get queued() { return queue.length + (running ? 1 : 0); },

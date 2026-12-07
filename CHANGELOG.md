@@ -1,3 +1,10 @@
+## 0.6.7 (candidate)
+
+- Edit extracted or accepted addresses from the review screen, save and immediately recheck coordinates.
+- Preserve original post and per-venue user corrections through subsequent scans. Clear outdated options.
+- Normalize full state names, including repeated District of Columbia locality labels.
+- Add Bub and Pop's address to live coordinate validation and regression tests.
+
 ## 0.6.6 (candidate)
 
 - Recognize Marketplace and additional street suffixes in source extraction and geocoder matching.

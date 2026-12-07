@@ -80,7 +80,7 @@ function html(ctx, s, idx, extra) {
   <div class="small muted" style="margin:12px 0">${esc(r.why ? 'Why I asked: ' + r.why + '.' : '')} ${want.city ? `Looking around <b>${esc([want.city, want.region].filter(Boolean).join(', '))}</b>.` : ''} ${s.analysis?.by === 'ai' ? 'Read by AI.' : ''}</div>
 
   ${opts.length || extra.length ? `<div class="section-h"><h3>Tap the right one</h3></div>` : `<div class="card small muted">No match in OpenStreetMap yet. Search a different spelling, use Google Maps, or drop the pin yourself.</div>`}
-  ${(addr?.address||want.address)?`<div class="card small" style="margin-bottom:10px"><b>${r.addressAccepted?'Your accepted address':'Address from the post'}</b><div class="selectable">${esc(addr?.address||want.address)}</div>${want.addressIncomplete?'<div class="small muted">Street identified; additional locality evidence is needed.</div>':''}${addr&&want.name?`<button class="btn primary block" style="margin-top:10px" data-act="${r.addressAccepted?'resolve-accepted-address':'accept-source-address'}">${r.addressAccepted?'Try to place map pin':'Use this address'}</button><div class="tiny muted" style="margin-top:6px">${r.addressAccepted?'Saved in your Inbox. No pin until coordinates are found.':'Save this destination even if map coordinates are unavailable.'}</div><button class="btn block" style="margin-top:8px" data-act="navigate-source-address">${icon('nav')} Open address in Google Maps</button>`:''}</div>`:''}
+  ${(addr?.address||want.address)?`<div class="card small" style="margin-bottom:10px"><b>${r.userCorrected?'Your corrected address':r.addressAccepted?'Your accepted address':'Address from the post'}</b><div class="selectable">${esc(addr?.address||want.address)}</div><button class="btn block" style="margin-top:8px" data-act="edit-source-address">${icon('edit')} Edit address</button>${want.addressIncomplete?'<div class="small muted">Street identified; additional locality evidence is needed.</div>':''}${addr&&want.name?`<button class="btn primary block" style="margin-top:10px" data-act="${r.addressAccepted?'resolve-accepted-address':'accept-source-address'}">${r.addressAccepted?'Try to place map pin':'Use this address'}</button><div class="tiny muted" style="margin-top:6px">${r.addressAccepted?'Saved in your Inbox. No pin until coordinates are found.':'Save this destination even if map coordinates are unavailable.'}</div><button class="btn block" style="margin-top:8px" data-act="navigate-source-address">${icon('nav')} Open address in Google Maps</button>`:''}</div>`:want.name?`<button class="btn block" data-act="edit-source-address">${icon('edit')} Enter or correct address</button>`:''}
   ${r.lookupDiagnostics?.length?`<div class="card small" style="margin-bottom:10px"><b>Address lookup results</b>${r.lookupDiagnostics.map(d=>`<div class="tiny muted">${esc(d.provider)}: ${esc(d.status)}</div>`).join('')}</div>`:''}
   <button class="btn block" data-act="review-retry-address" style="margin-bottom:10px">Recheck saved caption and address</button>
   ${opts.map((o) => optionHtml(ctx, o, o.originalIndex, ref, 'opt')).join('')}
@@ -115,6 +115,24 @@ function afterPin(ctx, place) {
 }
 
 export const reviewActions = {
+  async 'edit-source-address'(ctx,el) {
+    const {r,s,item}=current(ctx);if(!r||!item)return;
+    const tag=String(s.location||'');
+    const sameTag=nameSimilarity(item.want?.name,tag.split(',')[0])>=0.9;
+    const original=sameTag?tag.split(',').slice(1).join(',').trim().replace(/,\s*(?:USA|United States)$/i,''):'';
+    const value=item.userCorrected?item.want.address:sourceAddress(item.want?.address)?.address||sourceAddress(original)?.address||original||item.want?.address||'';
+    const edited=await promptDialog('Edit restaurant address',{value,multiline:true,body:'Correct the street, city, state or ZIP. Your original post stays unchanged.',placeholder:'Street address, City, ST ZIP',okLabel:'Save and recheck'});
+    if(edited===null)return;
+    // A dialog may outlive the selected review; do not change another restaurant.
+    if(ctx.store.source(r.sourceId)?.review?.[r.idx]!==item){toast('Review changed. Open it again to edit.');return;}
+    try{
+      ctx.ingest.editSourceAddress(r.sourceId,r.idx,edited);
+      r.extra=[];refresh(ctx);toast('Corrected address saved. Checking coordinates…');
+      const p=await ctx.ingest.resolveAcceptedAddress(r.sourceId,r.idx);
+      if(p&&ctx.state.openReview?.sourceId===r.sourceId)afterPin(ctx,p);
+      else if(!p&&ctx.state.openReview?.sourceId===r.sourceId){refresh(ctx);toast('Correction saved. Coordinates still need verification.');}
+    }catch(e){toast(String(e.message||e),6000);}
+  },
   'navigate-source-address'(ctx) {const {r,s,item}=current(ctx);if(!r||!item)return;const tag=sourceAddress(s.location);const a=sourceAddress(item.want?.address)||(tag&&nameSimilarity(item.want?.name,String(s.location||'').split(',')[0])>=0.9?tag:null);if(a)ctx.native.openExternal(mapsSearchUrl(item.want?.name||'',a.address));},
   async 'accept-source-address'(ctx,el) {
     const {r}=current(ctx);if(!r)return;
