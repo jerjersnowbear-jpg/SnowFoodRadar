@@ -43,8 +43,13 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const postUrls = urls.filter((u) => !mapUrls.includes(u));
     const created = [];
 
-    if (mapUrls.length && !postUrls.length && !media.length) {
+    // Maps often sends a preview image alongside the place link. Process the
+    // place first; never turn a map-only share into an unrelated media record.
+    if (mapUrls.length && !postUrls.some(u=>['tiktok','instagram','facebook','youtube','yelp'].includes(platformOf(u)))) {
       const r = await handleMapShare(mapUrls[0], raw);
+      if((r.ok||r.reviewReady)&&store.flush()!==false){
+        for(const m of media){if(m.token)try{native.releaseMedia(m.token);}catch{}}
+      }
       return { kind: 'map', ...r };
     }
     for (const u of postUrls) created.push(addLink(u, { sharedText, defer: true }));
@@ -518,7 +523,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const rawName=share.name||parsed.name||'';
     const candidateName=rawName&&!sourceAddress(rawName)&&!/^[-+]?\d+(?:\.\d+)?\s*,/.test(rawName)&&rawName!=='Pinned place'?rawName:'';
     const name=candidateName||item.want?.name||'';
-    const draft={name,address:a?.address||'',precise:!!parsed.precise&&validPlaceCoords(parsed),lat:parsed.precise?parsed.lat:null,lng:parsed.precise?parsed.lng:null,url:finalUrl};
+    const draft={name,address:a?.address||share.address||'',precise:!!parsed.precise&&validPlaceCoords(parsed),lat:parsed.precise?parsed.lat:null,lng:parsed.precise?parsed.lng:null,url:finalUrl};
     const updated={...item,want:{...item.want,name,address:draft.precise?draft.address:a?.address||item.want?.address||'',city:a?.city||'',region:a?.region||'',country:a?.country||''},mapDraft:draft,mapReturnAt:null,manualDetails:true,singleVenue:item.singleVenue??s.review.length===1,options:[],addressAccepted:false,why:draft.precise?'Map location received. Confirm or edit its name and address.':'Map link received. Confirm restaurant details to look up coordinates.'};
     if(store.source(s.id)?.review?.[idx]!==item)return {ok:false,error:'Original review changed; open it again'};
     store.updateSource(s.id,{review:s.review.map((r,j)=>j===idx?updated:r)});

@@ -2,7 +2,7 @@
 // candidates, plus every way to fix it (search, Google Maps link, drop a pin, hint).
 
 import { $, esc, icon, openSheet, updateSheet, closeSheet, toast, promptDialog, dialog, safeImg } from '../dom.js';
-import { PLATFORMS } from '../../engine/links.js';
+import { PLATFORMS, findUrls, platformOf } from '../../engine/links.js';
 import { lookupCity } from '../../data/cities.js';
 import { haversine, sourceAddress, exactSourceAddress, nameSimilarity } from '../../engine/match.js';
 import { fmtDist } from '../spatial.js';
@@ -88,6 +88,7 @@ function html(ctx, s, idx, extra) {
   ${extra.map((o, i) => optionHtml(ctx, o, i, ref, 'extra')).join('')}
 
   <div class="section">
+    <button class="btn block" data-act="paste-map-link">${icon('map')} Paste Google Maps link</button><div class="tiny muted" style="margin:6px 0 10px">If sharing sends only a picture, copy the place link in Google Maps and paste it here.</div>
     <label class="lbl" for="review-q">Search by name or address</label>
     <div class="add-bar"><input id="review-q" class="field selectable" value="${esc([want.name, addr?.query || want.address || want.city].filter(Boolean).join(' '))}" placeholder="Restaurant name and city" enterkeyhint="search"><button class="btn" data-act="review-search">${icon('search')}</button></div>
     ${s.url && ['instagram', 'facebook', 'tiktok', 'youtube', 'web'].includes(s.platform) ? `<button class="btn block" style="margin-top:10px" data-act="review-read-post">${icon('play')} Read it from the post</button>
@@ -116,6 +117,20 @@ function afterPin(ctx, place) {
 }
 
 export const reviewActions = {
+  async 'paste-map-link'(ctx){
+    const {r,item}=current(ctx);if(!r||!item)return;
+    const value=await promptDialog('Paste Google Maps link',{placeholder:'https://maps.app.goo.gl/…',multiline:true,okLabel:'Import location'});
+    if(!value)return;
+    if(!findUrls(value).some(url=>['gmaps','applemaps'].includes(platformOf(url)))){toast('Copy the place link, not the screenshot');return;}
+    if(ctx.store.source(r.sourceId)?.review?.[r.idx]!==item)return;
+    if(!ctx.ingest.setMapFixTarget({sourceId:r.sourceId,reviewIndex:r.idx})){toast('Could not save the map target');return;}
+    try{
+      const result=await ctx.ingest.handleShare({text:value});
+      if(result.reviewReady){ctx.openReview(result.sourceId,result.reviewIndex);toast('Confirm restaurant details');}
+      else if(result.ok&&result.placeId){closeSheet();ctx.openPlace(result.placeId);}
+      else toast(result.error||'Could not import this link');
+    }catch(e){toast(String(e.message||e),6000);}
+  },
   async 'save-review-details'(ctx,el) {
     const {r,item}=current(ctx);if(!r||!item||el?.disabled)return;
     const name=$('#review-name')?.value.trim()||'';

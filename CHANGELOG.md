@@ -1,3 +1,10 @@
+## 0.7.0 (candidate)
+
+- Process map links before accompanying preview images.
+- Recover Android share text and links from ClipData, HTML anchors and HTTP URI fields.
+- Add Paste Google Maps link to the original review for image-only shares.
+- Preserve manual correction and optional ZIP improvements.
+
 ## 0.6.9 (candidate)
 
 - Allow street, city and state without ZIP; recover ZIP from an exact geocoder result.
