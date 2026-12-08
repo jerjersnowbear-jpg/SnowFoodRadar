@@ -75,6 +75,7 @@ function html(ctx, p) {
   ${p.match?.branchGuess ? `<div class="branch-note">${icon('pin')}<span class="grow">Older automatic branch guess. Verify this address and its linked videos before traveling.</span></div>` : ''}
   ${p.branches && p.branches.length ? `<div class="branch-note">${icon('pin')}<span class="grow">One of ${p.branches.length + 1} locations with this name. Not the one from the video?</span><button class="btn small" data-act="change-branch">Change</button></div>` : ''}
 
+  <button class="btn block" style="margin-top:12px" data-act="tour-from-place" data-id="${esc(p.id)}">${icon('route')} Add to tour</button>
   <div class="section">
     <div class="section-h"><h3>Order this</h3><button class="btn small ghost" data-act="add-dish">${icon('plus')} Dish</button></div>
     ${p.dishes.length ? `<div class="chips wrap">${p.dishes.map((dd, i) => `<button class="chip dish ${dd.tried ? 'tried' : ''}" data-act="toggle-dish" data-i="${i}">${esc(dd.name)}${dd.sourceIds && dd.sourceIds.length > 1 ? ` <span class="hype">×${dd.sourceIds.length}</span>` : ''}</button>`).join('')}</div>

@@ -13,6 +13,7 @@ import { $, $$, esc, icon, toast, closeSheet, closeDialog, sheetOpen, safeImg } 
 import { haversine, hype } from './ui/spatial.js';
 import { renderInbox, inboxActions } from './ui/screens/inbox.js';
 import { renderNearby, nearbyActions } from './ui/screens/nearby.js';
+import { renderTours, tourActions } from './ui/screens/tours.js';
 import { renderYou, youActions } from './ui/screens/you.js';
 import { openPlace, placeActions, refreshPlaceSheet } from './ui/screens/place.js';
 import { openReview, reviewActions } from './ui/screens/review.js';
@@ -30,6 +31,7 @@ applyAppearance();
 
 const state = {
   tab: 'map',
+  tourId:null,
   filter: { status: 'all', cuisine: null, list: null },
   query: '',
   loc: null,
@@ -54,7 +56,7 @@ const ctx = {
   syncAlerts,
 };
 
-const actions = { ...inboxActions, ...nearbyActions, ...youActions, ...placeActions, ...reviewActions };
+const actions = { ...inboxActions, ...nearbyActions, ...youActions, ...tourActions, ...placeActions, ...reviewActions };
 
 // ---------- tabs ----------
 
@@ -71,6 +73,7 @@ function go(tab, { keepSheet = false } = {}) {
 function renderTab() {
   if (state.tab === 'inbox') renderInbox(ctx);
   else if (state.tab === 'nearby') renderNearby(ctx);
+  else if (state.tab === 'tours') renderTours(ctx);
   else if (state.tab === 'you') renderYou(ctx);
   else renderMapOverlay();
 }

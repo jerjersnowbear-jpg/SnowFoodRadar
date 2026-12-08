@@ -3,6 +3,7 @@
 
 import { emojiFor, cuisineById } from './data/food.js';
 import { findSamePlace } from './engine/match.js';
+import { normalizeTour, normalizeTours, tourId } from './engine/tours.js';
 
 export const SCHEMA = 5;
 
@@ -22,7 +23,7 @@ export const DEFAULT_SETTINGS = {
 };
 
 function blank() {
-  return { schema: SCHEMA, places: [], sources: [], lists: defaultLists(), settings: { ...DEFAULT_SETTINGS }, createdAt: Date.now() };
+  return { schema: SCHEMA, places: [], sources: [], tours: [], lists: defaultLists(), settings: { ...DEFAULT_SETTINGS }, createdAt: Date.now() };
 }
 
 function defaultLists() {
@@ -67,6 +68,7 @@ export function createStore(native) {
     out.settings = { ...DEFAULT_SETTINGS, ...(d.settings || {}) };
     out.places = (d.places || []).map(fixPlace);
     out.sources = (d.sources || []).map((s) => ({ placeIds: [], review: [], notes: [], ...s, status: s.status === 'working' || s.status === 'queued' ? 'queued' : s.status }));
+    out.tours = normalizeTours(d.tours);
     out.lists = d.lists && d.lists.length ? d.lists : defaultLists();
     repairLinks(out);
     out.schema = SCHEMA;
@@ -173,6 +175,13 @@ export function createStore(native) {
       changed('places');
     },
 
+    saveTour(value) {
+      const t=normalizeTour({...value,updatedAt:Date.now()});const before=db.tours;
+      if(!before.some(x=>x.id===t.id)&&before.length>=500)throw Error('Tour limit reached');
+      db.tours=before.some(x=>x.id===t.id)?before.map(x=>x.id===t.id?t:x):[t,...before];
+      if(!flush()){db.tours=before;throw Error('Could not save tour');}changed('tours');return t;
+    },
+    removeTour(id){const before=db.tours;db.tours=before.filter(t=>t.id!==id);if(!flush()){db.tours=before;throw Error('Could not remove tour');}changed('tours');},
     addList(name, emoji) { const l = { id: uid('l'), name, emoji: emoji || '⭐' }; db.lists.push(l); changed('lists'); return l; },
     removeList(id) { db.lists = db.lists.filter((l) => l.id !== id); for (const p of db.places) p.lists = p.lists.filter((x) => x !== id); changed('lists'); },
 
@@ -228,6 +237,7 @@ export function createStore(native) {
         }
       }
       for(const s of m.sources){const dest=db.sources.find(x=>x.id===sourceMap.get(s.id));if(dest)dest.placeIds=[...new Set([...dest.placeIds,...s.placeIds.map(x=>placeMap.get(x)).filter(Boolean)])];}
+      for(const t of m.tours){const same=db.tours.find(x=>x.id===t.id);if(same&&JSON.stringify(same)===JSON.stringify(t))continue;if(db.tours.length>=500)break;db.tours.push(same?{...t,id:tourId()}:t);added++;}
       repairLinks(db);
       if(!flush())throw new Error('Merge could not be saved; previous map retained in memory.');
       for(const l of listeners){try{l('all');}catch(e){console.error(e);}}

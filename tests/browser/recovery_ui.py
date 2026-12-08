@@ -17,9 +17,21 @@ with sync_playwright() as p:
         page.route('**/*',lambda route:route.continue_() if route.request.url.startswith(url) else route.abort())
         page.goto(url,wait_until='domcontentloaded')
         expect(page.locator('html')).to_have_attribute('data-ui-ready','true',timeout=15000)
-        for tab in ['inbox','nearby','you','map']:
+        for tab in ['inbox','nearby','tours','you','map']:
             page.locator(f'#tabs [data-tab="{tab}"]').tap()
             expect(page.locator(f'#view-{tab}')).to_have_class('view on' if tab!='map' else __import__('re').compile(r'\bon\b'))
+        page.locator('#tabs [data-tab=tours]').tap()
+        page.locator('[data-act=tour-new]').first.tap()
+        page.locator('#tour-name').fill('Pie adventure')
+        page.locator('#dialog [data-dlg="1"]').tap()
+        page.locator('[data-act=tour-add-stop]').tap()
+        page.locator('#stop-name').fill('Bakery')
+        page.locator('#stop-address').fill('28 W Old St, Petersburg, VA')
+        page.locator('#stop-dish').fill('Apple pie')
+        page.locator('#dialog [data-dlg="1"]').tap()
+        expect(page.locator('#view-tours')).to_contain_text('Apple pie')
+        page.locator('[data-act=tour-visit]').tap()
+        expect(page.locator('#view-tours')).to_contain_text('1 of 1 stops visited')
         page.locator('#tabs [data-tab=inbox]').tap()
         page.locator('[data-act=add-url]').tap()
         expect(page.locator('#toast')).to_contain_text('Paste a link first')
@@ -51,6 +63,8 @@ with sync_playwright() as p:
         expect(page.locator('html')).to_have_attribute('data-ui-ready','true')
         page.locator('#tabs [data-tab=inbox]').tap()
         assert page.evaluate("JSON.parse(localStorage.getItem('snowfood.db')).places.length")==before
+        page.locator('#tabs [data-tab=tours]').tap()
+        expect(page.locator('#view-tours')).to_contain_text('Pie adventure')
         assert not errors, errors
         print(f'PASS actual touch UI and saved data: {width}x{height}',flush=True)
         ctx.close()

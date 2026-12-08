@@ -1,0 +1,21 @@
+nav#tabs{grid-template-columns:repeat(5,minmax(0,1fr));padding-left:4px;padding-right:4px;gap:2px}
+nav#tabs button{min-width:0;font-size:11px}
+#view-tours h2{margin:18px 0 10px}
+.tour-toolbar{margin:16px 0;gap:8px}
+.tour-categories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.tour-categories button{border:1px solid var(--line);background:var(--panel);padding:12px 5px;border-radius:16px;min-height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:13px}
+.tour-categories span{font-size:29px}.tour-categories b{overflow-wrap:anywhere}
+.tour-card{display:flex;align-items:center;gap:12px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:19px;text-align:left;padding:14px;margin-bottom:10px}
+.tour-card b{font-size:18px;overflow-wrap:anywhere}.tour-em{font-size:34px;background:var(--panel2);border-radius:15px;padding:9px;display:inline-block}
+.tour-progress{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin:10px 0}.tour-progress i{height:100%;display:block;background:var(--mint)}
+.tour-hero{background:linear-gradient(135deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:22px;padding:18px;margin-top:10px;overflow-wrap:anywhere}
+.tour-hero .kicker{margin:10px 0 5px}
+.tour-stop{padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:19px;margin-bottom:10px;overflow-wrap:anywhere}
+.tour-number{background:var(--mint);color:var(--primary-ink);width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:700}
+.tour-dish{padding:10px;background:var(--panel2);border-radius:10px;margin-top:10px;font-weight:600}
+.tour-rating{color:var(--amber);margin-top:8px}.tour-stop-actions{gap:6px;margin-top:12px}
+.tour-stop-actions .btn,.tour-stop details .btn{font-size:13px;padding:8px 10px}
+.tour-stop details{margin-top:10px}.tour-stop summary{padding:8px 0;color:var(--muted)}
+#dialog select.field{width:100%;color:var(--text)}
+@media(min-width:720px){.tour-categories{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:350px){.tour-categories{grid-template-columns:repeat(2,minmax(0,1fr))}nav#tabs button{font-size:10px}}

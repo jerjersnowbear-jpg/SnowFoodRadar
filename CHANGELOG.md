@@ -1,3 +1,9 @@
+## 0.8.3 Food Tours candidate
+
+- Fifth Tours tab with 12 food categories, curated tour names and descriptions, saved/manual restaurant stops, specific dishes, day grouping, manual and geographic ordering, directions, visit tracking, dish ratings and private notes.
+- Share readable itinerary or export/import a clean tour JSON file. Local-only: no public catalog or live collaboration server. Existing backups include tours; snapshots remain independent of saved restaurants.
+- Preserve validated interface, signing identity and existing data. Add engine, browser touch and signed APK tour entry checks.
+
 ## 0.8.2 confirmed destination candidate
 
 - Existing user-confirmed destinations appear in Added alongside pinned posts, with Directions by address, Watch and Edit. They no longer count toward the confirmation badge or prompt the user again.

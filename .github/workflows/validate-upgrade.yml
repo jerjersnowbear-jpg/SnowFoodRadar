@@ -22,6 +22,8 @@ jobs:
           node-version: '22'
       - name: Run full engine and regression suite
         run: node --test tests/*.test.mjs
+      - name: Check application JavaScript syntax
+        run: find app/src/main/assets/www/js -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Check desktop helper syntax
         run: python3 -m py_compile tools/transcribe-offline.py
 
@@ -159,8 +161,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: INTERNAL-CI-DO-NOT-INSTALL
-      - run: mv app-release.apk SnowFoodRadar-0.8.2.apk
+      - run: mv app-release.apk SnowFoodRadar-0.8.3.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: SnowFoodRadar-0.8.2-validated-private-key
-          path: SnowFoodRadar-0.8.2.apk
+          name: SnowFoodRadar-0.8.3-validated-private-key
+          path: SnowFoodRadar-0.8.3.apk

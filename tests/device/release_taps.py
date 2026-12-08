@@ -52,6 +52,7 @@ try:
     find('Paste a link first')
     capture('02-inbox-add-feedback')
     tap('Nearby');find('Along a drive');capture('03-nearby')
+    tap('Tours');find('Food tours');tap('Create tour');find('Tour name');capture('03b-tour-create');adb('shell','input','keyevent','4');tap('Cancel')
     tap('You');find('0 spots on your radar');capture('04-passport-empty')
     tap('Map');tap('Try sample spots')
     # Prove the sample button changed persisted app state, not just navigation.
