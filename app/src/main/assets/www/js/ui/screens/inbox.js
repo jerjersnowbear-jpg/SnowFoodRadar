@@ -4,7 +4,7 @@ import { $, esc, icon, toast, promptDialog, confirmDialog, dialog, timeAgo, safe
 import { PLATFORMS } from '../../engine/links.js';
 
 const SHOW = { pinned: 30 };
-const savedReview=r=>!!(r.savedDestination||r.addressAccepted);
+import {isSavedReview as savedReview,savedAddressEntries,addressDirections} from '../saved-destinations.js';
 const allSaved=s=>!!s.review?.length&&s.review.every(savedReview);
 
 function item(ctx, s) {
@@ -15,7 +15,7 @@ function item(ctx, s) {
     queued: ['queued', '⏳ Waiting its turn'],
     working: ['working', `📡 ${s.step || 'Working'}…`],
     pinned: ['pinned', places.length ? '📍 On your map' : '📍 Pinned'],
-    review: ['review', allSaved(s) ? '✓ Saved · map location pending' : 'Confirm place'],
+    review: ['review', allSaved(s) ? '✓ Saved' : 'Confirm place'],
     notfood: ['notfood', '🤔 Didn\'t look like food'],
     failed: ['failed', '⚠️ Couldn\'t read it'],
     dismissed: ['failed', 'Dismissed'],
@@ -40,6 +40,14 @@ function item(ctx, s) {
   </div>`;
 }
 
+export function savedAddressCard({source:s,review:r,index}){
+ const w=r.want||{},thumb=safeImg(s.thumb),pl=PLATFORMS[s.platform]||PLATFORMS.web;
+ const go=addressDirections(w);
+ return '<div class="item saved-pending"><div class="thumb">'+(thumb?'<img src="'+esc(thumb)+'" alt="" loading="lazy">':platformEmoji(s.platform))+'</div><div class="grow"><div class="row wrap"><span class="plat">'+esc(pl.label)+'</span><span class="status pinned">✓ Saved</span></div><div class="item-title">'+esc(w.name||'Saved restaurant')+'</div><div class="small muted">'+esc(w.address||[w.city,w.region].filter(Boolean).join(', '))+'</div><div class="row wrap" style="margin-top:8px;gap:6px">'+
+ (go?'<button class="btn small primary" data-act="saved-directions" data-id="'+esc(s.id)+'" data-i="'+index+'">Directions</button>':'')+
+ (s.url&&/^https?:\/\//i.test(s.url)&&!['gmaps','applemaps'].includes(s.platform)?'<button class="btn small ghost" data-act="open-url" data-url="'+esc(s.url)+'">Watch</button>':'')+
+ '<button class="btn small ghost" data-act="open-review" data-id="'+esc(s.id)+'" data-i="'+index+'">Edit</button></div></div></div>';
+}
 function platformEmoji(p) {
   return { tiktok: '🎵', instagram: '📸', facebook: '📘', youtube: '▶️', gmaps: '🗺️', media: '🎞️', manual: '✍️' }[p] || '🔗';
 }
@@ -48,7 +56,7 @@ export function renderInbox(ctx) {
   const all = ctx.store.db.sources;
   const groups = {
     review: all.filter((s) => s.status === 'review' && !allSaved(s)),
-    addresses: all.filter(s=>s.status==='review'&&allSaved(s)),
+    addresses: savedAddressEntries(all),
     working: all.filter((s) => s.status === 'working' || s.status === 'queued'),
     pinned: all.filter((s) => s.status === 'pinned'),
     other: all.filter((s) => ['failed', 'notfood', 'dismissed'].includes(s.status)),
@@ -71,10 +79,11 @@ export function renderInbox(ctx) {
     </div>
     <details><summary>How video reading works</summary><div class="tiny dim" style="margin-top:8px">${ai ? '✨ AI reading is on (Gemini).' : 'Free reader: captions + on-screen text + imported transcripts. Open a saved post’s menu to add a transcript. Gemini is optional.'}</div></details></div>
     ${groups.review.length ? `<div class="section"><div class="section-h"><h2>Confirm places</h2><span class="muted small">${groups.review.length}</span></div>${groups.review.map((s) => item(ctx, s)).join('')}</div>` : ''}
-    ${groups.addresses.length?`<div class="section"><div class="section-h"><h2>Want to go · location pending</h2><span class="muted small">${groups.addresses.length}</span></div>${groups.addresses.map(s=>item(ctx,s)).join('')}</div>`:''}
+
     ${groups.working.length ? `<div class="section"><div class="section-h"><h2>On the radar</h2><span class="muted small">${groups.working.length}</span></div>${groups.working.map((s) => item(ctx, s)).join('')}</div>` : ''}
-    <div class="section"><div class="section-h"><h2>Added</h2><span class="muted small">${groups.pinned.length}</span></div>
-      ${groups.pinned.length ? groups.pinned.slice(0, SHOW.pinned).map((s) => item(ctx, s)).join('') : '<div class="card muted small">Nothing yet. Your first share will show up here.</div>'}
+    <div class="section" id="saved-added"><div class="section-h"><h2>Added</h2><span class="muted small">${groups.pinned.length+groups.addresses.length}</span></div>
+      ${groups.addresses.map(savedAddressCard).join('')}
+      ${groups.pinned.length ? groups.pinned.slice(0, SHOW.pinned).map((s) => item(ctx, s)).join('') : groups.addresses.length?'':'<div class="card muted small">Nothing yet. Your first share will show up here.</div>'}
       ${groups.pinned.length > SHOW.pinned ? `<button class="btn block" data-act="show-more">Show ${Math.min(30, groups.pinned.length - SHOW.pinned)} more</button>` : ''}
     </div>
     ${groups.other.length ? `<div class="section"><div class="section-h"><h2>Set aside</h2><span class="muted small">${groups.other.length}</span></div>${groups.other.map((s) => item(ctx, s)).join('')}</div>` : ''}
@@ -86,6 +95,7 @@ export function renderInbox(ctx) {
 }
 
 export const inboxActions = {
+  'saved-directions'(ctx,el){const r=ctx.store.source(el.dataset.id)?.review?.[Number(el.dataset.i)];if(!savedReview(r))return;const url=addressDirections(r.want);if(url)ctx.native.openExternal(url);},
   async 'add-url'(ctx) {
     const input = $('#add-url');
     const text = (input?.value || '').trim();

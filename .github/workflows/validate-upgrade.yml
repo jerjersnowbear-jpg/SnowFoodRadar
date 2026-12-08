@@ -159,8 +159,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: INTERNAL-CI-DO-NOT-INSTALL
-      - run: mv app-release.apk SnowFoodRadar-0.8.1.apk
+      - run: mv app-release.apk SnowFoodRadar-0.8.2.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: SnowFoodRadar-0.8.1-validated-private-key
-          path: SnowFoodRadar-0.8.1.apk
+          name: SnowFoodRadar-0.8.2-validated-private-key
+          path: SnowFoodRadar-0.8.2.apk

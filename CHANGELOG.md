@@ -1,3 +1,9 @@
+## 0.8.2 confirmed destination candidate
+
+- Existing user-confirmed destinations appear in Added alongside pinned posts, with Directions by address, Watch and Edit. They no longer count toward the confirmation badge or prompt the user again.
+- Map offers a shortcut to saved addresses. Automatic coordinate recovery continues separately and retains confirmed textual identity. No fabricated pins.
+- Existing database and signing identity retained. Shared map synchronization is not part of this change.
+
 ## 0.8.1 recovery candidate
 
 - Give the video link and Add button stable accessibility labels and display inline empty-input feedback. Signed-release touch tests now assert an actual response and persistent sample count instead of assuming Android exposes placeholder text. Capture screenshots, accessibility trees and failure logs.

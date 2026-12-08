@@ -324,7 +324,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       const already=pinned.some(id=>{const p=store.place(id);return p&&sourceAddress(p.address)?.query.toLowerCase()===key&&nameSimilarity(p.name,old.want.name)>=0.9;});
       if(already)continue;
       const n=keepReviews.findIndex(r=>sourceAddress(r.want?.address)?.query.toLowerCase()===key&&nameSimilarity(r.want.name,old.want.name)>=0.9);
-      if(n>=0)keepReviews[n]={...keepReviews[n],...(old.userCorrected?{userCorrected:true,originalAddress:old.originalAddress,want:old.want,options:[]}:{}),addressAccepted:true,acceptedAt:old.acceptedAt,why:'Address accepted. Waiting for map coordinates.'};
+      if(n>=0)keepReviews[n]={...keepReviews[n],...(old.userCorrected?{userCorrected:true,originalAddress:old.originalAddress,want:old.want,options:[]}:{}),addressAccepted:true,acceptedAt:old.acceptedAt,why:'Address confirmed by you. Saved to your collection.'};
       else keepReviews.unshift(old);
     }
     keepReviews=dedupeReviews(keepReviews);
@@ -574,7 +574,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       const latest=stillCurrent();if(!latest)return false;
       const i=latest.review.indexOf(r);
       if(point&&validPlaceCoords(point)){
-        const p=choose(s.id,i,{...point,name:point.name||name,by:'saved-location-recovery'});
+        const p=choose(s.id,i,{...point,name,address:a?want.address:(point.address||want.address),by:'saved-location-recovery'});
         if(p&&store.flush()!==false){emit({type:'done',id:s.id,status:store.source(s.id).status,placeIds:store.source(s.id).placeIds});return true;}
         return false;
       }

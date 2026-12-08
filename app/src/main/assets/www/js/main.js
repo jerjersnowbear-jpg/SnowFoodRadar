@@ -17,6 +17,7 @@ import { renderYou, youActions } from './ui/screens/you.js';
 import { openPlace, placeActions, refreshPlaceSheet } from './ui/screens/place.js';
 import { openReview, reviewActions } from './ui/screens/review.js';
 import { loadSamples } from './ui/sample.js';
+import {confirmationCount,savedAddressEntries,isSavedReview} from './ui/saved-destinations.js';
 
 const store = createStore(native);
 store.load();
@@ -87,7 +88,7 @@ function render() {
 }
 
 function renderBadge() {
-  const n = store.db.sources.filter((s) => s.status === 'review').length;
+  const n = confirmationCount(store.db.sources);
   const b = $('#inbox-badge');
   b.textContent = n;
   b.classList.toggle('hidden', !n);
@@ -137,6 +138,8 @@ function renderMapOverlay() {
     ...db.lists.filter((l) => db.places.some((p) => p.lists.includes(l.id))).map((l) => chip('filter-list', l.id, `${esc(l.emoji)} ${esc(l.name)}`, f.list === l.id)),
     ...cuisines.map((c) => chip('filter-cuisine', c.id, `${c.emoji} ${esc(c.label)}`, f.cuisine === c.id)),
   ].join('') : '';
+  const savedAddresses=savedAddressEntries(db.sources).length;
+  if(savedAddresses)$('#map-chips').insertAdjacentHTML('beforeend',`<button class="chip" data-act="go-saved-addresses">Saved addresses <span class="dim">${savedAddresses}</span></button>`);
   const empty = $('#map-empty');
   $('#view-map').classList.toggle('empty', !db.places.length && !state.picking);
   if (!db.places.length && !state.picking) {
@@ -279,7 +282,9 @@ ingest.on((e) => {
       pulse(`<div class="done-ico">📍</div><div class="grow"><div class="t1 ell">Pinned ${esc(names.join(', ') || 'it')}</div><div class="t2 ell">${esc(sourceLabel(s))}</div></div><button class="btn small primary" data-act="open-place" data-id="${first}">View</button>`, 6500);
       if (first && state.tab === 'map' && !sheetOpen()) { ctx.mapView?.select(first); }
     } else if (e.status === 'review') {
-      pulse(`<div class="done-ico" style="background:rgba(255,181,71,.15)">👀</div><div class="grow"><div class="t1 ell">Confirm your place</div><div class="t2 ell">${esc(sourceLabel(s))}</div></div><button class="btn small amber" data-act="open-review" data-id="${s.id}" data-i="0">Confirm</button>`, 9000);
+      const index=s.review.findIndex(r=>!isSavedReview(r));
+      if(index<0){pulse(`<div class="done-ico">✓</div><div class="grow"><div class="t1">Saved to your collection</div></div><button class="btn small" data-act="go-saved-addresses">View</button>`,5000);render();return;}
+      pulse(`<div class="done-ico" style="background:rgba(255,181,71,.15)">👀</div><div class="grow"><div class="t1 ell">Confirm your place</div><div class="t2 ell">${esc(sourceLabel(s))}</div></div><button class="btn small amber" data-act="open-review" data-id="${s.id}" data-i="${index}">Confirm</button>`, 9000);
     } else if (e.status === 'notfood') {
       pulse(`<div class="done-ico" style="background:var(--panel2)">🤔</div><div class="grow"><div class="t1">That didn't look like food</div><div class="t2 ell">Saved in Inbox if you want to add it anyway</div></div>`, 5000);
     } else {
@@ -323,6 +328,7 @@ document.addEventListener('click', async (ev) => {
     case 'filter-list': state.filter = { ...state.filter, list: state.filter.list === el.dataset.v ? null : el.dataset.v, cuisine: null }; refreshMap(); fitVisible(); return;
     case 'open-place': $('#search-results').classList.add('hidden'); ctx.openPlace(el.dataset.id); return;
     case 'open-review': ctx.openReview(el.dataset.id, +(el.dataset.i || 0)); return;
+    case 'go-saved-addresses': go('inbox');document.querySelector('#saved-added')?.scrollIntoView({block:'start'});return;
     case 'go-inbox': go('inbox'); setTimeout(() => $('#add-url')?.focus(), 80); return;
     case 'load-samples': { const n = loadSamples(store); toast(`Added ${n} sample spots`); refreshMap(); setTimeout(() => ctx.mapView?.fit(store.db.places), 300); return; }
     case 'search-world': searchWorld(el.dataset.q); return;

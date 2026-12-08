@@ -75,7 +75,7 @@ export function html(ctx, s, idx, extra=[],draft=null) {
   <div class="row review-source"><div class="src" style="padding:0;border:0"><div class="thumb">${thumb?`<img src="${esc(thumb)}" alt="">`:'🍴'}</div></div><div class="grow"><b>${esc(want.name||'New restaurant')}</b><div class="small muted">${esc([pl.label,s.author].filter(Boolean).join(' · '))}</div>${watchable?`<button class="btn small ghost" style="margin-top:4px;padding:5px 0;min-height:36px;border:0;justify-content:flex-start" data-act="open-url" data-url="${esc(s.url)}">${icon('play')} Watch it again</button>`:''}</div></div>
   <label class="lbl" for="review-name">Restaurant name</label><input class="field selectable" id="review-name" value="${esc(draft?.name??want.name??'')}" placeholder="Restaurant name" maxlength="160">
   <label class="lbl" for="review-address">Address <span class="muted tiny">(if known)</span></label><textarea class="field selectable" id="review-address" rows="2" maxlength="500" style="min-height:64px" placeholder="Street, city, state">${esc(draft?.address??(addr?.address||want.address||''))}</textarea>
-  <p class="small muted" style="margin:10px 0 14px">${r.savedDestination||r.addressAccepted?'Saved in your collection. Map location pending.':(r.mapDraft?.precise||r.resolvedAddress)?'Location found. Ready to save.':'We’ll find the map location for you.'}</p>
+  <p class="small muted" style="margin:10px 0 14px">${r.savedDestination||r.addressAccepted?'Saved in your collection. Your address is confirmed.':(r.mapDraft?.precise||r.resolvedAddress)?'Location found. Ready to save.':'We’ll find the map location for you.'}</p>
   <button class="btn primary block" data-act="save-review-details">${r.savedDestination||r.addressAccepted?'Save changes':'Save place'}</button>
   ${choices.length?`<div style="margin-top:14px"><b>Which location?</b><div class="small muted">These locations match the video. Tap the correct one to save.</div>${choices.map(o=>`<button class="btn block" style="margin-top:8px;text-align:left;justify-content:flex-start" data-act="choose-option" data-src="opt" data-i="${o.originalIndex}"><span><b>${esc(o.name)}</b><span class="small muted" style="display:block">${esc(o.address||[o.city,o.region].filter(Boolean).join(', '))}</span></span></button>`).join('')}</div>`:''}
   <details id="review-help" ${draft?.expanded?'open':''} style="margin-top:16px;border-top:1px solid var(--line)"><summary style="padding:14px 0;cursor:pointer;font-weight:600">More options <span class="muted small">· location help</span></summary>
@@ -165,7 +165,7 @@ export const reviewActions = {
       saved=ctx.ingest.editReviewDetails(r.sourceId,r.idx,{name,address,allowIncomplete:true});
     }catch(e){toast(String(e.message||e),6000);if(el)el.disabled=false;return;}
     closeSheet();
-    toast(saved.place?'Saved to your map':'Saved to Want to go');
+    toast('Saved to your collection');
     if(saved.place||!saved.review?.addressAccepted)return;
     try{await ctx.ingest.resolveAcceptedAddress(r.sourceId,r.idx);}
     catch(e){console.warn('Saved place location lookup failed',e);}
