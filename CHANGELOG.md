@@ -1,5 +1,7 @@
 ## 0.8.1 recovery candidate
 
+- Give the video link and Add button stable accessibility labels and display inline empty-input feedback. Signed-release touch tests now assert an actual response and persistent sample count instead of assuming Android exposes placeholder text. Capture screenshots, accessibility trees and failure logs.
+
 - Restore the validated 0.7.8 interface after the unvalidated Signature build was reported unresponsive. Preserve package identity, private certificate, schema and TikTok engine; increment version code to 28 for in-place updates.
 - Guard startup and prevent hidden overlays from intercepting touches.
 - Require real browser touch navigation and actual signed APK touch smoke validation before final distribution. Internal build inputs are clearly labeled.

@@ -23,6 +23,8 @@ with sync_playwright() as p:
         page.locator('#tabs [data-tab=inbox]').tap()
         page.locator('[data-act=add-url]').tap()
         expect(page.locator('#toast')).to_contain_text('Paste a link first')
+        expect(page.locator('#add-feedback')).to_have_text('Paste a link first')
+        expect(page.locator('#add-feedback')).to_be_visible()
         page.locator('#tabs [data-tab=you]').tap()
         page.locator('[data-act=appearance][data-v=light]').tap()
         expect(page.locator('html')).to_have_attribute('data-appearance','light')

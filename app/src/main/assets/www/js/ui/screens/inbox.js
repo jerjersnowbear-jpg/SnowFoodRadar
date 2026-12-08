@@ -64,7 +64,7 @@ export function renderInbox(ctx) {
     <h1>Inbox</h1>
     <p class="muted" style="margin:6px 0 16px">Find it. Share it. Save it.</p>
     <div class="import-panel">
-    <div class="add-bar"><input id="add-url" class="field selectable" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste a link" value="${esc(prevInput)}" enterkeyhint="go"><button class="btn primary" data-act="add-url">Add</button></div>
+    <div class="add-bar"><input id="add-url" class="field selectable" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Restaurant video link" placeholder="Paste a link" value="${esc(prevInput)}" enterkeyhint="go"><button class="btn primary" data-act="add-url" aria-label="Add video">Add</button></div><p id="add-feedback" class="small muted" role="status" aria-live="polite" hidden></p>
     <div class="add-tools">
       <button class="btn" data-act="add-media">${icon('photo')} Screenshot / video</button>
       <button class="btn" data-act="bulk">${icon('stack')} Rescue old saves</button>
@@ -89,7 +89,7 @@ export const inboxActions = {
   async 'add-url'(ctx) {
     const input = $('#add-url');
     const text = (input?.value || '').trim();
-    if (!text) { toast('Paste a link first'); return; }
+    if (!text) { const feedback=$('#add-feedback');if(feedback){feedback.hidden=false;feedback.textContent='Paste a link first';} toast('Paste a link first'); return; }
     const r = await ctx.ingest.handleShare({ text });
     input.value = '';
     if (r.kind === 'map') { if (r.ok) { toast('Pinned from map link'); ctx.openPlace(r.placeId); } else toast(r.error); return; }
