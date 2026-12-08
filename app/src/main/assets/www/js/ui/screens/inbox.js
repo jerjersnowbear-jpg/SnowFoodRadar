@@ -23,7 +23,7 @@ function item(ctx, s) {
   const text = allSaved(s)?s.review.map(r=>[r.want?.name,r.want?.address].filter(Boolean).join(' · ')).join(' / '):s.caption || s.title || s.hint || (s.url ? s.url : 'Shared media');
   const venue=places[0]?.name||s.review?.find(r=>r.want?.name)?.want?.name||'';
   return `
-  <div class="item ${s.status === 'review' ? 'review' : ''} ${s.status === 'working' ? 'working' : ''} ${allSaved(s)?'saved-pending':''}">
+  <div class="item ${s.status === 'review' ? 'review' : ''} ${s.status === 'working' ? 'working' : ''} ${allSaved(s)?'saved-destination':''}">
     <div class="thumb">${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : s.status === 'working' ? '<div class="radar mini"><div class="sweep"></div></div>' : platformEmoji(s.platform)}</div>
     <div class="grow">
       <div class="row wrap" style="gap:6px"><span class="plat"><i style="background:${pl.color}"></i>${esc(pl.label)}</span><span class="small muted ell" style="max-width:45%">${esc(s.author || '')}</span><span class="tiny dim">${timeAgo(s.createdAt)}</span></div>
@@ -43,7 +43,7 @@ function item(ctx, s) {
 export function savedAddressCard({source:s,review:r,index}){
  const w=r.want||{},thumb=safeImg(s.thumb),pl=PLATFORMS[s.platform]||PLATFORMS.web;
  const go=addressDirections(w);
- return '<div class="item saved-pending"><div class="thumb">'+(thumb?'<img src="'+esc(thumb)+'" alt="" loading="lazy">':platformEmoji(s.platform))+'</div><div class="grow"><div class="row wrap"><span class="plat">'+esc(pl.label)+'</span><span class="status pinned">✓ Saved</span></div><div class="item-title">'+esc(w.name||'Saved restaurant')+'</div><div class="small muted">'+esc(w.address||[w.city,w.region].filter(Boolean).join(', '))+'</div><div class="row wrap" style="margin-top:8px;gap:6px">'+
+ return '<div class="item saved-destination"><div class="thumb">'+(thumb?'<img src="'+esc(thumb)+'" alt="" loading="lazy">':platformEmoji(s.platform))+'</div><div class="grow"><div class="row wrap"><span class="plat">'+esc(pl.label)+'</span><span class="status pinned">✓ Saved</span></div><div class="item-title">'+esc(w.name||'Saved restaurant')+'</div><div class="small muted">'+esc(w.address||[w.city,w.region].filter(Boolean).join(', '))+'</div><div class="row wrap" style="margin-top:8px;gap:6px">'+
  (go?'<button class="btn small primary" data-act="saved-directions" data-id="'+esc(s.id)+'" data-i="'+index+'">Directions</button>':'')+
  (s.url&&/^https?:\/\//i.test(s.url)&&!['gmaps','applemaps'].includes(s.platform)?'<button class="btn small ghost" data-act="open-url" data-url="'+esc(s.url)+'">Watch</button>':'')+
  '<button class="btn small ghost" data-act="open-review" data-id="'+esc(s.id)+'" data-i="'+index+'">Edit</button></div></div></div>';

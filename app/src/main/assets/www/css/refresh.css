@@ -77,10 +77,10 @@ nav#tabs button svg{width:23px;height:23px}
 .item .grow{overflow-wrap:anywhere}
 .item .icon-btn{min-width:44px;min-height:44px}
 .item.review{background:var(--panel);border-color:var(--notice-line)}
-.item.saved-pending{border-color:var(--line);background:var(--panel)}
+.item.saved-destination{border-color:var(--line);background:var(--panel)}
 .item-title{font:600 18px/1.25 var(--display);margin:5px 0 2px}
 .status{font-size:12px;font-weight:700;letter-spacing:0}
-.status.review{color:var(--amber)}.saved-pending .status.review{color:var(--mint)}
+.status.review{color:var(--amber)}.saved-destination .status.review{color:var(--mint)}
 .plat{border:0;background:var(--panel2);padding:3px 8px;font-size:12px}
 .placechips button{background:var(--wash);border-color:var(--line);min-height:36px}
 .import-panel{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:14px;margin-bottom:20px}
