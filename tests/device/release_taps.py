@@ -10,7 +10,7 @@ def find(label):
     for _ in range(8):
         try:
             for n in dump().iter('node'):
-                if n.get('text','').strip()==label or n.get('content-desc','').strip()==label:
+                if n.get('text','').strip().casefold()==label.casefold() or n.get('content-desc','').strip().casefold()==label.casefold():
                     x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds','')))
                     if x2>x1 and y2>y1:return ((x1+x2)//2,(y1+y2)//2)
         except (ET.ParseError,subprocess.CalledProcessError,ValueError):pass
@@ -26,9 +26,9 @@ tap('Nearby');find('Along a drive')
 tap('You');find('Your food passport')
 tap('Map');find('Try sample spots')
 tap('Try sample spots')
-tap('Inbox');find('Added')
+tap('Inbox');find('Added');find('🍖 Smoke & Ember Pit (sample)')
 adb('shell','am','force-stop',PKG)
 adb('shell','am','start','-W','-n',PKG+'/.MainActivity')
 time.sleep(10)
-tap('Inbox');find('Added')
+tap('Inbox');find('Added');find('🍖 Smoke & Ember Pit (sample)')
 print('SIGNED_RELEASE_TOUCH_TEST_PASSED')
