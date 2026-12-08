@@ -1,9 +1,9 @@
-## 0.8.0 (Signature Edition candidate)
+## 0.8.1 recovery candidate
 
-- Branded adaptive launcher and Android splash, local vector cuisine art and refined map colors, markers and clusters.
-- Saved collection gallery/list and source Inbox, swipeable map preview cards, photo collection covers, cuisine tiles and passport milestones.
-- Original video overlay, sticky directions, dish cards, progressive settings, accessible gestures and refined save/progress states.
-- Existing recognition, location verification, storage schema and signing remain unchanged. No paid assets or new permissions.
+- Restore the validated 0.7.8 interface after the unvalidated Signature build was reported unresponsive. Preserve package identity, private certificate, schema and TikTok engine; increment version code to 28 for in-place updates.
+- Guard startup and prevent hidden overlays from intercepting touches.
+- Require real browser touch navigation and actual signed APK touch smoke validation before final distribution. Internal build inputs are clearly labeled.
+- Signature UI is retained in Git history for isolated testing, not included in this recovery release.
 
 ## 0.7.8 (visual refresh candidate)
 

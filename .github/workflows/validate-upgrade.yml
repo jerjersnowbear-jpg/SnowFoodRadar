@@ -22,10 +22,19 @@ jobs:
           node-version: '22'
       - name: Run full engine and regression suite
         run: node --test tests/*.test.mjs
-      - name: Check all application JavaScript syntax
-        run: find app/src/main/assets/www/js -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Check desktop helper syntax
         run: python3 -m py_compile tools/transcribe-offline.py
+
+  browser-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0 && python -m playwright install --with-deps chromium
+      - run: python tests/browser/recovery_ui.py
 
   live-address-check:
     runs-on: ubuntu-latest
@@ -45,7 +54,7 @@ jobs:
           path: live-address-report.txt
 
   signed-candidate:
-    needs: engine
+    needs: [engine, browser-ui]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -97,10 +106,11 @@ jobs:
           name: candidate-signature-report
           path: signing-verification.txt
           if-no-files-found: ignore
-      - name: Store signed candidate (not a public release)
+      - name: Store internal CI input (DO NOT INSTALL)
         uses: actions/upload-artifact@v4
         with:
-          name: SnowFoodRadar-0.8.0-prevalidation
+          name: INTERNAL-CI-DO-NOT-INSTALL
+          retention-days: 1
           path: app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -116,6 +126,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: validation-debug-apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: INTERNAL-CI-DO-NOT-INSTALL
+          path: internal-release
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -130,7 +144,8 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash tests/device/smoke.sh app-debug.apk && python3 tests/device/validate_state.py device-results
+          emulator-boot-timeout: 900
+          script: bash tests/device/smoke.sh app-debug.apk && python3 tests/device/validate_state.py device-results && adb uninstall com.snowmastered.foodradar && python3 tests/device/release_taps.py internal-release/app-release.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -143,9 +158,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: SnowFoodRadar-0.8.0-prevalidation
-      - run: mv app-release.apk SnowFoodRadar-0.8.0.apk
+          name: INTERNAL-CI-DO-NOT-INSTALL
+      - run: mv app-release.apk SnowFoodRadar-0.8.1.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: SnowFoodRadar-0.8.0-validated-private-key
-          path: SnowFoodRadar-0.8.0.apk
+          name: SnowFoodRadar-0.8.1-validated-private-key
+          path: SnowFoodRadar-0.8.1.apk

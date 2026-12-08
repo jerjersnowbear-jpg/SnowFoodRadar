@@ -106,3 +106,8 @@ nav#tabs button svg{width:23px;height:23px}
 @media(max-width:380px){.item .thumb{width:66px;height:88px}.item{gap:8px;padding:10px}.review-source .src .thumb{width:60px;height:80px}.sheet .body{padding-left:14px;padding-right:14px}.setting{flex-wrap:wrap}.stats{gap:6px}.stat{padding:10px 7px}.spot .em{width:50px;height:50px}}
 @media(min-width:720px){.sheet{width:min(620px,90vw);margin-left:0;left:50%;transform:translate(-50%,105%)}.sheet.show{transform:translate(-50%,0)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Hidden sheets and overlays must never intercept a tap. */
+.sheet:not(.show),.dialog:not(.show),.scrim:not(.show),#pulse:not(.show){pointer-events:none!important;visibility:hidden}
+.sheet.show,.dialog.show{visibility:visible;pointer-events:auto}
+nav#tabs button{touch-action:manipulation}

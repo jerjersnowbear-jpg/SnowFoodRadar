@@ -6,13 +6,12 @@ import { PLATFORMS } from '../../engine/links.js';
 import { placeCuisineLabel } from '../../store.js';
 import { fmtDist } from '../spatial.js';
 import { directionsUrl } from '../exports.js';
-import { cuisineIcon, platformGlyph } from '../signature.js';
 
 export function openPlace(ctx, id, { fly = true } = {}) {
   const p = ctx.store.place(id);
   if (!p) return;
   if (ctx.state.tab !== 'map') ctx.go('map', { keepSheet: true });
-  openSheet(html(ctx, p), {className:'signature-profile',foot:profileFoot(p),
+  openSheet(html(ctx, p), {
     onClose: () => { ctx.state.openPlaceId = null; ctx.mapView?.select(null, { fly: false }); },
   });
   ctx.state.openPlaceId = id;
@@ -27,9 +26,7 @@ export function refreshPlaceSheet(ctx) {
   const notes = body.querySelector('#place-notes');
   if (notes && document.activeElement === notes) return; // don't clobber typing
   const top = body.scrollTop;
-  const expanded=!!body.querySelector('.signature-details')?.open;
   updateSheet(html(ctx, p));
-  if(expanded)body.querySelector('.signature-details').open=true;
   body.scrollTop = top;
   wire(ctx);
 }
@@ -41,10 +38,9 @@ function wire(ctx) {
 
 function platBadge(s) {
   const pl = PLATFORMS[s.platform] || PLATFORMS.web;
-  return `<span class="plat">${platformGlyph(s.platform)}${esc(pl.label)}</span>`;
+  return `<span class="plat"><i style="background:${pl.color}"></i>${esc(pl.label)}</span>`;
 }
 
-function profileFoot(p){return `<button class="btn primary block" data-act="directions">${icon('nav')} Directions</button>`;}
 function html(ctx, p) {
   const db = ctx.store.db;
   const srcs = p.sourceIds.map((id) => ctx.store.source(id)).filter(Boolean);
@@ -57,7 +53,7 @@ function html(ctx, p) {
 
   return `
   <div class="hero ${thumb?'place-hero':''}">
-    ${thumb?`<div class="place-cover"><img src="${esc(thumb)}" alt="Saved video cover"><span class="cover-label">${esc(p.emoji)} From your saved video</span>${watchable.length?`<button class="cover-play" data-act="watch" aria-label="Watch original video">${icon('play')}</button>`:''}</div>`:`<div class="avatar ${been?'been':''}">${cuisineIcon(p.cuisine)}</div>`}
+    ${thumb?`<div class="place-cover"><img src="${esc(thumb)}" alt="Saved video cover"><span class="cover-label">${esc(p.emoji)} From your saved video</span></div>`:`<div class="avatar ${been?'been':''}">${esc(p.emoji)}</div>`}
     <div class="grow">
       <h2>${esc(p.name)}</h2>
       ${meta ? `<div class="muted small" style="margin-top:3px">${esc(meta)}</div>` : ''}
@@ -69,7 +65,8 @@ function html(ctx, p) {
     <button class="want ${!been ? 'on' : ''}" data-act="set-status" data-v="want">Want to go</button>
     <button class="been ${been ? 'on' : ''}" data-act="set-status" data-v="been">Been here</button>
   </div>
-  <div class="actions signature-profile-actions">
+  <div class="actions">
+    <button data-act="directions">${icon('nav')}Go</button>
     <button data-act="watch" ${watchable.length ? '' : 'disabled style="opacity:.4"'}>${icon('play')}Watch</button>
     <button data-act="share-place">${icon('share')}Share</button>
     <button data-act="edit-place">${icon('edit')}Edit</button>
@@ -80,7 +77,7 @@ function html(ctx, p) {
 
   <div class="section">
     <div class="section-h"><h3>Order this</h3><button class="btn small ghost" data-act="add-dish">${icon('plus')} Dish</button></div>
-    ${p.dishes.length ? `<div class="dish-grid">${p.dishes.map((dd, i) => `<button class="chip dish ${dd.tried ? 'tried' : ''}" data-act="toggle-dish" data-i="${i}">${esc(dd.name)}${dd.sourceIds && dd.sourceIds.length > 1 ? ` <span class="hype">×${dd.sourceIds.length}</span>` : ''}</button>`).join('')}</div>
+    ${p.dishes.length ? `<div class="chips wrap">${p.dishes.map((dd, i) => `<button class="chip dish ${dd.tried ? 'tried' : ''}" data-act="toggle-dish" data-i="${i}">${esc(dd.name)}${dd.sourceIds && dd.sourceIds.length > 1 ? ` <span class="hype">×${dd.sourceIds.length}</span>` : ''}</button>`).join('')}</div>
       <div class="tiny dim" style="margin-top:8px">Tap a dish once you've tried it.</div>` : '<div class="muted small">No dishes yet. Add the one that made you save it.</div>'}
   </div>
 
@@ -114,7 +111,7 @@ function html(ctx, p) {
     <div class="chips wrap">${db.lists.map((l) => `<button class="chip ${p.lists.includes(l.id) ? 'on' : ''}" data-act="toggle-list" data-v="${l.id}">${esc(l.emoji)} ${esc(l.name)}</button>`).join('')}</div>
   </div>
 
-  <details class="section small dim signature-details"><summary>Location and place management</summary><div style="line-height:1.6">
+  <div class="section small dim" style="line-height:1.6">
     ${p.address ? `📍 <span class="selectable">${esc(p.address)}</span><br>` : ''}
     ${p.match ? `Found by: ${esc(matchLabel(p.match))}<br>` : ''}
     Added ${timeAgo(p.createdAt)}${p.visitedAt ? ` · visited ${timeAgo(p.visitedAt)}` : ''}
@@ -122,7 +119,7 @@ function html(ctx, p) {
       <button class="btn small" data-act="move-pin">${icon('pin')} Move pin</button>
       <button class="btn small danger" data-act="delete-place">Delete spot</button>
     </div>
-  </div></details>`;
+  </div>`;
 }
 
 function matchLabel(m) {
