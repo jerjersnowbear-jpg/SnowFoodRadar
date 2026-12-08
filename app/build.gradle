@@ -2,12 +2,12 @@ plugins { id 'com.android.application' }
 
 android {
     namespace 'com.snowmastered.foodradar'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId 'com.snowmastered.foodradar'
         minSdk 26
-        targetSdk 35
+        targetSdk 36
         versionCode 7
         versionName '0.5.2'
     }
