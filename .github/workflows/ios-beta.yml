@@ -1,0 +1,31 @@
+name: iOS beta compile
+on:
+  push:
+    branches: [ios-testflight]
+    paths: ['ios/**', 'app/src/main/assets/www/**', '.github/workflows/ios-beta.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Xcode version
+        run: xcodebuild -version
+      - name: Install project generator
+        run: brew install xcodegen
+      - name: Generate project and bundle app assets
+        run: bash ios/prepare.sh
+      - name: Compile app and share extension without signing
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/SnowFoodRadar.xcodeproj -scheme SnowFoodRadar -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO build | tee ios/build-log.txt
+      - name: Upload compile log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-log
+          path: ios/build-log.txt
+          if-no-files-found: ignore
