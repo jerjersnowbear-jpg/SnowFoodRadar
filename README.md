@@ -1,12 +1,12 @@
-# SnowFood Radar 0.5.2
+# SnowFood Radar 0.8.4 release candidate
 
 Share a food video from TikTok, Instagram, Facebook or YouTube to SnowFood Radar. It reads the post, works out which restaurant it is, and pins it on your own food map, with the dishes worth ordering.
 
 ## Install on your phone
 
-1. Open the latest release on your phone: **github.com/jerjersnowbear-jpg/SnowFoodRadar/releases/latest**
-2. Download `SnowFoodRadar-0.5.2.apk` and open it. If Android asks, allow installs from your browser or Files app.
-3. Every build is signed with the same key, so future builds install over this one and keep your map.
+1. For the new candidate, open the GitHub Actions workflow and download only the validated-private-key APK artifact after all jobs pass.
+2. Do not install an internal CI input. Legacy shared-key users must back up their map before reinstalling; see [private-key migration](docs/PRIVATE-KEY-MIGRATION.md).
+3. The signed Play AAB is a separate artifact and is intended for Play Console testing, not direct installation.
 
 Android 8.0 or newer. No account, no ads, no paid API.
 
@@ -51,18 +51,22 @@ Add a free Google Gemini key (aistudio.google.com → Get API key) in **You → 
 - Map tiles: [OpenFreeMap](https://openfreemap.org) (free, no key). Map data © OpenStreetMap contributors (ODbL).
 - Place search: [Photon](https://photon.komoot.io) by komoot on OpenStreetMap data. Requests are user-triggered, cached and spaced at least one second apart. You can point the app at your own Photon server or turn search off in Settings.
 - Post details: TikTok and YouTube official oEmbed endpoints; Instagram's public embed page; public page tags for Facebook and other sites.
-- On-device text reading: Google ML Kit (bundled, offline).
+- On-device text reading: Google ML Kit (requires initial model download through Google Play services).
 - Optional AI: Google Gemini API with your own key.
 - Map engine: MapLibre GL JS (BSD-3). Fonts: Bricolage Grotesque and DM Sans (SIL OFL).
 
 Privacy: your map, notes and videos stay on the phone (app-private storage, three rolling backups). Opening a post sends its link to that platform; restaurant names go to the place-search server; with a Gemini key, the post text, cover image and any shared video go to Google.
 
 ## Build it yourself
-Push to `main` and GitHub Actions runs the engine tests, builds the APK and publishes a release. Locally: Android Studio (JDK 17, SDK 35), Gradle 8.9, `gradle :app:assembleRelease`. Run the engine tests with `bash tests/run.sh` (Node 20+).
+Push to `main` and GitHub Actions validates engine, browser UI, live addresses, private signing, emulator and release interactions before uploading candidate APK/AAB artifacts. No automatic public release. Locally: Android Studio (JDK 17, SDK 36), Gradle 8.13, `gradle :app:assembleDebug`. Run the engine tests with `bash tests/run.sh` (Node 20+).
 
 Project layout:
 - `app/src/main/java/...` Android shell: share receiver, WebView host, HTTPS fetches, on-device OCR, Gemini video upload, location, proximity alerts, atomic data file.
 - `app/src/main/assets/www/` the app itself (HTML/CSS/JS): `js/engine` (links, post reading, extraction, matching, AI, pipeline), `js/ui` (map and screens).
 - `tests/` Node tests for the engine and the full share-to-pin pipeline.
 - `tests/device/` the emulator check: GitHub installs the debug build on an Android emulator, shares real TikTok, YouTube, Instagram and Facebook posts to it, and saves screenshots, the resulting map data and a pass/miss report as the `device-results` artifact and on the `device-results` branch.
-- Signing: builds use your private key from the `SFR_KEYSTORE_B64` and `SFR_KEYSTORE_PASSWORD` repository secrets. `keystore/snowfood-shared.jks` is only a fallback until those secrets exist.
+- Signing: builds use your private key from the `SFR_KEYSTORE_B64` and `SFR_KEYSTORE_PASSWORD` repository secrets. Release signing requires the approved private key; the shared key is never a release fallback.
+
+## Tours and confirmed destinations
+
+The Tours tab supports local itineraries, saved or manually entered stops, dish notes, ordering, and tour JSON sharing/import. User-confirmed destinations count as saved even if coordinates are still being resolved. Live family synchronization and a public tour catalog are not included.

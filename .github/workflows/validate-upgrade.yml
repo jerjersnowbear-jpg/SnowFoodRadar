@@ -68,10 +68,10 @@ jobs:
         run: |
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          "$SDKM" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.13'
       - name: Build with private key only
         env:
           KS_B64: ${{ secrets.SFR_KEYSTORE_B64 }}
@@ -87,12 +87,12 @@ jobs:
           trap 'rm -f "$SFR_KEYSTORE"' EXIT
           printf '%s' "$KS_B64" | base64 -d > "$SFR_KEYSTORE"
           unset KS_B64
-          gradle --no-daemon :app:assembleRelease :app:assembleDebug
+          gradle --no-daemon :app:assembleRelease :app:assembleDebug :app:bundleRelease
       - name: Validate signature and approved private certificate
         run: |
           set -euo pipefail
           expected=6fefc6aa8b578da6c47c92a40ab250688537437517e691183720dc23715022d2
-          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           apk=app/build/outputs/apk/release/app-release.apk
           "$signer" verify --verbose --print-certs "$apk" | tee signing-verification.txt
           actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' signing-verification.txt | tr '[:upper:]' '[:lower:]' | tr -d ':\r')
@@ -101,6 +101,20 @@ jobs:
             exit 1
           fi
           echo "Approved private certificate verified. Legacy shared-key installations require backup, reinstall and restore." >> signing-verification.txt
+      - name: Verify signed Play bundle
+        run: |
+          set -euo pipefail
+          bundle=app/build/outputs/bundle/release/app-release.aab
+          jarsigner -verify "$bundle" | tee bundle-signing.txt
+          grep -q 'jar verified' bundle-signing.txt
+          actual=$(LC_ALL=C keytool -printcert -jarfile "$bundle" | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr '[:upper:]' '[:lower:]' | tr -d ':\r')
+          test "$actual" = '6fefc6aa8b578da6c47c92a40ab250688537437517e691183720dc23715022d2'
+      - name: Store Play bundle for validation
+        uses: actions/upload-artifact@v4
+        with:
+          name: INTERNAL-AAB-DO-NOT-SUBMIT
+          retention-days: 1
+          path: app/build/outputs/bundle/release/app-release.aab
       - name: Save signature report
         if: always()
         uses: actions/upload-artifact@v4
@@ -161,8 +175,17 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: INTERNAL-CI-DO-NOT-INSTALL
-      - run: mv app-release.apk SnowFoodRadar-0.8.3.apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: INTERNAL-AAB-DO-NOT-SUBMIT
+      - run: |
+          mv app-release.apk SnowFoodRadar-0.8.4.apk
+          mv app-release.aab SnowFoodRadar-0.8.4.aab
       - uses: actions/upload-artifact@v4
         with:
-          name: SnowFoodRadar-0.8.3-validated-private-key
-          path: SnowFoodRadar-0.8.3.apk
+          name: SnowFoodRadar-0.8.4-validated-play-bundle
+          path: SnowFoodRadar-0.8.4.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SnowFoodRadar-0.8.4-validated-private-key
+          path: SnowFoodRadar-0.8.4.apk
