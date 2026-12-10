@@ -1,0 +1,47 @@
+name: SnowFoodRadar
+options:
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.5.2"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    SNOW_APP_GROUP: group.com.snowmastered.foodradar
+targets:
+  SnowFoodRadar:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Generated/www
+        type: folder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.snowmastered.foodradar
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_FILE: Config/App.plist
+        CODE_SIGN_ENTITLEMENTS: Config/App.entitlements
+    dependencies:
+      - target: SnowFoodShare
+        embed: true
+  SnowFoodShare:
+    type: app-extension
+    platform: iOS
+    sources: [Share]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.snowmastered.foodradar.share
+        INFOPLIST_FILE: Config/Share.plist
+        CODE_SIGN_ENTITLEMENTS: Config/App.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+schemes:
+  SnowFoodRadar:
+    build:
+      targets:
+        SnowFoodRadar: all
+    archive:
+      config: Release

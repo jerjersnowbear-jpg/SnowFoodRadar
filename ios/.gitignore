@@ -1,0 +1,4 @@
+Generated/
+*.xcodeproj/
+App/Assets.xcassets/
+build/
