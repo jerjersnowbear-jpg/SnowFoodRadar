@@ -158,13 +158,13 @@ export function parseMapUrl(u) {
   }
   const q = p.searchParams.get('q') || p.searchParams.get('query') || p.searchParams.get('destination') || p.searchParams.get('daddr') || p.searchParams.get('address') || '';
   const ll = p.searchParams.get('ll') || p.searchParams.get('sll') || p.searchParams.get('coordinate') || '';
-  if (out.lat == null && (m = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/))) {
+  if (!out.precise && (m = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/))) {
     out.lat = num(m[1]); out.lng = num(m[2]); out.precise = true;
   } else if (q) {
     out.query = q.replace(/\+/g, ' ').trim();
   }
   if (out.lat == null && (m = ll.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/))) {
-    out.lat = num(m[1]); out.lng = num(m[2]); out.precise = true;
+    out.lat = num(m[1]); out.lng = num(m[2]); // ll/sll may be a viewport, not a selected pin
   }
   if (!out.name && p.hostname.includes('apple')) out.name = (p.searchParams.get('name') || p.searchParams.get('q') || '').trim();
   if (!out.name && out.query && !/^-?\d/.test(out.query)) out.name = out.query.split(',')[0].trim();
@@ -174,10 +174,12 @@ export function parseMapUrl(u) {
 
 // Google Maps "Share" text is usually "Name\nStreet, City, ST 12345\nhttps://maps.app.goo.gl/..."
 export function parseMapShareText(text) {
-  const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^https?:\/\//i.test(l));
-  if (!lines.length) return null;
-  const name = lines[0].replace(/^["“]|["”]$/g, '');
-  const address = lines.slice(1).find((l) => /\d/.test(l) && /,/.test(l)) || lines[1] || '';
-  if (name.length > 90) return null;
-  return { name, address };
+  const urls=findUrls(text);
+  const lines=String(text||'').split(/\r?\n/).map(l=>urls.reduce((s,u)=>s.split(u).join(' '),l).trim())
+    .filter(l=>l&&!/^(?:google maps|maps|shared via google maps|check out this place(?: on google maps)?)[.!:]?$/i.test(l));
+  if(!lines.length)return null;
+  const addressLine=lines.find(l=>/\b\d{1,6}\s+[^,\n]+,\s*[^,\n]+/.test(l))||'';
+  const nameLine=lines.find(l=>l!==addressLine&&!/^[-+]?\d+(?:\.\d+)?\s*,\s*[-+]?\d/.test(l)&&l.length<=160)||'';
+  const name=nameLine.replace(/^["“]|["”]$/g,'');
+  return {name,address:addressLine||lines.find(l=>l!==nameLine&&/^\d/.test(l))||''};
 }

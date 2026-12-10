@@ -6,23 +6,32 @@ import { createGeo } from './engine/geo.js';
 import { createAi } from './engine/ai.js';
 import { createIngest } from './engine/ingest.js';
 import { PLATFORMS } from './engine/links.js';
-import { normName } from './engine/match.js';
+import { normName, sourceAddress, exactSourceAddress, validPlaceCoords } from './engine/match.js';
 import { cuisineById } from './data/food.js';
 import { createMapView } from './ui/mapview.js';
 import { $, $$, esc, icon, toast, closeSheet, closeDialog, sheetOpen, safeImg } from './ui/dom.js';
 import { haversine, hype } from './ui/spatial.js';
 import { renderInbox, inboxActions } from './ui/screens/inbox.js';
 import { renderNearby, nearbyActions } from './ui/screens/nearby.js';
+import { renderTours, tourActions } from './ui/screens/tours.js';
 import { renderYou, youActions } from './ui/screens/you.js';
 import { openPlace, placeActions, refreshPlaceSheet } from './ui/screens/place.js';
 import { openReview, reviewActions } from './ui/screens/review.js';
 import { loadSamples } from './ui/sample.js';
+import {confirmationCount,savedAddressEntries,isSavedReview} from './ui/saved-destinations.js';
 
 const store = createStore(native);
 store.load();
+function applyAppearance(){
+  const mode=store.settings.appearance;
+  document.documentElement.dataset.appearance=mode==='light'?'light':'dark';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',mode==='light'?'#f7f6f0':'#11191a');
+}
+applyAppearance();
 
 const state = {
   tab: 'map',
+  tourId:null,
   filter: { status: 'all', cuisine: null, list: null },
   query: '',
   loc: null,
@@ -47,7 +56,7 @@ const ctx = {
   syncAlerts,
 };
 
-const actions = { ...inboxActions, ...nearbyActions, ...youActions, ...placeActions, ...reviewActions };
+const actions = { ...inboxActions, ...nearbyActions, ...youActions, ...tourActions, ...placeActions, ...reviewActions };
 
 // ---------- tabs ----------
 
@@ -64,6 +73,7 @@ function go(tab, { keepSheet = false } = {}) {
 function renderTab() {
   if (state.tab === 'inbox') renderInbox(ctx);
   else if (state.tab === 'nearby') renderNearby(ctx);
+  else if (state.tab === 'tours') renderTours(ctx);
   else if (state.tab === 'you') renderYou(ctx);
   else renderMapOverlay();
 }
@@ -72,6 +82,7 @@ let renderTimer = null;
 function render() {
   clearTimeout(renderTimer);
   renderTimer = setTimeout(() => {
+    applyAppearance();
     renderTab();
     refreshMap();
     renderBadge();
@@ -80,7 +91,7 @@ function render() {
 }
 
 function renderBadge() {
-  const n = store.db.sources.filter((s) => s.status === 'review').length;
+  const n = confirmationCount(store.db.sources);
   const b = $('#inbox-badge');
   b.textContent = n;
   b.classList.toggle('hidden', !n);
@@ -130,6 +141,8 @@ function renderMapOverlay() {
     ...db.lists.filter((l) => db.places.some((p) => p.lists.includes(l.id))).map((l) => chip('filter-list', l.id, `${esc(l.emoji)} ${esc(l.name)}`, f.list === l.id)),
     ...cuisines.map((c) => chip('filter-cuisine', c.id, `${c.emoji} ${esc(c.label)}`, f.cuisine === c.id)),
   ].join('') : '';
+  const savedAddresses=savedAddressEntries(db.sources).length;
+  if(savedAddresses)$('#map-chips').insertAdjacentHTML('beforeend',`<button class="chip" data-act="go-saved-addresses">Saved addresses <span class="dim">${savedAddresses}</span></button>`);
   const empty = $('#map-empty');
   $('#view-map').classList.toggle('empty', !db.places.length && !state.picking);
   if (!db.places.length && !state.picking) {
@@ -225,10 +238,12 @@ function renderSearch() {
 async function searchWorld(q) {
   const my = ++searchSeq;
   try {
-    const res = await geo.lookup(q, state.loc || ctx.mapView?.center());
+    const address=sourceAddress(q);
+    const point=address?await geo.resolveSourceAddress(address):null;
+    const res=address?(point&&validPlaceCoords(point)&&exactSourceAddress(address,point)?[{...point,name:address.street}]:[]):await geo.lookup(q, state.loc || ctx.mapView?.center());
     if (my !== searchSeq) return;
     const box = $('#search-results');
-    if (!res.length) { toast('Nothing found for that'); return; }
+    if (!res.length) { toast(address?'Address coordinates unavailable; you can still save the address in the restaurant review.':'Nothing found for that'); return; }
     box.innerHTML = res.slice(0, 6).map((r) => `<button data-act="fly" data-lat="${r.lat}" data-lng="${r.lng}"><span style="font-size:20px">${r.isFood ? '🍽️' : '📍'}</span><span class="grow"><b class="ell" style="display:block">${esc(r.name)}</b><span class="small muted ell" style="display:block">${esc(r.address || '')}</span></span></button>`).join('');
     box.classList.remove('hidden');
   } catch (e) { toast(String(e.message || e)); }
@@ -270,7 +285,9 @@ ingest.on((e) => {
       pulse(`<div class="done-ico">📍</div><div class="grow"><div class="t1 ell">Pinned ${esc(names.join(', ') || 'it')}</div><div class="t2 ell">${esc(sourceLabel(s))}</div></div><button class="btn small primary" data-act="open-place" data-id="${first}">View</button>`, 6500);
       if (first && state.tab === 'map' && !sheetOpen()) { ctx.mapView?.select(first); }
     } else if (e.status === 'review') {
-      pulse(`<div class="done-ico" style="background:rgba(255,181,71,.15)">👀</div><div class="grow"><div class="t1 ell">Help me pick the right spot</div><div class="t2 ell">${esc(sourceLabel(s))}</div></div><button class="btn small amber" data-act="open-review" data-id="${s.id}" data-i="0">Check</button>`, 9000);
+      const index=s.review.findIndex(r=>!isSavedReview(r));
+      if(index<0){pulse(`<div class="done-ico">✓</div><div class="grow"><div class="t1">Saved to your collection</div></div><button class="btn small" data-act="go-saved-addresses">View</button>`,5000);render();return;}
+      pulse(`<div class="done-ico" style="background:rgba(255,181,71,.15)">👀</div><div class="grow"><div class="t1 ell">Confirm your place</div><div class="t2 ell">${esc(sourceLabel(s))}</div></div><button class="btn small amber" data-act="open-review" data-id="${s.id}" data-i="${index}">Confirm</button>`, 9000);
     } else if (e.status === 'notfood') {
       pulse(`<div class="done-ico" style="background:var(--panel2)">🤔</div><div class="grow"><div class="t1">That didn't look like food</div><div class="t2 ell">Saved in Inbox if you want to add it anyway</div></div>`, 5000);
     } else {
@@ -299,10 +316,12 @@ function syncAlerts(force = false) {
 // ---------- events ----------
 
 document.addEventListener('click', async (ev) => {
-  const tab = ev.target.closest('#tabs button');
-  if (tab) { go(tab.dataset.tab); return; }
-  const el = ev.target.closest('[data-act]');
-  if (!el) return;
+  const target=ev.target instanceof Element?ev.target:ev.target?.parentElement;
+  if(!target)return;
+  const tab = target.closest('#tabs button');
+  if (tab) { try{go(tab.dataset.tab);}catch(e){console.error('Navigation failed',e);toast('Could not open this screen. Your saved places are unchanged.');} return; }
+  const el = target.closest('[data-act]');
+  if (!el || el.disabled) return;
   if (el.tagName === 'A') ev.preventDefault();
   if (el.closest('#pulse')) $('#pulse').classList.remove('show');
   const act = el.dataset.act;
@@ -312,6 +331,7 @@ document.addEventListener('click', async (ev) => {
     case 'filter-list': state.filter = { ...state.filter, list: state.filter.list === el.dataset.v ? null : el.dataset.v, cuisine: null }; refreshMap(); fitVisible(); return;
     case 'open-place': $('#search-results').classList.add('hidden'); ctx.openPlace(el.dataset.id); return;
     case 'open-review': ctx.openReview(el.dataset.id, +(el.dataset.i || 0)); return;
+    case 'go-saved-addresses': go('inbox');document.querySelector('#saved-added')?.scrollIntoView({block:'start'});return;
     case 'go-inbox': go('inbox'); setTimeout(() => $('#add-url')?.focus(), 80); return;
     case 'load-samples': { const n = loadSamples(store); toast(`Added ${n} sample spots`); refreshMap(); setTimeout(() => ctx.mapView?.fit(store.db.places), 300); return; }
     case 'search-world': searchWorld(el.dataset.q); return;
@@ -339,7 +359,7 @@ $('#btn-heat').addEventListener('click', (e) => {
 $('#search').addEventListener('input', renderSearch);
 $('#search').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const q = e.target.value.trim(); if (q && !visiblePlaces().length) searchWorld(q); e.target.blur(); } });
 $('#search').addEventListener('focus', renderSearch);
-document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.search-wrap')) $('#search-results').classList.add('hidden'); });
+document.addEventListener('pointerdown', (e) => { if (!e.target?.closest?.('.search-wrap')) $('#search-results').classList.add('hidden'); });
 
 store.subscribe(() => render());
 
@@ -357,7 +377,9 @@ window.SnowApp = {
       const r = await ingest.handleShare({ text: msg.text, subject: msg.subject, media: msg.media || [] });
       if (r.kind === 'map') {
         if (r.ok) { toast(r.fixed ? 'Fixed with your map link' : 'Pinned from your map link'); go('map'); ctx.openPlace(r.placeId); }
-        else toast(r.error);
+        else if(r.savedPending){go('inbox');toast('Saved. Finding its map location.');}
+        else if(r.reviewReady){go('inbox');ctx.openReview(r.sourceId,r.reviewIndex||0);toast('Confirm restaurant details');}
+        else { toast(r.error); if(String(r.error||'').includes('review the candidates')) go('inbox'); }
       } else {
         const dup = r.created.find((c) => c.duplicate);
         if (dup && r.created.length === 1) {
@@ -383,15 +405,40 @@ window.SnowApp = {
     openFirstPlace: () => { const p = store.db.places[0]; if (p) ctx.openPlace(p.id); },
     openFirstReview: () => { const s = store.db.sources.find((x) => x.status === 'review'); if (s) ctx.openReview(s.id, 0); },
     fitAll: () => ctx.mapView?.fit(store.db.places),
+    // Exercised through the debug-only native evaluation bridge on a disposable
+    // emulator. Uses the same native HTTP and review methods as actual users.
+    // Captions from user-reported failures; disposable debug emulator only.
+    async verifyTikTokCaption(name,caption){
+      const source=store.addSource({platform:'tiktok',status:'review',caption,title:'TikTok caption regression: '+name});
+      await ingest.retry(source.id,{caption});
+    },
+    async verifyManualAddress(name,address){
+      const source=store.addSource({platform:'manual',status:'review',caption:address,review:[{want:{name,address},options:[],why:'Android live address regression'}]});
+      ctx.openReview(source.id,0);
+      const sheet=document.querySelector('#sheet-body');
+      const help=sheet.querySelector('#review-help');
+      const visibleActions=[...sheet.querySelectorAll('button[data-act]')].filter(b=>!b.closest('details'));
+      if(!help||help.open||visibleActions.length!==1||visibleActions[0].dataset.act!=='save-review-details')throw Error('Review is not streamlined');
+      visibleActions[0].click();
+      if(document.querySelector('#sheet').classList.contains('show'))throw Error('Save did not close review');
+    },
     summary: () => JSON.stringify(store.db.sources.map((s) => ({ url: s.url, status: s.status, caption: (s.caption || '').slice(0, 80), places: s.placeIds.map((id) => store.place(id)?.name) }))),
   },
-  onResume() { getLoc({ prompt: false }); ingest.resumePending(); },
+  onResume() { getLoc({ prompt: false }); ingest.resumePending(); recoverWhenIdle(); },
 };
 
 // ---------- start ----------
 
-initMap();
+// The interface and native share bridge must start even if the map fails.
 render();
 native.ready();
+try{initMap();}catch(e){console.error('Map unavailable',e);const b=$('#map-banner');b.textContent='Map unavailable. Your saved places are still in Inbox.';b.classList.remove('hidden');}
+document.documentElement.dataset.uiReady='true';
 ingest.resumePending();
 getLoc({ prompt: false }).then(() => syncAlerts());
+
+// Resume existing saved destinations without requiring the user to reopen each card.
+function recoverWhenIdle(){if(!document.hidden&&!sheetOpen()&&!ingest.busy)ingest.recoverSaved().catch(console.error);}
+setTimeout(recoverWhenIdle,1500);
+setInterval(recoverWhenIdle,30000);
+window.addEventListener('online',recoverWhenIdle);

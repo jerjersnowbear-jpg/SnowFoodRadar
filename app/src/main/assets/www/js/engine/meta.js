@@ -200,7 +200,7 @@ export async function fetchPostMeta(http, url, platform = platformOf(url), { ren
 
   try {
     if (platform === 'tiktok' || platform === 'youtube') {
-      const r = await http({ url: oembedUrl(platform, url), headers: { 'User-Agent': APP_UA, Accept: 'application/json' }, timeoutMs: 12000 });
+      let r=null;try{r=await http({ url: oembedUrl(platform, url), headers: { 'User-Agent': APP_UA, Accept: 'application/json' }, timeoutMs: 12000 });}catch{}
       if (r && r.ok) {
         const j = JSON.parse(r.body);
         res.title = j.title || '';
@@ -305,10 +305,11 @@ export async function fetchPostMeta(http, url, platform = platformOf(url), { ren
     }
     // TikTok: the public page carries the tagged place. TikTok / YouTube: the caption when the preview had none.
     if (platform === 'tiktok' || (!res.caption && platform === 'youtube')) {
-      const html = await page(url);
+      let html='';try{html=await page(url);}catch(e){res.notes.push('Public post page unavailable');}
       if (platform === 'tiktok') {
         const t = parseTikTokHtml(html);
-        res.caption = res.caption || t.caption;
+        // Prefer the full public caption over a shortened oEmbed title.
+        if(t.caption&&!isWallText(t.caption)&&(!res.caption||t.caption.length>res.caption.length))res.caption=t.caption;
         res.author = res.author || t.author;
         res.location = res.location || t.location;
         res.thumb = res.thumb || t.thumb;

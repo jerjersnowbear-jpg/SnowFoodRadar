@@ -1,3 +1,4 @@
+import { sourceAddress } from './match.js';
 // Free, offline understanding of a food post: finds restaurant name candidates,
 // the city, dishes and cuisine from captions, shared text and on-screen text.
 // Every candidate keeps the line that produced it so the user can see why.
@@ -5,7 +6,7 @@
 import { FOOD_TERMS, FOOD_SIGNALS, VENUE_SUFFIXES, NOT_A_PLACE_HANDLES, cuisineById } from '../data/food.js';
 import { lookupCity, cityFromHashtag, US_STATES } from '../data/cities.js';
 
-const STREET_RE = /\b\d{1,6}\s+(?:[NSEW]\.?\s+)?[A-Za-z0-9.'’\- ]{2,50}?\s(?:street|st|road|rd|avenue|ave|boulevard|blvd|drive|dr|lane|ln|way|court|ct|highway|hwy|parkway|pkwy|place|pl|pike|plaza|circle|cir|terrace|ter|square|sq|trail|turnpike|row)\b\.?(?:\s+(?:NW|NE|SW|SE|N|S|E|W)\b)?(?:\s*(?:#|suite|ste\.?|unit)\s*[\w-]+)?(?:,\s*[A-Za-z .'-]{2,40})?(?:,\s*[A-Z]{2})?(?:\s+\d{5}(?:-\d{4})?)?/i;
+const STREET_RE = /\b\d{1,6}\s+(?:[NSEW]\.?\s+)?[A-Za-z0-9.'’\- ]{1,50}?\s(?:street|st|road|rd|avenue|ave|boulevard|blvd|drive|dr|lane|ln|way|court|ct|highway|hwy|parkway|pkwy|place|pl|pike|plaza|circle|cir|terrace|ter|square|sq|trail|turnpike|row|loop|marketplace|plz|tpke|crossing|xing|commons|cmns|center|ctr|alley|aly|crescent|cres|expressway|expy|freeway|fwy|junction|jct|landing|lndg|ridge|rdg|trace|trce|walk|mall|promenade)\b\.?(?:\s+(?:NW|NE|SW|SE|N|S|E|W)\b)?(?:\s*(?:#|suite|ste\.?|unit)\s*[\w-]+)?(?:,\s*[A-Za-z .'-]{2,40})?(?:,\s*[A-Z]{2})?(?:\s+\d{5}(?:-\d{4})?)?/i;
 const LABEL_RE = /^\s*(?:[-•*]\s*)?(restaurant|spot|place|name|location|where|address|addy|dish|dishes|order|food|cuisine|price|city)\s*[:=\-–]\s*(.+?)\s*$/i;
 const PIN_RE = /^\s*(?:📍|📌|🗺️|🏠|📫|🏪|📌️)\s*[:\-–]?\s*(.{2,120})$/u;
 const AT_RE = /(?:^|[\s(])(?:ate at|eating at|eat at|dinner at|lunch at|brunch at|breakfast at|went to|go to|stopped by|check out|checked out|visited|we tried|tried|found|from|at|@)\s+((?:the\s+)?[A-Z0-9][\p{L}\p{N}'’&.\-]*(?:\s+(?:&|and|of|the|de|la|el|on|[A-Z0-9][\p{L}\p{N}'’&.\-]*)){0,6})/gu;
@@ -111,7 +112,9 @@ function splitNameAndPlace(text) {
   const whole = lookupCity(parts[0], parts[1] && /^[A-Z]{2}$/.test(parts[1]) ? parts[1] : '');
   if (whole && parts.length <= 2) return { name: '', city: whole, region, address: '' };
   if (street && street.index === 0) name = '';
-  return { name: cleanName(name), city, region, address: street ? normalizeSpaces(street[0]) : '' };
+  const full=sourceAddress(t);
+  if(full){city=lookupCity(full.city,full.region)||city;region=full.region;}
+  return { name: cleanName(name), city, region, address: full?.address || (street ? normalizeSpaces(street[0]) : '') };
 }
 
 // Recipe steps ("2. Heat oil in a skillet") are numbered too, but they are instructions, not places.
@@ -172,6 +175,16 @@ function endsWithVenueWord(s) {
   return VENUE_SUFFIXES.some((w) => l.endsWith(' ' + w) || l === w);
 }
 
+// Address labels may appear mid-sentence; never treat the label or a dish as a venue.
+const INLINE_ADDRESS_RE = /\b(?:address|addy|located at)\s*:?\s*(?=\d{1,6}\s)([^\n]{1,260})/ig;
+const HANDLE_VENUE_RE = /(?:kitchen|grill|bbq|pizza|taco|burger|cafe|coffee|bakery|restaurant|diner|bistro|seafood|deli|jerk|sushi|ramen|noodle|creamery|donut|chicken|wings?)/i;
+function addressedHandleName(handle){
+  const h=handleToWords(handle);
+  // Only strip a clear regional suffix when a venue word immediately precedes it.
+  const bare=h.replace(/(kitchen|grill|bbq|pizza|tacos?|burgers?|cafe|coffee|bakery|restaurant|diner|bistro|seafood|deli|jerk|sushi|ramen|noodle|creamery|donuts?|chicken|wings?)(?:dmv|dc|nyc|rva)$/i,'$1');
+  const spaced=bare.replace(/([a-z0-9])(kitchen|grill|bbq|pizza|tacos?|burgers?|cafe|coffee|bakery|restaurant|diner|bistro|seafood|deli|jerk|sushi|ramen|noodle|creamery|donuts?|chicken|wings?)$/i,'$1 $2');
+  return spaced.replace(/\b[a-z]/g,c=>c.toUpperCase());
+}
 const RECIPE_RE = /\b(copy ?cat|recipe|recipes|at home|homemade|home-made|how to make|make (?:it|them|this|these) at home|diy|from scratch|ingredients)\b/i;
 
 export function analyzeText({ caption = '', sharedText = '', ocr = '', author = '', handle = '', hint = '', location = '', pageText = '' } = {}) {
@@ -208,7 +221,7 @@ export function analyzeText({ caption = '', sharedText = '', ocr = '', author = 
       if (!prev.city && extra.city) prev.city = extra.city;
       return;
     }
-    cands.set(k, { name, confidence: conf, evidence: normalizeSpaces(evidence).slice(0, 160), city: extra.city || null, address: extra.address || '', fromHandle: !!extra.fromHandle });
+    cands.set(k, { name, confidence: conf, evidence: normalizeSpaces(evidence).slice(0, 600), city: extra.city || null, address: extra.address || '', fromHandle: !!extra.fromHandle });
   };
 
   const addresses = [];
@@ -310,6 +323,37 @@ export function analyzeText({ caption = '', sharedText = '', ocr = '', author = 
     }
   }
 
+  // Bind a labeled address to a single unambiguous restaurant mention in the
+  // same caption. Do not propagate a shared address across a restaurant roundup.
+  const bindings=[];
+  for(const src of sources.filter(s=>['caption','shared','hint'].includes(s.kind))){
+    const labels=[...src.text.matchAll(INLINE_ADDRESS_RE)];
+    if(labels.length!==1)continue;
+    const label=labels[0], tail=label[1];
+    const full=sourceAddress(tail);
+    const street=tail.match(STREET_RE);
+    if(!full&&!street)continue;
+    const mentions=[...new Set([...src.text.matchAll(MENTION_RE)].map(m=>m[2].replace(/\.$/,'').toLowerCase()).filter(h=>h!==authorKey&&!NOT_A_PLACE_HANDLES.has(h)&&HANDLE_VENUE_RE.test(h)))];
+    if(mentions.length!==1||/\b(?:restaurants|spots|stops|places)\b|\b[2-9]\s+(?:restaurants|spots|places)\b/i.test(src.text)||[...src.text.matchAll(new RegExp(LIST_RE.source,LIST_RE.flags))].length>1)continue;
+    const handle=mentions[0],key=handle.replace(/[^\p{L}\p{N}]+/gu,'');
+    const candidate=cands.get(key);
+    if(!candidate)continue;
+    // Independently named venues should not be discarded or inherit this address.
+    const others=[...cands.values()].filter(c=>c!==candidate&&c.confidence>=0.72&&c.evidence!==candidate.evidence);
+    if(others.length||[...cands.values()].some(c=>c!==candidate&&c.address&&c.address!==candidate.address))continue;
+    bindings.push({key,candidate,handle,full,address:full?.address||normalizeSpaces(street[0]),evidence:normalizeSpaces(src.text).slice(0,600)});
+  }
+  if(bindings.length&&new Set(bindings.map(b=>b.key+'|'+b.address.toLowerCase())).size===1){
+    const b=bindings[0],c=b.candidate;
+    c.name=addressedHandleName(b.handle);c.confidence=Math.max(c.confidence,0.94);
+    c.address=b.address;c.evidence=b.evidence;c.addressLocality=b.full;
+    c.addressIncomplete=!b.full;c.socialHandle=b.handle;
+    if(b.full)c.city=lookupCity(b.full.city,b.full.region)||null;
+    else c.city=null;
+    // Weak phrases extracted from the same one-venue caption are not separate venues.
+    for(const [k,d] of cands)if(k!==b.key&&d.confidence<0.72&&!d.address)cands.delete(k);
+  }
+
   // Plain city mentions anywhere ("... dc food ...") as a weak vote.
   for (const word of all.toLowerCase().match(/\b[a-z][a-z.]{1,15}\b/g) || []) {
     if (['dc', 'nyc', 'atl', 'htx', 'nola', 'philly', 'dmv', 'rva', 'chi', 'bmore'].includes(word)) voteCity(lookupCity(word), 1);
@@ -324,7 +368,7 @@ export function analyzeText({ caption = '', sharedText = '', ocr = '', author = 
   for (const c of all6) { const d = inside(c); if (d) d.confidence = Math.max(d.confidence, c.confidence); }
   const list = all6.filter((c) => !inside(c)).sort((a, b) => b.confidence - a.confidence).slice(0, 6);
   for (const c of list) {
-    if (!c.city) c.city = city;
+    if (!c.city && !c.addressLocality && !c.addressIncomplete) c.city = city;
     if (!c.address && addresses.length && list.length === 1) c.address = addresses[0];
   }
   return {
@@ -333,16 +377,16 @@ export function analyzeText({ caption = '', sharedText = '', ocr = '', author = 
     recipe: !tagIsVenue(location) && !hint && RECIPE_RE.test([caption, sharedText, pageText].join(' ')),
     places: list.map((c) => ({
       name: c.name,
-      city: c.city ? c.city.name : '',
-      region: c.city ? c.city.region : '',
-      country: c.city ? c.city.country : '',
+      city: c.addressLocality?.city || (c.city ? c.city.name : ''),
+      region: c.addressLocality?.region || (c.city ? c.city.region : ''),
+      country: c.addressLocality?.country || (c.city ? c.city.country : ''),
       cityRef: c.city || null,
       address: c.address,
       dishes: [],
       cuisine: terms.cuisine,
       evidence: c.evidence,
       confidence: Math.round(c.confidence * 100) / 100,
-      fromHandle: c.fromHandle,
+      fromHandle: c.fromHandle, socialHandle:c.socialHandle, addressIncomplete:!!c.addressIncomplete,
     })),
     city,
     addresses,

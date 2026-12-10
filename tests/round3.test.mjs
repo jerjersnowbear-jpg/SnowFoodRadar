@@ -14,7 +14,7 @@ const { tiktokPoi, parseTikTokHtml, isWallText, fetchPostMeta } = await import(`
 const feat = (name, lat, lng, p = {}) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] },
   properties: { name, osm_type: 'N', osm_id: Math.round(Math.abs(lat * 1e5 + lng * 1e2)), osm_key: 'amenity', osm_value: 'fast_food', city: 'Washington', state: 'District of Columbia', countrycode: 'US', ...p } });
 const BENS = [
-  feat("Ben's Chili Bowl", 38.91696, -77.02874, { street: 'U Street Northwest', housenumber: '1213' }),
+  feat("Ben's Chili Bowl", 38.91696, -77.02874, { street: 'U Street Northwest', housenumber: '1213', postcode:'20009' }),
   feat("Ben's Chili Bowl", 38.9007, -77.0187, { street: 'Mount Vernon Place Northwest', housenumber: '801' }),
   feat("Ben's Chili Bowl", 38.9001, -76.9926, { street: 'H Street Northeast', housenumber: '1003' }),
 ];
@@ -64,17 +64,16 @@ test('a TikTok with no name in the caption pins from its location tag', async ()
   assert.match(store.db.places[0].address, /1213 U Street/);
 });
 
-test('Ben\'s Chili Bowl with no branch named pins one branch and keeps the others', async () => {
+test('Ben\'s Chili Bowl with no branch named requires review and retains candidates', async () => {
   const { store, ingest, idle } = setup({ routes: {
     'https://www.tiktok.com/oembed': () => ({ ok: true, status: 200, url: '', body: JSON.stringify({ title: "Ben's Chili Bowl - Washington DC #hotdog #dcfoodie", author_name: 'Tony' }) }),
   } });
   await ingest.handleShare({ text: 'https://www.tiktok.com/@tonycufoodtravel/video/7510251536283405610' });
   await idle();
   const s = store.db.sources[0];
-  assert.equal(s.status, 'pinned', JSON.stringify(s.review));
-  const p = store.db.places[0];
-  assert.match(p.address, /1213 U Street/);
-  assert.equal(p.branches.length, 2);
+  assert.equal(s.status, 'review', JSON.stringify(s.review));
+  assert.equal(store.db.places.length,0);
+  assert.ok(s.review[0].options.length>=3);
 });
 
 test('sign-in walls are never treated as the caption', async () => {
@@ -126,7 +125,7 @@ test('"DC\'s Iconic Half-Smoke" is a city owning a dish, not a restaurant', () =
   assert.deepEqual(analyzeText({ caption: "Dinner at Mama Lou's Kitchen" }).places.map((p) => p.name), ["Mama Lou's Kitchen"]);
 });
 
-test('a TikTok tagged at one branch pins that branch, next to an earlier guess', async () => {
+test('conflicting tagged address requires review rather than an earlier guess', async () => {
   const { store, ingest, idle } = setup({ routes: {
     'https://www.tiktok.com/oembed': (r) => ({ ok: true, status: 200, url: '', body: JSON.stringify({ title: /bilal/.test(r.url) ? "Trying Half Smoke At Ben's Chili Bowl" : "Ben's Chili Bowl - Washington DC #hotdog", author_name: 'x' }) }),
     'https://www.tiktok.com/@tony': () => ({ ok: true, status: 200, url: '', body: '{"poi":{"name":"Ben\'s Chili Bowl","address":"1001 H St NE, Washington, DC 20002, USA"},"cover":"https:\\/\\/p16.tiktokcdn.com\\/c.jpeg"}' }),
@@ -136,16 +135,13 @@ test('a TikTok tagged at one branch pins that branch, next to an earlier guess',
   await ingest.handleShare({ text: 'https://www.tiktok.com/@tony/video/7510251536283405610' });
   await idle();
   const tony = store.db.sources.find((s) => /tony/.test(s.url));
-  assert.equal(tony.status, 'pinned', JSON.stringify(tony.review));
+  assert.equal(tony.status, 'review', JSON.stringify(tony.review));
   assert.equal(tony.thumbRemote, 'https://p16.tiktokcdn.com/c.jpeg');
-  const h = store.db.places.find((p) => /H Street/.test(p.address));
-  assert.ok(h, JSON.stringify(store.db.places.map((p) => p.address)));
-  assert.ok(!h.match.branchGuess);
-  assert.deepEqual(h.sourceIds, [tony.id]);
-  // A third, untagged video joins the sure pin, not the guess.
+  assert.equal(store.db.places.length,0);
+  assert.ok(tony.review.every(r=>r.options.every(o=>!/1003 H Street/.test(o.address))), 'conflicting house number must not be offered');
   await ingest.handleShare({ text: 'https://www.tiktok.com/@bilal/video/7601262793374829845' });
   await idle();
-  assert.equal(store.db.places.find((p) => /H Street/.test(p.address)).sourceIds.length, 2);
+  assert.equal(store.db.places.length,0);
 });
 
 test('a recipe tagged with a city is still a recipe; one tagged at a venue is a visit', () => {

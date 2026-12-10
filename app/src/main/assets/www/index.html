@@ -7,6 +7,8 @@
 <title>SnowFood Radar</title>
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/refresh.css">
+<link rel="stylesheet" href="css/tours.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -57,13 +59,15 @@
     </section>
     <section id="view-nearby" class="view" aria-label="Nearby"></section>
     <section id="view-inbox" class="view" aria-label="Inbox"></section>
+    <section id="view-tours" class="view" aria-label="Tours"></section>
     <section id="view-you" class="view" aria-label="You"></section>
   </main>
   <nav id="tabs">
-    <button data-tab="map" class="on"><svg><use href="#i-map"/></svg>Map</button>
-    <button data-tab="nearby"><svg><use href="#i-radar"/></svg>Nearby</button>
-    <button data-tab="inbox"><svg><use href="#i-inbox"/></svg>Inbox<span id="inbox-badge" class="badge hidden"></span></button>
-    <button data-tab="you"><svg><use href="#i-you"/></svg>You</button>
+    <button aria-label="Map" data-tab="map" class="on"><svg><use href="#i-map"/></svg>Map</button>
+    <button aria-label="Nearby" data-tab="nearby"><svg><use href="#i-radar"/></svg>Nearby</button>
+    <button aria-label="Inbox" data-tab="inbox"><svg><use href="#i-inbox"/></svg>Inbox<span id="inbox-badge" class="badge hidden"></span></button>
+    <button aria-label="Tours" data-tab="tours"><svg><use href="#i-route"/></svg>Tours</button>
+    <button aria-label="You" data-tab="you"><svg><use href="#i-you"/></svg>You</button>
   </nav>
 </div>
 
@@ -74,6 +78,7 @@
 <div id="toast" role="status"></div>
 
 <script src="vendor/maplibre-gl.js"></script>
+<script src="js/startup-guard.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

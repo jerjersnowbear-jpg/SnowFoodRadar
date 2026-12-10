@@ -22,7 +22,7 @@ function setup({ routes = {}, render = null, available = false, extra = {} } = {
     for (const [prefix, fn] of Object.entries(routes)) if (req.url.startsWith(prefix)) return fn(req);
     if (req.url.startsWith('https://photon.test/api/')) {
       const q = new URL(req.url).searchParams.get('q');
-      if (/Ben/i.test(q)) return { ok: true, status: 200, url: req.url, body: JSON.stringify({ features: [feat("Ben's Chili Bowl", 38.91696, -77.02874)] }) };
+      if (/Ben/i.test(q)) return { ok: true, status: 200, url: req.url, body: JSON.stringify({ features: [feat("Ben's Chili Bowl", 38.91696, -77.02874, {street:'U Street Northwest',housenumber:'1213',postcode:'20009'})] }) };
       if (/Astro/i.test(q)) return { ok: true, status: 200, url: req.url, body: JSON.stringify({ features: [feat('Astro Doughnuts & Fried Chicken', 38.8968, -77.0466, { osm_key: 'shop', osm_value: 'bakery' })] }) };
       return { ok: true, status: 200, url: req.url, body: JSON.stringify({ features: [] }) };
     }
@@ -61,8 +61,8 @@ test('copycat recipe is not auto-pinned', async () => {
   assert.ok(s.review[0].options.length >= 1, 'still offers the restaurant if you want it');
 });
 
-test('a real visit still pins', async () => {
-  const { store, ingest, idle } = setup({ routes: tiktok('Trying Half Smoke in Washington DC At Ben’s Chili Bowl') });
+test('a real visit with a unique complete address still pins', async () => {
+  const { store, ingest, idle } = setup({ routes: tiktok('Trying Half Smoke in Washington DC At Ben’s Chili Bowl\nAddress: 1213 U St NW, Washington, DC 20009') });
   await ingest.handleShare({ text: 'https://www.tiktok.com/@bilaldawson/video/7601262793374829844' });
   await idle();
   assert.equal(store.db.sources[0].status, 'pinned', JSON.stringify(store.db.sources[0].review));
@@ -93,8 +93,9 @@ test('Instagram caption hidden from plain fetch is read by the browser view', as
   const s = store.db.sources[0];
   assert.equal(calls.render.length, 1);
   assert.match(s.caption, /Astro Doughnuts/);
-  assert.equal(s.status, 'pinned', JSON.stringify({ notes: s.notes, review: s.review }));
-  assert.equal(store.db.places[0].name, 'Astro Doughnuts & Fried Chicken');
+  assert.equal(s.status, 'review', JSON.stringify({ notes: s.notes, review: s.review }));
+  assert.equal(store.db.places.length, 0);
+  assert.ok(s.review.some(r=>r.options.some(o=>o.name==='Astro Doughnuts & Fried Chicken')));
 });
 
 test('Facebook post text comes from the public embed', async () => {
@@ -111,7 +112,8 @@ test('Facebook post text comes from the public embed', async () => {
   assert.ok(calls.render[0].includes('show_text=true'));
   assert.match(s.caption, /Half smoke heaven/);
   assert.doesNotMatch(s.caption, /Watch on Facebook|likes/);
-  assert.equal(s.status, 'pinned', JSON.stringify(s.notes));
+  assert.equal(s.status, 'review', JSON.stringify(s.notes));
+  assert.ok(s.review.some(r=>r.options.some(o=>/Ben/.test(o.name))));
 });
 
 test('a page captured in the viewer re-runs the search', async () => {
@@ -122,6 +124,10 @@ test('a page captured in the viewer re-runs the search', async () => {
   assert.notEqual(s.status, 'pinned');
   await ingest.retry(s.id, { caption: 'the half smoke here is elite', pageText: '', location: "Ben's Chili Bowl" });
   await idle();
+  assert.equal(store.source(s.id).status, 'review');
+  const review=store.source(s.id).review[0];
+  const option=review.options.find(o=>o.name==="Ben's Chili Bowl");assert.ok(option);
+  ingest.choose(s.id,0,option);
   assert.equal(store.source(s.id).status, 'pinned');
   assert.equal(store.db.places[0].name, "Ben's Chili Bowl");
 });
@@ -137,7 +143,8 @@ test('video shared with an already-saved link gets read and released', async () 
   assert.equal(r.created[0].duplicate, true);
   await idle();
   assert.deepEqual(calls.released, [token]);
-  assert.equal(store.source(s.id).status, 'pinned', 'the sign text in the video found it');
+  assert.equal(store.source(s.id).status, 'review', 'sign text identifies a candidate, not a verified branch');
+  assert.ok(store.source(s.id).review.some(r=>r.options.some(o=>/Ben/.test(o.name))));
 });
 
 test('page text cleanup drops buttons and menus', () => {
@@ -159,17 +166,17 @@ test('Title Case titles and possessive names', () => {
   assert.equal(b.places[0].name, "Ben's Chili Bowl");
 });
 
-test('street named in the post picks the right branch of a chain', async () => {
+test('street name alone cannot authorize a chain branch pin', async () => {
   const { scoreCandidate, featureToPlace, decide } = await import(`${W}/engine/match.js`);
   const { lookupCity } = await import(`${W}/data/cities.js`);
   const F = (lat, street, hn) => featureToPlace({ geometry: { coordinates: [-77.02, lat] }, properties: { name: "Ben's Chili Bowl", osm_type: 'N', osm_id: Math.round(lat * 1e5), osm_key: 'amenity', osm_value: 'fast_food', city: 'Washington', countrycode: 'US', street, housenumber: hn } });
   const opts = [F(38.873, 'N Street Southeast', '1500'), F(38.917, 'U Street Northwest', '1213')];
   const run = (text) => decide(opts.map((p) => ({ place: p, ...scoreCandidate({ name: "Ben's Chili Bowl" }, p, { cityRef: lookupCity('DC'), text }) })));
   const named = run("Half smoke at Ben's Chili Bowl on U Street");
-  assert.equal(named.auto, true);
-  assert.match(named.best.place.street, /U Street/);
+  assert.equal(named.auto, false);
+  assert.ok(named.list.some(x=>/U Street/.test(x.place.street)));
   const guess = run("Ben's Chili Bowl half smoke");
-  assert.equal(guess.branchGuess, true, 'no street named: pins a branch the person can change');
+  assert.equal(guess.auto, false, 'no street named: requires confirmation');
   assert.equal(named.branchGuess, undefined, 'a named street is not a guess');
 });
 
@@ -185,7 +192,8 @@ test('TikTok page data gives the caption when the preview is empty', async () =>
   await idle();
   const s = store.db.sources[0];
   assert.match(s.caption, /Chili Bowl/);
-  assert.equal(s.status, 'pinned', JSON.stringify(s.notes));
+  assert.equal(s.status, 'review', JSON.stringify(s.notes));
+  assert.ok(s.review.some(r=>r.options.some(o=>/Ben/.test(o.name))));
   assert.ok(s.notes.some((n) => /no caption \(Something went wrong\)/.test(n)));
 });
 

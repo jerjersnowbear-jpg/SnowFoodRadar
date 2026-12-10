@@ -3,6 +3,11 @@ package com.snowmastered.foodradar;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ClipData;
+import android.text.Html;
+import android.text.Spanned;
+import android.text.style.URLSpan;
+import java.util.LinkedHashSet;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Insets;
@@ -146,7 +151,20 @@ public class MainActivity extends Activity {
             return;
         }
         if (!Intent.ACTION_SEND.equals(action) && !Intent.ACTION_SEND_MULTIPLE.equals(action)) return;
-        final CharSequence text = i.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        final LinkedHashSet<String> sharedParts = new LinkedHashSet<>();
+        addShareText(sharedParts, i.getCharSequenceExtra(Intent.EXTRA_TEXT));
+        addShareHtml(sharedParts, i.getStringExtra(Intent.EXTRA_HTML_TEXT));
+        if (i.getClipData() != null) {
+            for (int k = 0; k < i.getClipData().getItemCount(); k++) {
+                ClipData.Item item = i.getClipData().getItemAt(k);
+                addShareText(sharedParts, item.getText());
+                addShareHtml(sharedParts, item.getHtmlText());
+                Uri link = item.getUri();
+                if (isWebLink(link)) addShareText(sharedParts, link.toString());
+            }
+        }
+        if (isWebLink(i.getData())) addShareText(sharedParts, i.getDataString());
+
         final String subject = i.getStringExtra(Intent.EXTRA_SUBJECT);
         final String type = i.getType();
         final ArrayList<Uri> uris = new ArrayList<>();
@@ -163,6 +181,10 @@ public class MainActivity extends Activity {
                 if (u != null) uris.add(u);
             }
         }
+        // ClipData can contain a web link, not a file. Do not import it as media.
+        for (Uri u : uris) if (isWebLink(u)) addShareText(sharedParts, u.toString());
+        uris.removeIf(MainActivity::isWebLink);
+        final String text = String.join("\n", sharedParts);
         // Mark as consumed so a rotation does not import it twice.
         i.setAction(Intent.ACTION_MAIN);
         // Copy shared files now, while we still hold the read permission.
@@ -183,6 +205,26 @@ public class MainActivity extends Activity {
             }
             runOnUiThread(() -> deliver(payload.toString()));
         });
+    }
+
+    private static boolean isWebLink(Uri u) {
+        return u != null && ("https".equalsIgnoreCase(u.getScheme()) || "http".equalsIgnoreCase(u.getScheme()));
+    }
+
+    private static void addShareText(LinkedHashSet<String> parts, CharSequence value) {
+        if (value == null) return;
+        String s = value.toString().trim();
+        if (!s.isEmpty()) parts.add(s.substring(0, Math.min(s.length(), 32000)));
+        if (value instanceof Spanned) {
+            Spanned sp = (Spanned) value;
+            for (URLSpan span : sp.getSpans(0, sp.length(), URLSpan.class)) {
+                if (isWebLink(Uri.parse(span.getURL()))) parts.add(span.getURL());
+            }
+        }
+    }
+
+    private static void addShareHtml(LinkedHashSet<String> parts, String html) {
+        if (html != null && !html.isEmpty()) addShareText(parts, Html.fromHtml(html.substring(0, Math.min(html.length(), 64000)), Html.FROM_HTML_MODE_LEGACY));
     }
 
     @SuppressWarnings("deprecation")

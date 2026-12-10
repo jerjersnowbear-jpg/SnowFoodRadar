@@ -41,12 +41,33 @@ for i in $(seq 1 48); do
   [ "$busy" = "0" ] && break
 done
 
+# Exercise the two real user-reported captions through the Android pipeline.
+# The caption is supplied as a fixture, not claimed to be freshly fetched.
+ui "SnowApp.debug.verifyTikTokCaption('Stanley’s','The best Philly Cheesesteak in Richmond, VA?! 👀 Stanley’s 📍 2601 Park Ave Richmond, VA 23220 #stanleysrva')" 1
+ui "SnowApp.debug.verifyTikTokCaption('Jean’s kitchen & bakery','I love new food spots! Check out Jean’s kitchen & bakery 🧁 📍 32 Halifax St. Petersburg Virginia #foodie #petersburgva')" 1
+for i in $(seq 1 45); do
+  sleep 4
+  data > "$OUT/tiktok-check.json"
+  if python3 -c "import json; d=json.load(open('$OUT/tiktok-check.json')); s=[s for s in d['sources'] if s.get('title','').startswith('TikTok caption regression:')]; assert len(s)==2 and all(x.get('status') not in ('queued','working') for x in s)" 2>/dev/null; then break; fi
+done
+
+# A real Android-native network lookup must actually create a saved place.
+ui "SnowApp.debug.verifyManualAddress('Buttery Baking House','28 W Old St, Petersburg, VA 23803')" 1
+for i in $(seq 1 45); do
+  sleep 4
+  data > "$OUT/address-check.json"
+  if python3 -c "import json; d=json.load(open('$OUT/address-check.json')); assert any(p.get('name')=='Buttery Baking House' and p.get('address')=='28 W Old St, Petersburg, VA 23803' for p in d['places'])" 2>/dev/null; then break; fi
+done
 ui "SnowApp.debug.go('map');SnowApp.debug.fitAll()" 6;   shot 03-map
 ui "SnowApp.debug.openFirstPlace()" 5;                     shot 04-place
 ui "SnowApp.onBack();SnowApp.debug.go('inbox')" 4;         shot 05-inbox
 ui "SnowApp.debug.openFirstReview()" 4;                    shot 06-review
 ui "SnowApp.onBack();SnowApp.debug.go('nearby')" 4;        shot 07-nearby
 ui "SnowApp.debug.go('you')" 4;                            shot 08-you
+ui "document.querySelector('[data-act=appearance][data-v=light]').click()" 2; shot 09-light-you
+ui "SnowApp.debug.go('inbox')" 2; shot 10-light-inbox
+ui "SnowApp.debug.go('you')" 2
+ui "document.querySelector('[data-act=appearance][data-v=dark]').click()" 2
 
 data > "$OUT/data.json"
 adb logcat -d > "$OUT/logcat-full.txt"

@@ -21,8 +21,8 @@ function makeHttp(log) {
     if (u.startsWith('https://vm.tiktok.com/ZMabc')) return ok('', `https://www.tiktok.com/@foodguy/video/${TT}?is_from_webapp=1`);
     if (u.startsWith('https://vm.tiktok.com/ZMdup')) return ok('', `https://www.tiktok.com/@foodguy/video/${TT}?lang=en`);
     if (u.startsWith('https://www.tiktok.com/oembed')) {
-      if (u.includes(TT)) return ok({ title: 'Best birria tacos in Houston 🔥 📍 Tacos El Rey #houstonfood #birria', author_name: 'Food Guy', author_url: 'https://www.tiktok.com/@foodguy', thumbnail_url: 'https://cdn.example/c.jpg' });
-      if (u.includes('7322222222222222222')) return ok({ title: 'Round two at Tacos El Rey, the consome is elite #houston', author_name: 'Taco Queen', author_url: 'https://www.tiktok.com/@tacoqueen' });
+      if (u.includes(TT)) return ok({ title: 'Best birria tacos in Houston 🔥 📍 Tacos El Rey, 100 Main St, Houston, TX #houstonfood #birria', author_name: 'Food Guy', author_url: 'https://www.tiktok.com/@foodguy', thumbnail_url: 'https://cdn.example/c.jpg' });
+      if (u.includes('7322222222222222222')) return ok({ title: 'Round two at Tacos El Rey, 100 Main St, Houston, TX, the consome is elite #houston', author_name: 'Taco Queen', author_url: 'https://www.tiktok.com/@tacoqueen' });
       if (u.includes('733333333333333333')) return ok({ title: "Joe's Pizza hits different 🍕 #nycfood", author_name: 'Slice Life' });
       return { ok: false, status: 404, url: u, body: '' };
     }
@@ -31,9 +31,9 @@ function makeHttp(log) {
     if (u.startsWith('https://maps.app.goo.gl/bens')) return ok('', "https://www.google.com/maps/place/Ben's+Chili+Bowl/@38.9172,-77.0293,17z/data=!4m6!3m5!8m2!3d38.91696!4d-77.02874");
     if (u.startsWith('https://photon.test/api/')) {
       const q = new URL(u).searchParams.get('q');
-      if (/Tacos El Rey/i.test(q)) return ok({ features: [feat('Tacos El Rey', 29.7601, -95.3701, { osm_key: 'amenity', osm_value: 'fast_food', street: 'Main St', housenumber: '100' }), feat('El Rey Car Wash', 29.70, -95.30, { osm_key: 'shop', osm_value: 'car_repair' })] });
+      if (/Tacos El Rey/i.test(q)) return ok({ features: [feat('Tacos El Rey', 29.7601, -95.3701, { osm_key: 'amenity', osm_value: 'fast_food', street: 'Main St', housenumber: '100', postcode: '77002' }), feat('El Rey Car Wash', 29.70, -95.30, { osm_key: 'shop', osm_value: 'car_repair' })] });
       if (/Joe/i.test(q)) return ok({ features: [feat("Joe's Pizza", 40.7306, -73.9895, { city: 'New York', state: 'New York' }), feat("Joe's Pizza", 40.7547, -73.9870, { city: 'New York', state: 'New York' })] });
-      if (/Ben/i.test(q)) return ok({ features: [feat("Ben's Chili Bowl", 38.91695, -77.02875, { city: 'Washington', state: 'District of Columbia' })] });
+      if (/Ben/i.test(q)) return ok({ features: [feat("Ben's Chili Bowl", 38.91695, -77.02875, { city: 'Washington', state: 'District of Columbia', street:'U Street NW',housenumber:'1213',postcode:'20009' })] });
       return ok({ features: [] });
     }
     if (u.startsWith('https://photon.test/reverse')) return ok({ features: [feat('', 38.9, -77.0, { street: 'U Street NW', housenumber: '1213', city: 'Washington', osm_key: 'place', osm_value: 'house' })] });
@@ -87,22 +87,23 @@ test('same video twice is one record; second video joins the same pin', async ()
   assert.equal(store.db.places[0].sourceIds.length, 2);
 });
 
-test('chain with two branches in one city pins one and remembers the other', async () => {
+test('chain with two branches requires explicit user confirmation', async () => {
   const { store, ingest, idle } = setup();
   await ingest.handleShare({ text: 'https://www.tiktok.com/@slicelife/video/7333333333333333333' });
   await idle();
   const s = store.db.sources[0];
-  assert.equal(s.status, 'pinned', JSON.stringify(s.review));
-  assert.equal(store.db.places.length, 1);
-  const p = store.db.places[0];
-  assert.equal(p.match.branchGuess, true);
-  assert.equal(p.branches.length, 1);
-  assert.notEqual(p.branches[0].lat, p.lat);
-  // A second video about the same chain lands on the same pin, not a new one.
+  assert.equal(s.status, 'review', JSON.stringify(s.review));
+  assert.equal(store.db.places.length, 0);
+  assert.ok(s.review[0].options.length >= 2);
+  const selected=s.review[0].options[0];
+  ingest.choose(s.id,0,selected);
+  assert.equal(store.db.places.length,1);
+  assert.equal(store.db.places[0].osm,selected.osm);
   await ingest.handleShare({ text: 'https://www.tiktok.com/@slicelife/video/7333333333333333334' });
   await idle();
-  assert.equal(store.db.places.length, 1);
-  assert.equal(store.db.places[0].sourceIds.length, 2);
+  const second=store.db.sources.find(x=>x.id!==s.id);
+  assert.equal(second.status,'review');
+  assert.equal(store.db.places[0].sourceIds.length,1);
 });
 
 test('Instagram login wall keeps the link and asks for help', async () => {
@@ -113,9 +114,11 @@ test('Instagram login wall keeps the link and asks for help', async () => {
   assert.equal(s.platform, 'instagram');
   assert.ok(['review', 'notfood'].includes(s.status));
   assert.ok(s.notes.some((n) => /Instagram/.test(n)));
-  // User types a hint; it pins on retry.
+  // User types a hint; candidates appear, then explicit confirmation pins.
   await ingest.retry(s.id, { hint: "Ben's Chili Bowl, DC" });
   await idle();
+  assert.equal(store.source(s.id).status, 'review');
+  const o=store.source(s.id).review[0].options.find(o=>/Ben/.test(o.name));assert.ok(o);ingest.choose(s.id,0,o);
   assert.equal(store.source(s.id).status, 'pinned');
   assert.equal(store.db.places[0].name, "Ben's Chili Bowl");
 });
@@ -132,8 +135,12 @@ test('Google Maps share pins exact coordinates and can fix a review', async () =
   await idle();
   const s = store.db.sources.find((x) => x.platform === 'instagram');
   ingest.setMapFixTarget({ sourceId: s.id, reviewIndex: 0 });
-  const fixed = await ingest.handleShare({ text: 'https://maps.app.goo.gl/bens' });
-  assert.ok(fixed.fixed);
+  const fixed = await ingest.handleShare({ text: "Ben's Chili Bowl\n1213 U St NW, Washington, DC 20009\nhttps://maps.app.goo.gl/bens" });
+  assert.ok(fixed.reviewReady);
+  const draft=store.source(s.id).review[0].mapDraft;
+  assert.ok(draft.precise);
+  const saved=ingest.editReviewDetails(s.id,0,{name:"Ben's Chili Bowl",address:draft.address});
+  assert.ok(saved.place);
   assert.equal(store.source(s.id).status, 'pinned');
   assert.equal(store.db.places.length, 1, 'joined the existing pin');
   assert.equal(store.db.places[0].sourceIds.length, 2);
@@ -198,7 +205,7 @@ function setupAi({ geminiStatus = 200, gemini, nativeExtra = {} } = {}) {
   return { store, ingest, idle, calls };
 }
 
-test('AI reads a multi-restaurant post and pins both', { timeout: 20000 }, async () => {
+test('AI reads a multi-restaurant post and proposes both for confirmation', { timeout: 20000 }, async () => {
   const { store, ingest, idle, calls } = setupAi({ gemini: { is_food: true, summary: 'Two crab spots', places: [
     { name: 'Harbor Crab House', city: 'Annapolis', region: 'MD', dishes: ['steamed crabs'], cuisine: 'Seafood', confidence: 0.9 },
     { name: 'Dock Street Crabs', city: 'Annapolis', region: 'MD', dishes: ['crab cakes'], cuisine: 'Seafood', confidence: 0.85 },
@@ -206,9 +213,12 @@ test('AI reads a multi-restaurant post and pins both', { timeout: 20000 }, async
   await ingest.handleShare({ text: 'https://www.tiktok.com/@bayeats/video/7344444444444444444' });
   await idle();
   const s = store.db.sources[0];
-  assert.equal(s.status, 'pinned', JSON.stringify(s.notes));
+  assert.equal(s.status, 'review', JSON.stringify(s.notes));
   assert.equal(s.analysis.by, 'ai');
-  assert.equal(store.db.places.length, 2);
+  assert.equal(store.db.places.length, 0);
+  assert.equal(s.review.length,2);
+  for(let i=s.review.length-1;i>=0;i--){const r=s.review[i];const o=r.options.find(x=>x.name===r.want.name);assert.ok(o);ingest.choose(s.id,i,o);}
+  assert.equal(store.db.places.length,2);
   assert.deepEqual(store.db.places.map((p) => p.emoji), ['🦀', '🦀']);
   assert.equal(calls[0].key, 'KEY123');
   assert.match(calls[0].body.contents[0].parts[0].text, /crab crawl part 2/);
@@ -217,12 +227,15 @@ test('AI reads a multi-restaurant post and pins both', { timeout: 20000 }, async
 });
 
 test('AI rate limit falls back to the free reader', { timeout: 20000 }, async () => {
-  const { store, ingest, idle } = setupAi({ geminiStatus: 429 });
-  await ingest.handleShare({ text: 'https://vm.tiktok.com/ZMabc/' });
+  // Use an unstructured caption that still takes the optional AI path.
+  // Explicit tagged addresses now deliberately skip AI to save time.
+  const { store, ingest, idle, calls } = setupAi({ geminiStatus: 429 });
+  await ingest.handleShare({ text: 'https://www.tiktok.com/@tacoqueen/video/7322222222222222222' });
   await idle();
   const s = store.db.sources[0];
   assert.equal(s.status, 'pinned');
   assert.equal(s.analysis.by, 'free');
+  assert.ok(calls.length>0, 'rate-limited AI was actually called');
   assert.ok(s.notes.some((n) => /rate limit/i.test(n)));
 });
 
@@ -246,7 +259,8 @@ test('shared video file goes to Gemini through the phone', { timeout: 20000 }, a
   await idle();
   const s = store.db.sources[0];
   assert.equal(uploads.length, 1);
-  assert.equal(s.status, 'pinned', JSON.stringify(s.notes));
-  assert.equal(store.db.places[0].name, 'Dock Street Crabs');
+  assert.equal(s.status, 'review', JSON.stringify(s.notes));
+  assert.equal(store.db.places.length,0);
+  assert.ok(s.review.some(r=>r.options.some(o=>o.name==='Dock Street Crabs')));
   assert.equal(s.thumb, 'https://appassets.androidplatform.net/local/thumbs/m.jpg');
 });

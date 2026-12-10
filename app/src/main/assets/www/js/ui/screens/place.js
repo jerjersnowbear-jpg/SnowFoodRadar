@@ -52,8 +52,8 @@ function html(ctx, p) {
   const watchable = srcs.filter((s) => s.url && s.platform !== 'gmaps');
 
   return `
-  <div class="hero">
-    <div class="avatar ${been ? 'been' : ''}">${thumb ? `<img src="${esc(thumb)}" alt=""><span>${esc(p.emoji)}</span>` : esc(p.emoji)}</div>
+  <div class="hero ${thumb?'place-hero':''}">
+    ${thumb?`<div class="place-cover"><img src="${esc(thumb)}" alt="Saved video cover"><span class="cover-label">${esc(p.emoji)} From your saved video</span></div>`:`<div class="avatar ${been?'been':''}">${esc(p.emoji)}</div>`}
     <div class="grow">
       <h2>${esc(p.name)}</h2>
       ${meta ? `<div class="muted small" style="margin-top:3px">${esc(meta)}</div>` : ''}
@@ -71,8 +71,11 @@ function html(ctx, p) {
     <button data-act="share-place">${icon('share')}Share</button>
     <button data-act="edit-place">${icon('edit')}Edit</button>
   </div>
+  ${p.match?.precision?`<div class="branch-note">${icon('pin')}<span class="grow">${esc(p.match.precision==='building-approximate'?'Approximate building location; lettered unit not verified':p.match.precision==='interpolated'?'Approximate street location':'Address location, not a verified storefront')} · ${esc(p.match.addressProvider||'Address lookup')}</span></div>`:''}
+  ${p.match?.branchGuess ? `<div class="branch-note">${icon('pin')}<span class="grow">Older automatic branch guess. Verify this address and its linked videos before traveling.</span></div>` : ''}
   ${p.branches && p.branches.length ? `<div class="branch-note">${icon('pin')}<span class="grow">One of ${p.branches.length + 1} locations with this name. Not the one from the video?</span><button class="btn small" data-act="change-branch">Change</button></div>` : ''}
 
+  <button class="btn block" style="margin-top:12px" data-act="tour-from-place" data-id="${esc(p.id)}">${icon('route')} Add to tour</button>
   <div class="section">
     <div class="section-h"><h3>Order this</h3><button class="btn small ghost" data-act="add-dish">${icon('plus')} Dish</button></div>
     ${p.dishes.length ? `<div class="chips wrap">${p.dishes.map((dd, i) => `<button class="chip dish ${dd.tried ? 'tried' : ''}" data-act="toggle-dish" data-i="${i}">${esc(dd.name)}${dd.sourceIds && dd.sourceIds.length > 1 ? ` <span class="hype">×${dd.sourceIds.length}</span>` : ''}</button>`).join('')}</div>

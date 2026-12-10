@@ -66,6 +66,7 @@ export function renderYou(ctx) {
     </div>
 
     <div class="section" id="settings"><div class="kicker">Settings</div>
+      <div class="card" style="margin-top:10px"><div class="setting"><div class="grow"><b>App appearance</b><span>Choose your preferred look.</span></div><div class="seg" style="width:160px"><button class="${s.appearance!=='light'?'on':''}" data-act="appearance" data-v="dark">Dark</button><button class="${s.appearance==='light'?'on':''}" data-act="appearance" data-v="light">Light</button></div></div></div>
       <div class="card" style="margin-top:10px">
         <h3>✨ AI that watches your videos</h3>
         <p class="small muted" style="margin:6px 0 10px">Optional. With a free Google Gemini key, SnowFood Radar reads captions and cover images with AI, and for videos you share as files it watches the clip and listens to the voiceover. Without a key, the free reader uses captions and on-screen text on your phone.</p>
@@ -85,7 +86,7 @@ export function renderYou(ctx) {
       </div>
 
       <div class="card">
-        <div class="setting"><div class="grow"><b>Pin automatically</b><span>Pin right away when the match is clear. Otherwise every find waits for your OK.</span></div><label class="toggle"><input type="checkbox" data-act="set-bool" data-k="autoPin" ${s.autoPin ? 'checked' : ''}><span></span></label></div>
+        <div class="setting"><div class="grow"><b>Pin automatically</b><span>Pin only when the post provides a unique matching street address and locality. Other finds wait for your OK.</span></div><label class="toggle"><input type="checkbox" data-act="set-bool" data-k="autoPin" ${s.autoPin ? 'checked' : ''}><span></span></label></div>
         <div class="setting"><div class="grow"><b>Map look</b></div><div class="seg" style="width:170px"><button class="${s.mapStyle !== 'day' ? 'on' : ''}" data-act="map-style" data-v="night">Night</button><button class="${s.mapStyle === 'day' ? 'on' : ''}" data-act="map-style" data-v="day">Day</button></div></div>
         <div class="setting"><div class="grow"><b>Distance</b></div><div class="seg" style="width:170px"><button class="${s.units !== 'km' ? 'on' : ''}" data-act="set-units" data-v="mi">Miles</button><button class="${s.units === 'km' ? 'on' : ''}" data-act="set-units" data-v="km">Km</button></div></div>
         <div class="setting"><div class="grow"><b>Place search</b><span>${s.placeSearch === 'off' ? 'Off: you place every pin yourself.' : s.photonUrl ? 'Your server: ' + esc(s.photonUrl) : 'Photon (OpenStreetMap), free public server'}</span></div><button class="btn small" data-act="place-search">Change</button></div>
@@ -170,18 +171,20 @@ export const youActions = {
     renderYou(ctx);
     toast('Signed out');
   },
+  'appearance'(ctx,el) { ctx.store.setSetting('appearance',el.dataset.v==='light'?'light':'dark'); },
   'set-bool'(ctx, el) { ctx.store.setSetting(el.dataset.k, el.checked); },
   'map-style'(ctx, el) { ctx.store.setSetting('mapStyle', el.dataset.v); ctx.mapView?.setMode(el.dataset.v); },
   'set-units'(ctx, el) { ctx.store.setSetting('units', el.dataset.v); },
   async 'place-search'(ctx) {
     const s = ctx.store.settings;
-    const v = await dialog(`<h2>Place search</h2><p class="small muted">SnowFood Radar finds restaurants on OpenStreetMap through a Photon server. The free public server asks for fair use, which a personal app easily meets. You can point to your own Photon server instead, or turn search off and place pins yourself.</p>
-      <label class="lbl">Custom Photon server (optional)</label><input class="field selectable" id="ps-url" placeholder="https://photon.example.com" value="${esc(s.photonUrl || '')}">`,
-    { actions: [{ label: 'Turn off', value: 'off', kind: 'danger' }, { label: 'Save', kind: 'primary', value: (d) => ({ url: d.querySelector('#ps-url').value.trim() }) }] });
+    const v = await dialog(`<h2>Place search</h2><p class="small muted">SnowFood Radar finds restaurants on OpenStreetMap through a Photon server. The free public server asks for fair use, which a personal app easily meets. You can use your own Photon server, optionally configure a trusted backup server, or turn search off. Backup results require confirmation. The servers receive search terms and approximate map bias.</p>
+      <label class="lbl">Custom Photon server (optional)</label><input class="field selectable" id="ps-url" placeholder="https://photon.example.com" value="${esc(s.photonUrl || '')}"><label class="lbl">Backup Photon server (optional)</label><input class="field selectable" id="ps-backup" placeholder="https://backup.example.com" value="${esc(s.photonFallbackUrl || '')}">`,
+    { actions: [{ label: 'Turn off', value: 'off', kind: 'danger' }, { label: 'Save', kind: 'primary', value: (d) => ({ url: d.querySelector('#ps-url').value.trim(), backup: d.querySelector('#ps-backup').value.trim() }) }] });
     if (!v) return;
     if (v === 'off') { ctx.store.setSetting('placeSearch', 'off'); return; }
-    if (v.url && !/^https:\/\//.test(v.url)) { toast('Server must start with https://'); return; }
+    try { for (const raw of [v.url,v.backup].filter(Boolean)) {const u=new URL(raw);if(u.protocol!=='https:' || u.username || u.password || u.search || u.hash)throw new Error();} } catch {toast('Use HTTPS server URLs without credentials or query parameters');return;}
     ctx.store.setSetting('photonUrl', v.url);
+    ctx.store.setSetting('photonFallbackUrl', v.backup);
     ctx.store.setSetting('placeSearch', 'photon');
   },
   'export-json'(ctx) { saveExport(ctx, `snowfood-backup-${stamp()}.json`, 'application/json', backupJson(ctx.store.db, ctx.native.info())); },
@@ -194,8 +197,15 @@ export const youActions = {
     try { data = parseBackup(r.text); } catch (e) { toast(String(e.message || e)); return; }
     const how = await dialog(`<h2>Restore backup</h2><p class="muted">${data.places.length} spots and ${data.sources.length} videos in this file.</p><p class="small muted"><b>Merge</b> adds anything missing. <b>Replace</b> swaps your current map for the backup.</p>`,
       { actions: [{ label: 'Cancel', value: null, kind: 'ghost' }, { label: 'Replace', value: 'replace', kind: 'danger' }, { label: 'Merge', value: 'merge', kind: 'primary' }] });
-    if (how === 'merge') toast(`Added ${ctx.store.mergeBackup(data)} items`);
-    else if (how === 'replace') { ctx.store.replaceAll(data); toast('Backup restored'); }
+    if (!how) return;
+    if (ctx.ingest.busy) { toast('Finish processing posts before restoring'); return; }
+    if (how === 'replace' && !(await confirmDialog('Replace your saved map?', 'Make a separate JSON backup of this map first. Restore will replace its records.', 'Replace', 'danger'))) return;
+    if (ctx.ingest.busy) { toast('Finish processing posts before restoring'); return; }
+    try {
+      if (how === 'merge') toast(`Added ${ctx.store.mergeBackup(data)} items`);
+      else if (how === 'replace') { ctx.store.replaceAll(data); toast(`Restored ${ctx.store.db.places.length} spots and ${ctx.store.db.sources.length} videos`); }
+      ctx.ingest.resumePending();
+    } catch(e) { toast(String(e.message||e),6000); }
   },
   'clear-samples'(ctx) { toast(`Removed ${clearSamples(ctx.store)} sample spots`); },
   async 'erase-all'(ctx) {
