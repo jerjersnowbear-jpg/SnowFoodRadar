@@ -62,7 +62,7 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
         }
       } catch (e) { lastErr = e; }
       // Good enough already? Skip extra queries to save requests.
-      const scoredSoFar = [...seen.values()].map((p) => scoreCandidate(want, p, { ...ctx, cityRef: city }));
+      const scoredSoFar = [...seen.values()].map((p) => ({ place: p, ...scoreCandidate(want, p, { ...ctx, cityRef: city }) }));
       if (scoredSoFar.some((s) => s.score >= 0.85 && s.sim >= 0.85 && (!want.address || addressMatches(want.address, s.place)))) break;
     }
     if (!seen.size && lastErr) throw lastErr;
