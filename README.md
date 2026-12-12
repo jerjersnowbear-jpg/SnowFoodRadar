@@ -1,4 +1,4 @@
-# SnowFood Radar 1.6.0
+# SnowFood Radar 1.8.0
 
 Share a food video from TikTok, Instagram, Facebook or YouTube to SnowFood Radar. It reads the post, works out which restaurant it is, and pins it on your own food map, with the dishes worth ordering.
 
@@ -79,3 +79,6 @@ Create a tour under My tours, add stops from the catalog, reorder or remove them
 
 ### Portable tours and map cleanup
 Export a tour from its detail page and import it under My tours on another device. Only catalog references and the tour title are exchanged; this is not live synchronization. Under You, review exact duplicate restaurants before merging. Unresolved coordinates remain unpinned.
+
+### Import Google Maps saved lists
+Use https://takeout.google.com/ to download your Saved data. Extract the archive and select the CSV for a food list, or Maps (your places)/Saved Places.json, through You → Import Google Maps. Import retains original links and does not use map viewport coordinates as restaurant pins. Smart search accepts simple requests such as `find pie within 35 miles` or `BBQ in Virginia`.

@@ -27,7 +27,7 @@ export function parseMapsExport(raw){
   const rows=csvRows(raw);const i=rows.findIndex(r=>r.some(v=>v.trim().toLowerCase()==='title')&&r.some(v=>v.trim().toLowerCase()==='url'));
   if(i<0||i>5)throw Error('Expected Google Takeout CSV with Title and URL columns');
   const head=rows[i].map(v=>v.trim().toLowerCase()),get=(r,k)=>r[head.indexOf(k)]||'';
-  candidates=rows.slice(i+1,i+5001).map(r=>entry(get(r,'title'),get(r,'address'),[get(r,'note'),get(r,'comment')].filter(Boolean).join('\n'),get(r,'url'),null));
+  candidates=rows.slice(i+1,i+5001).map(r=>r.length>head.length?null:entry(get(r,'title'),get(r,'address'),[get(r,'note'),get(r,'comment')].filter(Boolean).join('\n'),get(r,'url'),null));
  }
  const rows=candidates.filter(Boolean);if(!rows.length)throw Error('No importable saved places found');return {rows,skipped:candidates.length-rows.length,mapped:rows.filter(validPoint).length};
 }
