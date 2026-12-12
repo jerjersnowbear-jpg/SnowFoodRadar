@@ -1,5 +1,7 @@
 ## 1.7.0
 
+- Offline coordinate evidence pack and maintainer import tool; reject mismatched identities, invalid coordinates, centroids and conflicting evidence. Empty until actual sourced point data is supplied.
+
 - Regular opening-hour filters for documented weekly schedules. Unknown, conflicting and stale records never qualify as scheduled open. Explicit destination-local weekday/time, with holiday and live-status caveats.
 
 ## 1.6.0

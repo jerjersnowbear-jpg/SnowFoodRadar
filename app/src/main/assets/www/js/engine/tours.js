@@ -1,4 +1,5 @@
 import {geographicConflict} from './geography.js';
+import {catalogPoint} from './catalog-points.js';
 // Offline catalog. Shards preserve all source fields; only selected tours are loaded.
 export const stopKey = (tourId, number) => tourId + ':' + number;
 export const locationKey = (name,address) => [name,address].map(v => String(v || '').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')).join('|');
@@ -47,7 +48,8 @@ export function cachedTourPoint(store, stop) {
   const saved=findTourPlace(store.db.places,stop);
   if (validPoint(saved) && !geographicConflict({address:stop.address},saved) && !saved.match?.guess && !saved.match?.branchGuess && locationKey(saved.name,saved.address)===locationKey(stop.name,stop.address)) return {lat:saved.lat,lng:saved.lng};
   const point=(store.settings.tourPoints||{})[locationKey(stop.name,stop.address)];
-  return validPoint(point)&&!geographicConflict({address:stop.address},point)?point:null;
+  if(validPoint(point)&&!geographicConflict({address:stop.address},point))return point;
+  return catalogPoint(stop);
 }
 export function validPoint(p) {return !!p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180;}
 export async function resolveTourPoint(store,geo,stop) {
