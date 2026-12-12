@@ -183,3 +183,28 @@ test('no signing key or password lives in the repository', () => {
   assert.ok(!gradle.includes('snowfood-shared.jks'));
   assert.throws(() => statSync(join(ROOT, 'keystore/snowfood-shared.jks')));
 });
+
+test('backups keep food tour stops and tour progress, and drop junk', () => {
+  const ref = { tourId: 'T002', tour: 'Washington, DC Signature Bites', number: 4, name: 'Spot', address: '1 Main St, Washington, DC', dish: 'Half-smoke', operating: 'https://example.com/a', menu: 'javascript:alert(1)' };
+  const file = JSON.stringify({
+    settings: { tourVisited: { 'T002:4': true, 'T001:1': true, 'bad key': true, 'T003:2': 'yes' }, photonUrl: 'https://evil.example' },
+    places: [{ id: 'p-t1', name: 'Spot', lat: null, lng: null, tourRefs: [ref, { tourId: '<x>', name: 'n' }] }],
+    sources: [], lists: [],
+  });
+  const b = parseBackup(file);
+  assert.deepEqual(b.tourVisited, { 'T002:4': true, 'T001:1': true });
+  assert.equal(b.places[0].tourRefs.length, 1);
+  assert.equal(b.places[0].tourRefs[0].menu, '');
+  assert.equal(b.places[0].tourRefs[0].operating, 'https://example.com/a');
+
+  const store = memoryStore();
+  store.setSetting('tourVisited', { 'T009:1': true });
+  store.setSetting('units', 'km');
+  store.mergeBackup(b);
+  assert.deepEqual(store.settings.tourVisited, { 'T009:1': true, 'T002:4': true, 'T001:1': true });
+  store.replaceAll(b);
+  assert.deepEqual(store.settings.tourVisited, { 'T002:4': true, 'T001:1': true });
+  assert.equal(store.settings.units, 'km');
+  assert.equal(store.settings.photonUrl, '');
+  assert.equal(store.db.tourVisited, undefined);
+});

@@ -160,10 +160,19 @@ export function createStore(native) {
     addList(name, emoji) { const l = { id: uid('l'), name, emoji: emoji || '⭐' }; db.lists.push(l); changed('lists'); return l; },
     removeList(id) { db.lists = db.lists.filter((l) => l.id !== id); for (const p of db.places) p.lists = p.lists.filter((x) => x !== id); changed('lists'); },
 
-    // Restoring a backup swaps the map, videos and lists; this phone's settings stay as they are.
-    replaceAll(next) { db = migrate({ ...next, settings: db.settings }); changed('all'); flush(); },
+    // Restoring a backup swaps the map, videos, lists and food tour progress;
+    // every other setting on this phone stays as it is.
+    replaceAll(next) {
+      const { tourVisited, ...rest } = next;
+      const settings = { ...db.settings };
+      if (tourVisited) settings.tourVisited = { ...tourVisited };
+      db = migrate({ ...rest, settings });
+      changed('all');
+      flush();
+    },
     mergeBackup(other) {
-      const m = migrate(other);
+      const m = migrate({ ...other, tourVisited: undefined });
+      if (other.tourVisited) db.settings.tourVisited = { ...(db.settings.tourVisited || {}), ...other.tourVisited };
       const listIds = new Set(db.lists.map((l) => l.id));
       for (const l of other.lists || []) if (l && l.id && !listIds.has(l.id)) db.lists.push(l);
       const sourceIds = new Set(db.sources.map((s) => s.id));

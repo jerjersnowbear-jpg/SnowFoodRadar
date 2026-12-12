@@ -1,6 +1,8 @@
 # Changelog
 
 ## 1.0.0 (December 2026): security and presentation hardening
+Includes everything in 0.6.0 (food tours).
+
 Security and privacy
 - Every saved ID drawn into the interface is escaped. Restored backup files are checked field by field (IDs, statuses, coordinates, links, cuisines) and settings are no longer restored from a file, so an edited backup cannot inject markup or code or change the place-search server.
 - Content-Security-Policy on the interface: only the app's own scripts run, no inline scripts and no eval; network access from the page is limited to the map tiles.
@@ -14,7 +16,7 @@ Security and privacy
 Reliability and polish
 - Map pins no longer blink when a new spot lands; only changed pins are redrawn. Pins can be reached with a keyboard or switch access.
 - Small text and the dim color now meet WCAG AA contrast (4.5:1) on every panel; nothing is smaller than 12 px apart from the map attribution and badges.
-- Restoring a backup by merging now also brings over lists the phone does not have yet.
+- Restoring a backup by merging now also brings over lists the phone does not have yet. Food tour stops saved to the map (with their tour and evidence links) and tour visit progress come back with a backup; tour progress is the only setting a backup file can carry.
 - The privacy note in Settings explains the rough-area search and Gemini's free-tier terms.
 - Version 1.0.0 everywhere (the place-search user agent still said 0.5.2); a test now keeps them in step.
 

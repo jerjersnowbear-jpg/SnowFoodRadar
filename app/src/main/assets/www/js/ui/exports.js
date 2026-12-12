@@ -29,6 +29,8 @@ const ID_RE = /^[a-z]{1,3}-[a-z0-9_-]{1,64}$/i;
 const PLACE_STATUS = new Set(['want', 'been']);
 const SOURCE_STATUS = new Set(['queued', 'working', 'pinned', 'review', 'notfood', 'failed', 'dismissed']);
 const VERDICTS = new Set(['yes', 'maybe', 'no']);
+const TOUR_ID_RE = /^T\d{1,6}$/;
+const TOUR_STOP_RE = /^T\d{1,6}:\d{1,4}$/;
 const MAX_ITEMS = 20000;
 
 const isId = (v) => typeof v === 'string' && ID_RE.test(v);
@@ -99,7 +101,31 @@ function cleanPlace(raw) {
     const b = p.branches.slice(0, 20).map(cleanSpot).filter((x) => x.lat != null);
     if (b.length) out.branches = b;
   }
+  if (Array.isArray(p.tourRefs)) {
+    const refs = p.tourRefs.slice(0, 50).map(cleanTourRef).filter((r) => r.tourId && r.name);
+    if (refs.length) out.tourRefs = refs;
+  }
   if (p.sample === true) out.sample = true;
+  return out;
+}
+
+// Food tour stops saved to the map keep where they came from (engine/tours.js).
+function cleanTourRef(raw) {
+  const r = obj(raw);
+  const n = num(r.number);
+  return {
+    tourId: TOUR_ID_RE.test(str(r.tourId, 12)) ? str(r.tourId, 12) : '', tour: str(r.tour, 200),
+    number: n != null && Number.isInteger(n) && n > 0 && n < 10000 ? n : 0,
+    name: str(r.name, 200), address: str(r.address, 300), dish: str(r.dish, 200),
+    status: str(r.status, 200), checked: str(r.checked, 60),
+    operating: webUrl(r.operating), menu: webUrl(r.menu), notes: str(r.notes, 1000),
+  };
+}
+
+// Tour progress lives in settings ("T001:4": true). It is the one setting a backup carries.
+function cleanTourVisited(v) {
+  const out = {};
+  for (const [k, val] of Object.entries(obj(v)).slice(0, 20000)) if (val === true && TOUR_STOP_RE.test(k)) out[k] = true;
   return out;
 }
 
@@ -173,7 +199,8 @@ export function sanitizeBackup(j) {
   const places = uniqueById(j.places.slice(0, MAX_ITEMS).map(cleanPlace));
   const sources = uniqueById(j.sources.slice(0, MAX_ITEMS).map(cleanSource));
   const lists = uniqueById((Array.isArray(j.lists) ? j.lists : []).slice(0, 200).map(cleanList));
-  return { places, sources, lists };
+  const tourVisited = cleanTourVisited(obj(j.settings).tourVisited);
+  return { places, sources, lists, tourVisited };
 }
 
 export function kml(db) {
