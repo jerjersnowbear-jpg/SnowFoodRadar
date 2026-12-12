@@ -58,7 +58,7 @@ h3 { font-weight: 600; font-size: 16px; }
 .view.on { display: block; }
 #view-map { padding: 0; overflow: hidden; }
 
-nav#tabs { height: var(--nav-h); display: grid; grid-template-columns: repeat(4, 1fr); background: var(--bg2); border-top: 1px solid var(--line); position: relative; z-index: 30; }
+nav#tabs { height: var(--nav-h); display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg2); border-top: 1px solid var(--line); position: relative; z-index: 30; }
 nav#tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--dim); font-size: 11.5px; font-weight: 700; letter-spacing: .02em; position: relative; }
 nav#tabs button svg { width: 24px; height: 24px; }
 nav#tabs button.on { color: var(--mint); }
@@ -274,3 +274,18 @@ label.lbl { display: block; font-size: 12.5px; font-weight: 700; color: var(--mu
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 #view-map.empty .map-side, #view-map.empty .map-top .chips { display: none; }
+
+/* Food tour catalog: separate from personal map and loaded on demand. */
+.tour-hero { margin: 0 0 18px; padding: 18px; background: linear-gradient(125deg,var(--panel2),var(--panel)); border:1px solid var(--line);border-radius:20px; }
+.tour-hero h1 { margin:8px 0; }
+.tour-filters { display:grid; grid-template-columns: minmax(0,1fr) 96px; gap:8px; margin-bottom:12px; }
+.tour-card { display:block; text-align:left; width:100%; margin:0 0 9px; }
+.tour-card .row { align-items:center; }
+.tour-number { width:34px;height:34px;border-radius:12px;background:var(--panel2);color:var(--mint);font-weight:800;display:grid;place-items:center;flex:none; }
+.tour-stop { margin:10px 0; padding:14px; background:var(--panel);border:1px solid var(--line);border-radius:16px; }
+.tour-stop.done { border-color:var(--mint-d); }
+.tour-actions { display:flex; flex-wrap:wrap;gap:8px;margin-top:12px; }
+.tour-progress { height:6px;background:var(--line);border-radius:9px;overflow:hidden;margin:10px 0; }
+.tour-progress > div { height:100%;background:var(--mint); }
+.tour-evidence { margin-top:10px;font-size:12px;color:var(--muted); }
+.tour-evidence summary { cursor:pointer;min-height:30px; }
