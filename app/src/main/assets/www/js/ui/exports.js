@@ -201,7 +201,8 @@ export function sanitizeBackup(j) {
   const sources = uniqueById(j.sources.slice(0, MAX_ITEMS).map(cleanSource));
   const lists = uniqueById((Array.isArray(j.lists) ? j.lists : []).slice(0, 200).map(cleanList));
   const tourVisited = cleanTourVisited(obj(j.settings).tourVisited);
-  return { places, sources, lists, tourVisited };
+  const tourFavorites=Object.fromEntries(Object.entries(obj(obj(j.settings).tourFavorites)).filter(([k,v])=>TOUR_ID_RE.test(k)&&v===true).slice(0,200));
+  return { places, sources, lists, tourVisited, tourFavorites };
 }
 
 export function kml(db) {

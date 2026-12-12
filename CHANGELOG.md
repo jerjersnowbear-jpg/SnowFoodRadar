@@ -1,3 +1,9 @@
+## 1.3.0
+
+- Unified tour and stop discovery across 200 tours and 6,000 entries, with food categories, region/state filters, favorites, progress and evidence sorting.
+- Nearby results deduplicate venues and distinguish approximate city-center distances from saved coordinates; resolve addresses in small batches.
+- Favorites survive backup and restore.
+
 ## 1.2.2
 
 - Explicit source addresses cannot be replaced with contradictory foreign or wrong-city matches, including in Best Guess mode.

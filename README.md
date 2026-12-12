@@ -1,4 +1,4 @@
-# SnowFood Radar 1.2.1
+# SnowFood Radar 1.3.0
 
 Share a food video from TikTok, Instagram, Facebook or YouTube to SnowFood Radar. It reads the post, works out which restaurant it is, and pins it on your own food map, with the dishes worth ordering.
 
@@ -70,3 +70,6 @@ Project layout:
 - `tests/` Node tests for the engine and the full share-to-pin pipeline.
 - `tests/device/` the emulator check: GitHub installs the debug build on an Android emulator, shares real TikTok, YouTube, Instagram and Facebook posts to it, and saves screenshots, the resulting map data and a pass/miss report as the `device-results` artifact and on the `device-results` branch.
 - Signing: release builds are signed only with your private key from the `SFR_KEYSTORE_B64` and `SFR_KEYSTORE_PASSWORD` repository secrets; CI stops if they are missing. There is no shared fallback key any more. Debug builds use the standard per-machine debug key, are debuggable, and are only for the emulator test: never install `debug-apk-test-only` on a real phone.
+
+### Tour discovery
+Browse food categories, regions and states; search names, dishes and addresses across the full offline catalog. Near me combines distinct venues across tours and labels city-center estimates separately from actual cached coordinates. Favorites and visit progress are saved locally and backed up.

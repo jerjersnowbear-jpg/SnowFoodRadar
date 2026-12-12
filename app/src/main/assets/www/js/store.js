@@ -164,15 +164,17 @@ export function createStore(native) {
     // Restoring a backup swaps the map, videos, lists and food tour progress;
     // every other setting on this phone stays as it is.
     replaceAll(next) {
-      const { tourVisited, ...rest } = next;
+      const { tourVisited, tourFavorites, ...rest } = next;
       const settings = { ...db.settings };
       if (tourVisited) settings.tourVisited = { ...tourVisited };
+      if (tourFavorites) settings.tourFavorites = { ...tourFavorites };
       db = migrate({ ...rest, settings });
       changed('all');
       flush();
     },
     mergeBackup(other) {
-      const m = migrate({ ...other, tourVisited: undefined });
+      const m = migrate({ ...other, tourVisited: undefined, tourFavorites:undefined });
+      if (other.tourFavorites) db.settings.tourFavorites = { ...(db.settings.tourFavorites||{}), ...other.tourFavorites };
       if (other.tourVisited) db.settings.tourVisited = { ...(db.settings.tourVisited || {}), ...other.tourVisited };
       const listIds = new Set(db.lists.map((l) => l.id));
       for (const l of other.lists || []) if (l && l.id && !listIds.has(l.id)) db.lists.push(l);
