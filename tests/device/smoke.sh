@@ -55,6 +55,10 @@ ui "document.querySelector('[data-act=tour-reset]')?.click();document.querySelec
 ui "console.log('TOUR_CATALOG ' + (document.querySelector('#tour-list')?.textContent.includes('200 tours found') ? 'PASS' : 'FAIL')); document.querySelector('[data-act=tour-open][data-id=T001]')?.click()" 5
 ui "console.log('TOUR_DETAIL ' + (document.querySelectorAll('.tour-stop').length===30 && document.querySelector('#view-tours').textContent.includes('East Coast Pie Tour') && document.querySelector('#view-tours').textContent.includes('Not independently rechecked') ? 'PASS' : 'FAIL'));document.querySelector('[data-act=tour-visit][data-n=\"1\"]')?.click()" 3
 ui "console.log('TOUR_VISIT ' + (document.querySelector('#view-tours').textContent.includes('1 of 30 visited') ? 'PASS' : 'FAIL'))" 2
+ui "document.querySelector('[data-act=tour-add-custom]')?.click()" 2
+ui "const b=[...document.querySelectorAll('#dialog button')].find(b=>b.textContent.trim()==='New tour');b?.click()" 2
+ui "const i=document.querySelector('#dialog input');if(i){i.value='Emulator pie tour';i.dispatchEvent(new Event('input',{bubbles:true}));}const b=[...document.querySelectorAll('#dialog button')].find(b=>b.textContent.trim()==='Create');b?.click()" 3
+ui "document.querySelector('[data-act=tour-back]')?.click();document.querySelector('[data-act=tour-mode][data-v=custom]')?.click();console.log('CUSTOM_TOUR ' + (document.querySelector('#tour-list')?.textContent.includes('Emulator pie tour')?'PASS':'FAIL'))" 3
 shot 10-tour
 ui "SnowApp.debug.go('you');document.querySelector('[data-act=match-mode][data-v=verify]')?.click()" 3
 ui "console.log('MATCH_SETTING ' + (document.querySelector('[data-act=match-mode][data-v=verify]')?.getAttribute('aria-pressed')==='true' ? 'PASS' : 'FAIL'))" 2
@@ -90,8 +94,8 @@ echo "CSP violations: $(wc -l < "$OUT/csp.txt")" | tee -a "$OUT/secret.txt"
 if adb shell pidof "$PKG" > /dev/null; then echo "App still running: yes" | tee "$OUT/alive.txt"; else echo "App still running: NO (crash?)" | tee "$OUT/alive.txt"; fi
 
 python3 tests/device/report.py "$OUT/data.json" tests/device/links.txt | tee "$OUT/report.txt" || exit 1
-grep -oE '(TOUR_CATALOG|TOUR_DETAIL|TOUR_VISIT|MATCH_SETTING|TOUR_SEARCH|TOUR_FAVORITE) (PASS|FAIL)' "$OUT/logcat-full.txt" | sort -u | tee "$OUT/tour-tests.txt"
-for check in TOUR_CATALOG TOUR_DETAIL TOUR_VISIT MATCH_SETTING TOUR_SEARCH TOUR_FAVORITE; do
+grep -oE '(TOUR_CATALOG|TOUR_DETAIL|TOUR_VISIT|MATCH_SETTING|TOUR_SEARCH|TOUR_FAVORITE|CUSTOM_TOUR) (PASS|FAIL)' "$OUT/logcat-full.txt" | sort -u | tee "$OUT/tour-tests.txt"
+for check in TOUR_CATALOG TOUR_DETAIL TOUR_VISIT MATCH_SETTING TOUR_SEARCH TOUR_FAVORITE CUSTOM_TOUR; do
   grep -qx "$check PASS" "$OUT/tour-tests.txt" || exit 1
   if grep -qx "$check FAIL" "$OUT/tour-tests.txt"; then exit 1; fi
 done
@@ -105,4 +109,5 @@ d=json.load(open(sys.argv[1]))
 assert d['settings']['matchMode']=='verify', 'matching mode not persisted after restart'
 assert d['settings']['tourVisited']['T001:1'] is True, 'tour visit not persisted after restart'
 assert d['settings']['tourFavorites']['T001'] is True, 'favorite not persisted after restart'
+assert any(t['title']=='Emulator pie tour' and t['refs']==['T001:2'] for t in d['settings']['customTours']), 'custom tour not persisted after restart'
 PY

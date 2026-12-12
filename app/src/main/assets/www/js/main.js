@@ -306,7 +306,7 @@ function syncAlerts(force = false) {
 
 document.addEventListener('click', async (ev) => {
   const tab = ev.target.closest('#tabs button');
-  if (tab) { go(tab.dataset.tab); return; }
+  if (tab) { if(tab.dataset.tab==='map'&&state.tourMap){state.tourMap=null;go('map');refreshMap();return;} go(tab.dataset.tab); return; }
   const el = ev.target.closest('[data-act]');
   if (!el) return;
   if (el.tagName === 'A') ev.preventDefault();
