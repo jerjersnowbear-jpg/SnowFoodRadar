@@ -221,6 +221,28 @@ export function decide(scored) {
   return { auto: true, best, list, why: best.reasons.join(', ') };
 }
 
+// "Ask me less" (the default): when the careful rule above would stop and ask,
+// pin the most likely match anyway and keep the runners-up, so the spot's page
+// can switch to the right one with one tap. Among near-ties, the one closest to
+// the post's city (or the user's rough area) wins. It still asks when nothing
+// returned looks like this restaurant at all.
+export const RELAXED = Object.freeze({ minSim: 0.55, minSimNotFood: 0.8, tieGap: 0.12, maxAlternates: 7 });
+
+export function decideRelaxed(scored, near = null) {
+  const strict = decide(scored);
+  if (strict.auto || !strict.best) return strict;
+  const raw = (x) => x.raw ?? x.score;
+  const plausible = strict.list.filter((s) => s.sim >= RELAXED.minSim && (s.place.isFood || s.sim >= RELAXED.minSimNotFood));
+  if (!plausible.length) return strict;
+  const top = raw(plausible[0]);
+  const ties = plausible.filter((s) => raw(s) >= top - RELAXED.tieGap);
+  const best = near && near.lat != null
+    ? ties.slice().sort((a, b) => haversine(near, a.place) - haversine(near, b.place))[0]
+    : plausible[0];
+  const branches = plausible.filter((s) => s !== best && s.place.osm !== best.place.osm).slice(0, RELAXED.maxAlternates);
+  return { auto: true, guess: true, best, list: strict.list, branchGuess: branches.length > 0, branches, why: `best guess (${strict.why})` };
+}
+
 // Is this the same restaurant as one already on the map?
 export function findSamePlace(places, cand) {
   let best = null;

@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Only this app's own files may run. Map data comes from OpenFreeMap; every other
+     network request goes through the Android side. MapLibre needs blob: workers. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0E1A21">
 <title>SnowFood Radar</title>
@@ -47,25 +50,25 @@
         <div id="map-chips" class="chips map-chips"></div>
       </div>
       <div class="map-side">
-        <button class="icon-btn" id="btn-heat" aria-label="Heat map"><svg><use href="#i-heat"/></svg></button>
-        <button class="icon-btn" id="btn-fit" aria-label="Show all spots"><svg><use href="#i-fit"/></svg></button>
-        <button class="icon-btn" id="btn-locate" aria-label="My location"><svg><use href="#i-locate"/></svg></button>
+        <button class="icon-btn labeled" id="btn-heat" aria-label="Heat map"><svg><use href="#i-heat"/></svg><span>Heat map</span></button>
+        <button class="icon-btn labeled" id="btn-fit" aria-label="Show all spots"><svg><use href="#i-fit"/></svg><span>Show all</span></button>
+        <button class="icon-btn labeled" id="btn-locate" aria-label="My location"><svg><use href="#i-locate"/></svg><span>Me</span></button>
       </div>
       <div id="map-banner" class="map-banner hidden"></div>
       <div id="map-empty" class="empty-hero hidden"></div>
       <div id="pick" class="hidden"><div class="crosshair">📍</div><div class="pick-bar"><button class="btn grow" data-act="pick-cancel">Cancel</button><button class="btn primary grow" data-act="pick-ok">Pin it here</button></div></div>
     </section>
     <section id="view-nearby" class="view" aria-label="Nearby"></section>
-    <section id="view-inbox" class="view" aria-label="Inbox"></section>
+    <section id="view-inbox" class="view" aria-label="Videos"></section>
     <section id="view-tours" class="view" aria-label="Food tours"></section>
     <section id="view-you" class="view" aria-label="You"></section>
   </main>
   <nav id="tabs">
-    <button data-tab="map" class="on"><svg><use href="#i-map"/></svg>Map</button>
-    <button data-tab="nearby"><svg><use href="#i-radar"/></svg>Nearby</button>
-    <button data-tab="tours"><svg><use href="#i-route"/></svg>Tours</button>
-    <button data-tab="inbox"><svg><use href="#i-inbox"/></svg>Inbox<span id="inbox-badge" class="badge hidden"></span></button>
-    <button data-tab="you"><svg><use href="#i-you"/></svg>You</button>
+    <button data-tab="map" class="on"><svg><use href="#i-map"/></svg><span class="tl">Map</span></button>
+    <button data-tab="nearby"><svg><use href="#i-radar"/></svg><span class="tl">Nearby</span></button>
+    <button data-tab="tours"><svg><use href="#i-route"/></svg><span class="tl">Tours</span></button>
+    <button data-tab="inbox"><svg><use href="#i-inbox"/></svg><span class="tl">Videos</span><span id="inbox-badge" class="badge hidden"></span></button>
+    <button data-tab="you"><svg><use href="#i-you"/></svg><span class="tl">You</span></button>
   </nav>
 </div>
 

@@ -8,6 +8,7 @@ import { haversine } from '../../engine/match.js';
 import { fmtDist } from '../spatial.js';
 import { mapsSearchUrl } from '../exports.js';
 import { parseInstagramOg, cleanPageText } from '../../engine/meta.js';
+import { FEATURES } from '../../config.js';
 
 export function openReview(ctx, sourceId, idx = 0) {
   const s = ctx.store.source(sourceId);
@@ -85,7 +86,7 @@ function html(ctx, s, idx, extra) {
     <label class="lbl" for="review-q">Search by name</label>
     <div class="add-bar"><input id="review-q" class="field selectable" value="${esc([want.name, want.city].filter(Boolean).join(' '))}" placeholder="Restaurant name and city" enterkeyhint="search"><button class="btn" data-act="review-search">${icon('search')}</button></div>
     ${s.url && ['instagram', 'facebook', 'tiktok', 'youtube', 'web'].includes(s.platform) ? `<button class="btn block" style="margin-top:10px" data-act="review-read-post">${icon('play')} Read it from the post</button>
-    <div class="tiny dim" style="margin-top:6px">Opens the post inside SnowFood Radar. Sign in there if Instagram or Facebook asks, then tap <b>Use this page</b>.</div>` : ''}
+    <div class="tiny dim" style="margin-top:6px">Opens the post inside SnowFood Radar. ${FEATURES.metaSignIn ? 'Sign in there if Instagram or Facebook asks, then tap' : 'When the caption shows, tap'} <b>Use this page</b>.</div>` : ''}
     <div class="add-tools" style="margin-top:10px">
       <button class="btn" data-act="fix-gmaps">${icon('map')} Use Google Maps</button>
       <button class="btn" data-act="review-drop">${icon('pin')} Drop a pin</button>

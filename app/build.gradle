@@ -8,35 +8,31 @@ android {
         applicationId 'com.snowmastered.foodradar'
         minSdk 26
         targetSdk 36
-        versionCode 9
-        versionName '0.6.0'
+        versionCode 10
+        versionName '1.0.0'
     }
 
-    // One fixed key for every build so each new APK installs over the last one.
-    // CI decodes your private key from the SFR_KEYSTORE_B64 / SFR_KEYSTORE_PASSWORD
-    // repository secrets. Without them it falls back to the old shared key.
+    // Release builds are signed only with your private key, which CI decodes from
+    // the SFR_KEYSTORE_B64 / SFR_KEYSTORE_PASSWORD repository secrets. There is no
+    // fallback key: without the secrets the release APK is left unsigned and CI stops.
+    // Debug builds use Android's standard per-machine debug key, so a debug APK can
+    // never install over (or be mistaken for) the release app on a phone.
     def privateKeystore = System.getenv('SFR_KEYSTORE')
     signingConfigs {
-        shared {
-            if (privateKeystore) {
+        if (privateKeystore) {
+            release {
                 storeFile file(privateKeystore)
                 storePassword System.getenv('SFR_KEYSTORE_PASSWORD')
                 keyAlias 'snowfood'
                 keyPassword System.getenv('SFR_KEYSTORE_PASSWORD')
-            } else {
-                storeFile rootProject.file('keystore/snowfood-shared.jks')
-                storePassword 'snowfood'
-                keyAlias 'snowfood'
-                keyPassword 'snowfood'
             }
         }
     }
 
     buildTypes {
-        debug { signingConfig signingConfigs.shared }
         release {
             minifyEnabled false
-            signingConfig signingConfigs.shared
+            if (privateKeystore) signingConfig signingConfigs.release
         }
     }
 

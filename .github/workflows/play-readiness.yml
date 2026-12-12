@@ -29,7 +29,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - name: Compile and lint candidate without shared release key
+      - name: Compile and lint candidate (unsigned; no signing secrets in pull requests)
         run: |
-          sed -i '/^[[:space:]]*signingConfig signingConfigs.shared[[:space:]]*$/d' app/build.gradle
           gradle --no-daemon :app:testReleaseUnitTest :app:lintRelease :app:bundleRelease

@@ -10,7 +10,7 @@ const CORRIDORS = [2, 5, 10, 25];
 function spotRow(ctx, p, right, extra = '') {
   const c = cuisineById(p.cuisine);
   const h = p.sourceIds.length;
-  return `<button class="spot" data-act="open-place" data-id="${p.id}">
+  return `<button class="spot" data-act="open-place" data-id="${esc(p.id)}">
     <div class="em ${p.status === 'been' ? 'been' : ''}">${esc(p.emoji)}</div>
     <div class="grow">
       <b class="ell" style="display:block">${esc(p.name)}</b>
@@ -148,7 +148,7 @@ export const nearbyActions = {
       if (!out) return;
       const p = pick.place;
       out.innerHTML = `<div style="color:var(--text);font:800 20px var(--display)">${esc(p.name)}</div><div>${esc(fmtDist(pick.dist, units))} away${p.dishes[0] ? ` · get the ${esc(p.dishes[0].name)}` : ''}</div>
-        <div class="row" style="justify-content:center;margin-top:10px"><button class="btn small primary" data-act="open-place" data-id="${p.id}">Let's go</button></div>`;
+        <div class="row" style="justify-content:center;margin-top:10px"><button class="btn small primary" data-act="open-place" data-id="${esc(p.id)}">Let's go</button></div>`;
       ctx.native.haptic('success');
     }, 1650);
   },

@@ -141,11 +141,21 @@ export function createMapView({ container, onSelect, onOffline, initial }) {
   function pinEl(p) {
     const el = document.createElement('div');
     el.className = 'pin' + (p.status === 'been' ? ' been' : '') + (p.id === selected ? ' sel' : '');
-    el.innerHTML = `${esc(p.emoji || '🍽️')}${p.hype > 1 ? `<b>${p.hype}</b>` : ''}`;
+    // No count badge on pins: "saved from N videos" is spelled out on the spot's page.
+    el.innerHTML = esc(p.emoji || '🍽️');
     el.setAttribute('role', 'button');
     el.setAttribute('aria-label', p.name || 'Saved spot');
+    el.tabIndex = 0;
     el.addEventListener('click', (e) => { e.stopPropagation(); onSelect(p.id); });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onSelect(p.id); } });
     return el;
+  }
+
+  // A marker is reused only while everything drawn on it is unchanged, so new
+  // pins appear without the existing ones blinking.
+  function markerKey(p, coords) {
+    if (p.cluster) return `c${p.cluster_id}:${p.point_count}@${coords[0]},${coords[1]}`;
+    return `p${p.id}|${p.status}|${p.emoji}|${p.hype}|${p.name}@${coords[0]},${coords[1]}`;
   }
 
   function clusterEl(p, coords) {
@@ -172,11 +182,11 @@ export function createMapView({ container, onSelect, onOffline, initial }) {
     const next = new Map();
     for (const f of map.querySourceFeatures('places')) {
       const p = f.properties;
-      const key = p.cluster ? 'c' + p.cluster_id + ':' + p.point_count : 'p' + p.id;
+      const coords = f.geometry.coordinates;
+      const key = markerKey(p, coords);
       if (next.has(key)) continue;
       let m = markers.get(key);
       if (!m) {
-        const coords = f.geometry.coordinates;
         const el = p.cluster ? clusterEl(p, coords) : pinEl(p);
         m = new maplibregl.Marker({ element: el, anchor: p.cluster ? 'center' : 'bottom', offset: p.cluster ? [0, 0] : [0, -6] }).setLngLat(coords).addTo(map);
       }
@@ -190,7 +200,7 @@ export function createMapView({ container, onSelect, onOffline, initial }) {
   function clearMarkers() { for (const m of markers.values()) m.remove(); markers = new Map(); }
 
   async function init() {
-    if (!webglAvailable()) { onOffline('This phone could not start the map view. Your spots are still in Nearby and Inbox.'); return; }
+    if (!webglAvailable()) { onOffline('This phone could not start the map view. Your spots are still in Nearby and Videos.'); return; }
     mode = initial?.mode || 'night';
     const { style, offline: off } = await loadStyle(mode);
     offline = off;
@@ -226,14 +236,14 @@ export function createMapView({ container, onSelect, onOffline, initial }) {
     setPlaces(places) {
       fc = toFeatures(places);
       if (!map) return;
-      clearMarkers();
+      // No clearMarkers() here: sync() keeps unchanged pins and swaps only what changed.
       map.getSource('places')?.setData(fc);
       map.getSource('heat')?.setData(fc);
       schedule();
     },
     select(id, { fly = true, zoom = 15.2 } = {}) {
       selected = id;
-      for (const [k, m] of markers) if (k.startsWith('p')) m.getElement().classList.toggle('sel', k === 'p' + id);
+      for (const [k, m] of markers) if (k.startsWith('p')) m.getElement().classList.toggle('sel', id != null && k.startsWith('p' + id + '|'));
       if (id && fly && map) {
         const f = fc.features.find((x) => x.properties.id === id);
         if (f) map.flyTo({ center: f.geometry.coordinates, zoom: Math.max(map.getZoom(), zoom), offset: [0, -120], speed: 1.4 });

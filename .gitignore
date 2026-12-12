@@ -6,3 +6,8 @@ local.properties
 *.iml
 .DS_Store
 node_modules/
+__pycache__/
+*.pyc
+*.jks
+*.keystore
+device-results/

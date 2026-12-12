@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.0.0 (December 2026): security and presentation hardening
+Includes everything in 0.6.0 (food tours).
+
+Security and privacy
+- Every saved ID drawn into the interface is escaped. Restored backup files are checked field by field (IDs, statuses, coordinates, links, cuisines) and settings are no longer restored from a file, so an edited backup cannot inject markup or code or change the place-search server.
+- Content-Security-Policy on the interface: only the app's own scripts run, no inline scripts and no eval; network access from the page is limited to the map tiles.
+- Device-test scripts (debug builds only) are now run by the Android side, so the page no longer contains an eval hook.
+- The Gemini key is encrypted with an AES-256-GCM key held in the Android Keystore. Keys saved by older versions are encrypted the first time they are read.
+- Place search receives your rough area (rounded to about 1 km) instead of your position to about 11 m. Map-link coordinates (the restaurant's own position) stay precise.
+- Instagram/Facebook in-app sign-in is hidden by default (`js/config.js`); anyone already signed in can still sign out.
+- Spreadsheet export: cells that start like a formula are exported as plain text.
+- Removed the shared signing key and its built-in password from the repository; CI now fails instead of falling back to it, checks that the release APK is not debuggable, and labels the debug APK as test-only.
+
+Asks you to check less
+- New "Ask me less" setting, on by default: when the app isn't sure (two close matches, several far-apart places with the same name, a partial name match, or a place the map doesn't tag as food), it pins the most likely one instead of asking. Among near-ties, the one closest to the post's city or your rough area wins.
+- A partial address with no city (like "1213 U St NW") uses your rough area to choose; a unique address far away (a travel video) is still found. If the address can't be placed but the name can, it pins the best name match.
+- Every best guess says so on the spot's page ("Best guess. Not the right place?") with a one-tap Change to the runners-up, or Move pin.
+- It still asks when nothing returned looks like the restaurant, or when the video is a home recipe. Turn the setting off to be asked as before.
+
+Easy to read and tap (tested for older users)
+- Body text is 17px and nothing a person has to read is smaller than 14px (before, 76% of text was 12 to 13px).
+- Every button is at least 48px tall, Android's minimum touch size (before, most were 34 to 38px); map pins are 48px.
+- The three map buttons say what they do: Heat map, Show all, Me.
+- The Inbox tab is now called Videos; "Rescue old saves" is "Add old saves"; the hidden ⋮ menu on each video is a "More…" button; the free/AI note is in plain words.
+- Pins no longer carry an unexplained number badge (the spot's page says how many videos saved it).
+- Short messages stay up 5 seconds and close with a tap.
+- At the phone's largest text size, button rows wrap, the passport numbers drop to fewer columns, map button labels wrap, and tab labels never run into each other.
+- The welcome screen scrolls on small phones instead of being cut off, explains how to pin the app in the share menu, and the offline note no longer covers its buttons.
+
+Reliability and polish
+- A phone step that never answers (on-device text reading, page reading, a slow site) can no longer freeze the share queue: automatic steps now have time limits, after which the share continues with what it has. The emulator test caught a cover-text read that stalled every share behind it for 8 minutes.
+- Map pins no longer blink when a new spot lands; only changed pins are redrawn. Pins can be reached with a keyboard or switch access.
+- Small text and the dim color now meet WCAG AA contrast (4.5:1) on every panel; nothing is smaller than 12 px apart from the map attribution and badges.
+- Restoring a backup by merging now also brings over lists the phone does not have yet. Food tour stops saved to the map (with their tour and evidence links) and tour visit progress come back with a backup; tour progress is the only setting a backup file can carry.
+- The privacy note in Settings explains the rough-area search and Gemini's free-tier terms.
+- Version 1.0.0 everywhere (the place-search user agent still said 0.5.2); a test now keeps them in step.
+
 ## 0.5.2 (December 2026): tested on a real Android build
 Every change here came from sharing real food posts to the app on an Android emulator in CI. The last run: 9 of 9 links behaved as expected.
 - TikTok: reads the place tagged on the video (name and address), the caption and the cover from the public page when TikTok's preview comes back empty.

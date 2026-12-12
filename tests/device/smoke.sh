@@ -48,9 +48,31 @@ ui "SnowApp.debug.openFirstReview()" 4;                    shot 06-review
 ui "SnowApp.onBack();SnowApp.debug.go('nearby')" 4;        shot 07-nearby
 ui "SnowApp.debug.go('you')" 4;                            shot 08-you
 
+# Content-Security-Policy: the page must not report any blocked resource.
+ui "document.addEventListener('securitypolicyviolation', e => console.log('CSP-VIOLATION ' + e.violatedDirective + ' ' + e.blockedURI))" 2
+
+# Gemini key storage: save a test key, restart the app, read it back from the
+# Keystore-encrypted store, and check the stored form is encrypted.
+ui "SnowNative.setSecret('selftest','ok-123')" 3
+adb shell am force-stop "$PKG"
+adb shell am start -W -n "$PKG/.MainActivity" > /dev/null
+sleep 10
+ui "console.log('SECRET_SELFTEST ' + (SnowNative.getSecret('selftest') === 'ok-123' ? 'PASS' : 'FAIL'))" 4
+stored=$(adb shell run-as "$PKG" cat shared_prefs/secrets.xml 2>/dev/null)
+if echo "$stored" | grep -q 'enc1:' && ! echo "$stored" | grep -q 'ok-123'; then
+  echo "Secret stored encrypted: yes" | tee "$OUT/secret.txt"
+else
+  echo "Secret stored encrypted: NO" | tee "$OUT/secret.txt"
+fi
+ui "SnowNative.setSecret('selftest','')" 2
+shot 09-after-restart
+
 data > "$OUT/data.json"
 adb logcat -d > "$OUT/logcat-full.txt"
 grep -E "SnowFoodRadar|AndroidRuntime|FATAL|chromium" "$OUT/logcat-full.txt" > "$OUT/logcat.txt" || true
+grep -oE "SECRET_SELFTEST [A-Z]+" "$OUT/logcat-full.txt" | tail -1 | tee -a "$OUT/secret.txt" || true
+grep -E "CSP-VIOLATION|Content Security Policy" "$OUT/logcat-full.txt" > "$OUT/csp.txt" || true
+echo "CSP violations: $(wc -l < "$OUT/csp.txt")" | tee -a "$OUT/secret.txt"
 if adb shell pidof "$PKG" > /dev/null; then echo "App still running: yes" | tee "$OUT/alive.txt"; else echo "App still running: NO (crash?)" | tee "$OUT/alive.txt"; fi
 
 python3 tests/device/report.py "$OUT/data.json" tests/device/links.txt | tee "$OUT/report.txt"

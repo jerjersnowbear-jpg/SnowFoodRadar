@@ -34,22 +34,20 @@ jobs:
           yes | "$SDKM" --licenses > /dev/null || true
           "$SDKM" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
-      - name: Signing key (your private key from repository secrets, if added)
+      - name: Signing key (your private key from repository secrets)
         env:
           KS_B64: ${{ secrets.SFR_KEYSTORE_B64 }}
           KS_PASS: ${{ secrets.SFR_KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/snowfood-release.jks"
-            echo "SFR_KEYSTORE=$RUNNER_TEMP/snowfood-release.jks" >> "$GITHUB_ENV"
-            echo "SFR_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
-            echo "SIGNING=private" >> "$GITHUB_ENV"
-            echo "Signing with: private key from repository secrets"
-          else
-            echo "SIGNING=shared" >> "$GITHUB_ENV"
-            echo "::warning::Repository secrets SFR_KEYSTORE_B64 / SFR_KEYSTORE_PASSWORD not set; signing with the old shared key."
-            echo "Signing with: shared fallback key"
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then
+            echo "::error::Repository secrets SFR_KEYSTORE_B64 and SFR_KEYSTORE_PASSWORD are required. There is no fallback signing key."
+            exit 1
           fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/snowfood-release.jks"
+          echo "SFR_KEYSTORE=$RUNNER_TEMP/snowfood-release.jks" >> "$GITHUB_ENV"
+          echo "SFR_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+          echo "SIGNING=private" >> "$GITHUB_ENV"
+          echo "Signing with: private key from repository secrets"
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -65,15 +63,20 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           cp app/build/outputs/apk/release/app-release.apk "SnowFoodRadar-${VERSION}.apk"
+          # The APK people install must never be debuggable.
+          if "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "SnowFoodRadar-${VERSION}.apk" | grep -q "application-debuggable"; then
+            echo "::error::Release APK is debuggable"; exit 1
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: SnowFoodRadar-${{ env.VERSION }}
           path: SnowFoodRadar-*.apk
 
+      # For the automated emulator test only. Debuggable: do not install it on a real phone.
       - uses: actions/upload-artifact@v4
         with:
-          name: debug-apk
+          name: debug-apk-test-only
           path: app/build/outputs/apk/debug/app-debug.apk
 
       - name: Publish to Releases (download from your phone)
@@ -83,7 +86,7 @@ jobs:
         run: |
           TAG="v${VERSION}-build.${{ github.run_number }}"
           NOTE="Install on Android: download the APK below on your phone and open it. Allow installs from your browser or Files app if asked."
-          if [ "$SIGNING" = "private" ]; then NOTE="$NOTE Signed with your private key: later builds install over this one."; else NOTE="$NOTE Signed with the temporary shared key."; fi
+          NOTE="$NOTE Signed with your private key: later builds install over this one."
           gh release create "$TAG" "SnowFoodRadar-${VERSION}.apk" --title "SnowFood Radar ${VERSION} (build ${{ github.run_number }})" --notes "$NOTE" --latest
 
   device-test:
@@ -97,7 +100,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: debug-apk
+          name: debug-apk-test-only
 
       - name: Enable KVM
         run: |

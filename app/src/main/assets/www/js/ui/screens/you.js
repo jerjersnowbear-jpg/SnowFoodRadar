@@ -5,8 +5,9 @@ import { cuisineById } from '../../data/food.js';
 import { PLATFORMS } from '../../engine/links.js';
 import { backupJson, parseBackup, kml, csv } from '../exports.js';
 import { loadSamples, clearSamples } from '../sample.js';
+import { FEATURES } from '../../config.js';
 
-function hashDeg(id) { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0; return (Math.abs(h) % 17) - 8; }
+function hashDeg(id) { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return (Math.abs(h) % 17) - 8; }
 
 export function renderYou(ctx) {
   const db = ctx.store.db;
@@ -14,7 +15,7 @@ export function renderYou(ctx) {
   const been = db.places.filter((p) => p.status === 'been').sort((a, b) => (b.visitedAt || 0) - (a.visitedAt || 0));
   const cities = new Set(db.places.map((p) => [p.city, p.region].filter(Boolean).join(',')).filter(Boolean));
   const cuisines = {};
-  for (const p of db.places) if (p.cuisine) cuisines[p.cuisine] = (cuisines[p.cuisine] || 0) + 1;
+  for (const p of db.places) if (p.cuisine && cuisineById(p.cuisine)) cuisines[p.cuisine] = (cuisines[p.cuisine] || 0) + 1;
   const topC = Object.entries(cuisines).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const maxC = topC.length ? topC[0][1] : 1;
   const creators = {};
@@ -46,7 +47,7 @@ export function renderYou(ctx) {
     <div class="section"><div class="section-h"><h2>Stamps</h2><span class="muted small">${been.length} visited</span></div>
       <div class="passport">${Array.from({ length: slots }, (_, i) => {
         const p = stamps[i];
-        return p ? `<button class="stamp" style="--r:${hashDeg(p.id)}deg" data-act="open-place" data-id="${p.id}" aria-label="${esc(p.name)}">${esc(p.emoji)}</button>` : `<div class="stamp empty">${i === stamps.length ? '＋' : ''}</div>`;
+        return p ? `<button class="stamp" style="--r:${hashDeg(p.id)}deg" data-act="open-place" data-id="${esc(p.id)}" aria-label="${esc(p.name)}">${esc(p.emoji)}</button>` : `<div class="stamp empty">${i === stamps.length ? '＋' : ''}</div>`;
       }).join('')}</div>
       <div class="tiny dim" style="margin-top:8px">Mark a spot "Been here" to stamp it.</div>
     </div>
@@ -61,7 +62,7 @@ export function renderYou(ctx) {
     <div class="section"><div class="section-h"><h2>Lists</h2><button class="btn small ghost" data-act="new-list-you">${icon('plus')} New</button></div>
       <div class="chips wrap">${db.lists.map((l) => {
         const n = db.places.filter((p) => p.lists.includes(l.id)).length;
-        return `<button class="chip" data-act="show-list" data-v="${l.id}">${esc(l.emoji)} ${esc(l.name)} <span class="dim">${n}</span></button>`;
+        return `<button class="chip" data-act="show-list" data-v="${esc(l.id)}">${esc(l.emoji)} ${esc(l.name)} <span class="dim">${n}</span></button>`;
       }).join('')}</div>
     </div>
 
@@ -69,12 +70,12 @@ export function renderYou(ctx) {
       <div class="card" style="margin-top:10px">
         <h3>✨ AI that watches your videos</h3>
         <p class="small muted" style="margin:6px 0 10px">Optional. With a free Google Gemini key, SnowFood Radar reads captions and cover images with AI, and for videos you share as files it watches the clip and listens to the voiceover. Without a key, the free reader uses captions and on-screen text on your phone.</p>
-        <div class="row">${key ? `<span class="chip on">Key saved ••••${esc(key.slice(-4))}</span><button class="btn small" data-act="ai-test">Test</button><button class="btn small danger" data-act="ai-remove">Remove</button>` : `<button class="btn small primary" data-act="ai-key">Add Gemini key</button><button class="btn small ghost" data-act="ai-help">How to get one</button>`}</div>
+        <div class="row wrap">${key ? `<span class="chip on">Key saved ••••${esc(key.slice(-4))}</span><button class="btn small" data-act="ai-test">Test</button><button class="btn small danger" data-act="ai-remove">Remove</button>` : `<button class="btn small primary" data-act="ai-key">Add Gemini key</button><button class="btn small ghost" data-act="ai-help">How to get one</button>`}</div>
         ${key ? `<div class="setting"><div class="grow"><b>Use AI</b><span>Turn off to use only the free reader.</span></div><label class="toggle"><input type="checkbox" data-act="set-bool" data-k="useAi" ${s.useAi ? 'checked' : ''}><span></span></label></div>
         <div class="setting"><div class="grow"><b>Model</b><span>${esc(s.aiModel || 'Automatic (latest Flash)')}</span></div><button class="btn small" data-act="ai-model">Change</button></div>` : ''}
       </div>
 
-      <div class="card">
+      ${FEATURES.metaSignIn || signins.instagram || signins.facebook ? `<div class="card">
         <h3>📸 Instagram and Facebook (optional)</h3>
         <p class="small muted" style="margin:6px 0 10px">Some posts only show their caption to signed-in people. Sign in here once and SnowFood Radar reads those posts the way your browser would. You type your password into Instagram or Facebook's own page; SnowFood Radar never sees it.</p>
         <div class="row wrap">
@@ -82,10 +83,11 @@ export function renderYou(ctx) {
           <button class="btn small ${signins.facebook ? '' : 'primary'}" data-act="signin" data-v="facebook">${signins.facebook ? '✓ Facebook' : 'Sign in to Facebook'}</button>
           ${signins.instagram || signins.facebook ? '<button class="btn small danger" data-act="signout">Sign out</button>' : ''}
         </div>
-      </div>
+      </div>` : ''}
 
       <div class="card">
-        <div class="setting"><div class="grow"><b>Pin automatically</b><span>Save known addresses automatically. Ask only when there is no usable address or clear match.</span></div><label class="toggle"><input type="checkbox" data-act="set-bool" data-k="autoPin" ${s.autoPin ? 'checked' : ''}><span></span></label></div>
+        <div class="setting"><div class="grow"><b>Pin automatically</b><span>Save spots on the map by themselves. Turn off to check every one first.</span></div><label class="toggle"><input type="checkbox" data-act="set-bool" data-k="autoPin" ${s.autoPin ? 'checked' : ''}><span></span></label></div>
+        <div class="setting"><div class="grow"><b>Ask me less</b><span>When it isn't sure, pin the most likely place anyway. The spot then says "Best guess" with a one-tap Change. Turn off to be asked instead.</span></div><label class="toggle"><input type="checkbox" data-act="set-bool" data-k="askLess" ${s.askLess !== false ? 'checked' : ''}><span></span></label></div>
         <div class="setting"><div class="grow"><b>Map look</b></div><div class="seg" style="width:170px"><button class="${s.mapStyle !== 'day' ? 'on' : ''}" data-act="map-style" data-v="night">Night</button><button class="${s.mapStyle === 'day' ? 'on' : ''}" data-act="map-style" data-v="day">Day</button></div></div>
         <div class="setting"><div class="grow"><b>Distance</b></div><div class="seg" style="width:170px"><button class="${s.units !== 'km' ? 'on' : ''}" data-act="set-units" data-v="mi">Miles</button><button class="${s.units === 'km' ? 'on' : ''}" data-act="set-units" data-v="km">Km</button></div></div>
         <div class="setting"><div class="grow"><b>Place search</b><span>${s.placeSearch === 'off' ? 'Off: you place every pin yourself.' : s.photonUrl ? 'Your server: ' + esc(s.photonUrl) : 'Photon (OpenStreetMap), free public server'}</span></div><button class="btn small" data-act="place-search">Change</button></div>
@@ -110,7 +112,7 @@ export function renderYou(ctx) {
       <div class="card credits">
         <b style="color:var(--text)">SnowFood Radar ${esc(info.version || '')}</b><br>
         Map data © <a href="#" data-act="open-url" data-url="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Map tiles by <a href="#" data-act="open-url" data-url="https://openfreemap.org">OpenFreeMap</a>. Place search by <a href="#" data-act="open-url" data-url="https://photon.komoot.io">Photon (komoot)</a>. Map engine <a href="#" data-act="open-url" data-url="https://maplibre.org">MapLibre GL JS</a>. On-device text reading by Google ML Kit. Optional AI by Google Gemini with your own key. Fonts: Bricolage Grotesque and DM Sans (SIL OFL).<br><br>
-        Privacy: your map, notes and videos stay on this phone. To read a post, the phone opens the public link you shared. Restaurant names go to the place-search server. With a Gemini key, the post's text, cover image and any video you share go to Google to be read.
+        Privacy: your map, notes and videos stay on this phone. To read a post, the phone opens the public link you shared. Restaurant names go to the place-search server, with your rough area (about 1 km) to rank nearby results; your exact position never leaves the phone. With a Gemini key, the post's text, cover image and any video you share go to Google to be read. On Google's free tier Google may use that content to improve its products; a key with billing turned on keeps it out of that. Your Gemini key is encrypted on this phone.
       </div>
     </div>`;
 }

@@ -4,7 +4,7 @@
 import { findUrls, platformOf, contentKey, canonicalUrl, isShortLink, parseMapUrl, parseMapShareText } from './links.js';
 import { fetchPostMeta, BROWSER_UA, isWallText } from './meta.js';
 import { analyzeText, normalizeSpaces } from './extract.js';
-import { decide, findSamePlace, haversine, addressMatches, nameSimilarity, normName } from './match.js';
+import { decide, decideRelaxed, findSamePlace, haversine, addressMatches, nameSimilarity, normName } from './match.js';
 import { CITIES, cityLabel } from '../data/cities.js';
 import { emojiFor } from '../data/food.js';
 
@@ -82,7 +82,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     return { source: s, duplicate: false };
   }
 
-  // "Rescue old saves": paste a pile of links.
+  // "Add old saves": paste a pile of links.
   function bulkImport(text) {
     const urls = findUrls(text).filter((u) => !['gmaps', 'applemaps'].includes(platformOf(u)));
     let added = 0; let dupes = 0;
@@ -305,8 +305,8 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       const p = store.place(id);
       if (!p || p.match?.by !== 'address-pending') continue;
       try {
-        const a = await geo.findAddress(p.address, ctx);
-        if (a) store.updatePlace(id, { lat: a.lat, lng: a.lng, address: a.address || p.address, match: { by: 'address', why: 'street address from the post' } });
+        const a = await geo.findAddress(p.address, ctx, { loose: askLess() });
+        if (a) store.updatePlace(id, { lat: a.lat, lng: a.lng, address: a.address || p.address, match: { by: 'address', why: a.guess ? 'best guess for the address' : 'street address from the post', ...(a.guess ? { guess: true } : {}) } });
       } catch { /* keep the saved address; retry next session */ }
     }
     if (source.status !== 'review') return;
@@ -323,17 +323,23 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     if (ids.length) emit({ type: 'done', id: source.id, status, placeIds: ids });
   }
 
+  // "Ask me less" (default on): pin the most likely match instead of asking,
+  // and keep the runners-up for a one-tap "Change" on the spot's page.
+  function askLess() { return store.settings.askLess !== false; }
+
   async function locate(want, ctx, source) {
     const auto = store.settings.autoPin && !ctx.recipe;
+    const loose = askLess();
+    const near = ctx.cityRef || ctx.userLoc || null;
     // Address is stronger evidence than the spelling of a restaurant name.
     // Retain the post address even if a map provider cannot locate it today.
     if (auto && want.address && /^\s*\d{1,6}\s+\S/.test(want.address)) {
       let addr = null;
-      try { addr = await geo.findAddress(want.address, ctx); } catch { /* save anyway */ }
+      try { addr = await geo.findAddress(want.address, ctx, { loose }); } catch { /* save anyway */ }
       if (addr) {
         const name = want.name || (addr.isFood ? addr.name : '') || 'Restaurant at ' + want.address;
         const p = pin({ ...addr, name, osm: '', kind: 'address' }, { ...want, name }, source.id,
-          { by: 'address', why: 'street address from the post', sourceAddress: want.address });
+          { by: 'address', why: addr.guess ? 'best guess for the address' : 'street address from the post', sourceAddress: want.address, ...(addr.guess ? { guess: true } : {}) });
         return { placeId: p.id };
       }
       // A provider may index a business but not its street address. Accept a
@@ -346,6 +352,15 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
         const p = pin(best.place, want, source.id, { by: 'address', why: 'restaurant on the street from the post', sourceAddress: want.address });
         return { placeId: p.id };
       }
+      if (loose && scored.length) {
+        // The address could not be placed, but the restaurant's name can: use the best guess.
+        const g = decideRelaxed(scored, near);
+        if (g.auto) {
+          const p = pin(g.best.place, want, source.id, { by: 'osm', score: Math.round(g.best.score * 100) / 100, why: 'best guess from the name; the address could not be placed', sourceAddress: want.address, guess: true });
+          if (g.branches.length && !p.branches) store.updatePlace(p.id, { branches: g.branches.map((b) => slimBranch(b.place)) });
+          return { placeId: p.id };
+        }
+      }
       const name = want.name || 'Restaurant at ' + want.address;
       const address = want.address;
       const p = pin({ name, address, lat: null, lng: null, kind: 'address' }, { ...want, name }, source.id,
@@ -355,15 +370,15 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     }
 
     const scored = await geo.findRestaurant(want, ctx);
-    const d = decide(scored);
+    const d = loose ? decideRelaxed(scored, near) : decide(scored);
     if (ctx.recipe) d.why = 'This looks like a home recipe, not a visit. Pin it anyway?';
     if (d.auto && auto) {
-      if (d.branchGuess) {
+      if (d.branchGuess && !d.guess) {
         const found = [d.best, ...d.branches].map((b) => findSamePlace(store.db.places, b.place)).filter(Boolean);
         const known = found.find((x) => !(x.match && x.match.branchGuess)) || found[0];
         if (known) { const p = pin(known, want, source.id, {}); return { placeId: p.id }; }
       }
-      const p = pin(d.best.place, want, source.id, { by: 'osm', score: Math.round(d.best.score * 100) / 100, why: d.why, branchGuess: !!d.branchGuess });
+      const p = pin(d.best.place, want, source.id, { by: 'osm', score: Math.round(d.best.score * 100) / 100, why: d.why, branchGuess: !!d.branchGuess, ...(d.guess ? { guess: true } : {}) });
       if (d.branchGuess && !p.branches) store.updatePlace(p.id, { branches: d.branches.map((b) => slimBranch(b.place)) });
       return { placeId: p.id };
     }
@@ -449,7 +464,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     if (parsed.lat != null) {
       place = { name, lat: parsed.lat, lng: parsed.lng, address: share.address || '', isFood: true, kind: 'maps-link' };
       try {
-        const near = await geo.search(name, { lat: parsed.lat, lng: parsed.lng, limit: 5, zoom: 16 });
+        const near = await geo.search(name, { lat: parsed.lat, lng: parsed.lng, limit: 5, zoom: 16, precise: true });
         const same = near.find((n) => haversine(n, parsed) < 120 && n.isFood);
         if (same) place = { ...same, name, address: share.address || same.address };
         else if (!place.address) { const rev = await geo.reverse(parsed.lat, parsed.lng); if (rev) place.address = rev.address; }
