@@ -50,6 +50,8 @@ ui "SnowApp.debug.go('you')" 4;                            shot 08-you
 
 # Exercise the actual bundled catalog and controls, not just the source files.
 ui "SnowApp.debug.go('tours')" 4
+ui "document.querySelector('[data-act=tour-mode][data-v=stops]')?.click();const q=document.querySelector('#tour-search');if(q){q.value='Moody Waldoboro';q.dispatchEvent(new Event('input',{bubbles:true}));}console.log('TOUR_SEARCH ' + (document.querySelector('#tour-list')?.textContent.includes('Waldoboro')?'PASS':'FAIL'))" 3
+ui "document.querySelector('[data-act=tour-reset]')?.click();document.querySelector('[data-act=tour-mode][data-v=tours]')?.click();document.querySelector('[data-act=tour-favorite][data-id=T001]')?.click();document.querySelector('[data-act=tour-mode][data-v=favorites]')?.click();console.log('TOUR_FAVORITE ' + (document.querySelector('#tour-list')?.textContent.includes('1 tours found')?'PASS':'FAIL'));document.querySelector('[data-act=tour-mode][data-v=tours]')?.click()" 3
 ui "console.log('TOUR_CATALOG ' + (document.querySelector('#tour-list')?.textContent.includes('200 tours found') ? 'PASS' : 'FAIL')); document.querySelector('[data-act=tour-open][data-id=T001]')?.click()" 5
 ui "console.log('TOUR_DETAIL ' + (document.querySelectorAll('.tour-stop').length===30 && document.querySelector('#view-tours').textContent.includes('East Coast Pie Tour') && document.querySelector('#view-tours').textContent.includes('Not independently rechecked') ? 'PASS' : 'FAIL'));document.querySelector('[data-act=tour-visit][data-n=\"1\"]')?.click()" 3
 ui "console.log('TOUR_VISIT ' + (document.querySelector('#view-tours').textContent.includes('1 of 30 visited') ? 'PASS' : 'FAIL'))" 2
@@ -80,13 +82,16 @@ data > "$OUT/data.json"
 adb logcat -d > "$OUT/logcat-full.txt"
 grep -E "SnowFoodRadar|AndroidRuntime|FATAL|chromium" "$OUT/logcat-full.txt" > "$OUT/logcat.txt" || true
 grep -oE "SECRET_SELFTEST [A-Z]+" "$OUT/logcat-full.txt" | tail -1 | tee -a "$OUT/secret.txt" || true
-grep -E "CSP-VIOLATION|Content Security Policy" "$OUT/logcat-full.txt" > "$OUT/csp.txt" || true
+# External websites may print informational report-only CSP warnings. Keep
+# actual app violation events and all refused-resource CSP messages; exclude
+# only the known informational warning, not an actual blocked resource.
+grep -E "CSP-VIOLATION|Content Security Policy" "$OUT/logcat-full.txt" | grep -vF "The Content Security Policy directive 'upgrade-insecure-requests' is ignored when delivered in a report-only policy." > "$OUT/csp.txt" || true
 echo "CSP violations: $(wc -l < "$OUT/csp.txt")" | tee -a "$OUT/secret.txt"
 if adb shell pidof "$PKG" > /dev/null; then echo "App still running: yes" | tee "$OUT/alive.txt"; else echo "App still running: NO (crash?)" | tee "$OUT/alive.txt"; fi
 
 python3 tests/device/report.py "$OUT/data.json" tests/device/links.txt | tee "$OUT/report.txt" || exit 1
-grep -oE '(TOUR_CATALOG|TOUR_DETAIL|TOUR_VISIT|MATCH_SETTING) (PASS|FAIL)' "$OUT/logcat-full.txt" | sort -u | tee "$OUT/tour-tests.txt"
-for check in TOUR_CATALOG TOUR_DETAIL TOUR_VISIT MATCH_SETTING; do
+grep -oE '(TOUR_CATALOG|TOUR_DETAIL|TOUR_VISIT|MATCH_SETTING|TOUR_SEARCH|TOUR_FAVORITE) (PASS|FAIL)' "$OUT/logcat-full.txt" | sort -u | tee "$OUT/tour-tests.txt"
+for check in TOUR_CATALOG TOUR_DETAIL TOUR_VISIT MATCH_SETTING TOUR_SEARCH TOUR_FAVORITE; do
   grep -qx "$check PASS" "$OUT/tour-tests.txt" || exit 1
   if grep -qx "$check FAIL" "$OUT/tour-tests.txt"; then exit 1; fi
 done
@@ -99,4 +104,5 @@ import json,sys
 d=json.load(open(sys.argv[1]))
 assert d['settings']['matchMode']=='verify', 'matching mode not persisted after restart'
 assert d['settings']['tourVisited']['T001:1'] is True, 'tour visit not persisted after restart'
+assert d['settings']['tourFavorites']['T001'] is True, 'favorite not persisted after restart'
 PY
