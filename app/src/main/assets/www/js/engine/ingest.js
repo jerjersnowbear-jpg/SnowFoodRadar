@@ -254,7 +254,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       // Only call it "not food" when we could actually read it. An unreadable post waits for help.
       const hadText = !!((fresh.caption && !isWallText(fresh.caption)) || (fresh.pageText && !isWallText(fresh.pageText)) || ctx.ocr || fresh.location || fresh.hint);
       const status = hadText && analysis.isFood < 0.15 && !fresh.hint ? 'notfood' : 'review';
-      const why = hadText ? 'No restaurant name found in the post' : 'Could not read this post. Try Read it from the post, or type the name';
+      const why = hadText ? 'No restaurant name found in the post' : 'Could not read this post. Attach a screenshot or video, read it from the post, or type the name';
       store.updateSource(source.id, { status, step: '', notes, review: status === 'review' ? [{ want: { name: '', city: storedAnalysis.city, dishes: storedAnalysis.dishes }, options: [], why }] : [] });
       emit({ type: 'done', id: source.id, status });
       return;
@@ -449,10 +449,11 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     store.updateSource(sourceId, { review, status: review.length ? 'review' : s.placeIds.length ? 'pinned' : 'dismissed' });
   }
 
-  async function retry(sourceId, { hint, pageText, location, caption } = {}) {
+  async function retry(sourceId, { hint, pageText, location, caption, media } = {}) {
     const s = store.source(sourceId);
     if (!s) return;
     store.updateSource(sourceId, {
+      ...(media?.token ? {mediaToken:media.token,mediaMime:media.mime,ocr:''} : {}),
       hint: hint != null ? hint : s.hint,
       pageText: pageText != null ? String(pageText).slice(0, 3000) : s.pageText,
       location: location != null ? location : s.location,

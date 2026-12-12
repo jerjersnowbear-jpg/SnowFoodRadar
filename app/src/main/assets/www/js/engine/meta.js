@@ -10,7 +10,7 @@ import { platformOf, instagramShortcode } from './links.js';
 // Public post pages send their caption markup only to normal mobile browsers.
 export const BROWSER_UA = 'Mozilla/5.0 (Linux; Android 14; SM-S928U) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 // Keep the version in step with versionName in app/build.gradle (a test checks this).
-export const APP_UA = 'SnowFoodRadar/1.0.0 (Android; personal food map; +https://github.com/jerjersnowbear-jpg/SnowFoodRadar)';
+export const APP_UA = 'SnowFoodRadar/1.1.0 (Android; personal food map; +https://github.com/jerjersnowbear-jpg/SnowFoodRadar)';
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'", hellip: '…', mdash: '-', ndash: '-', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”' };
 

@@ -90,7 +90,8 @@ export function renderYou(ctx) {
         <div class="setting" style="display:block"><b>Restaurant matching</b><p class="small muted">Choose how much you want to verify.</p><div class="seg" aria-label="Restaurant matching mode">${[['best','Best guess'],['balanced','Balanced'],['verify','Verify all']].map(([v,label])=>`<button class="${matchMode(s)===v?'on':''}" aria-pressed="${matchMode(s)===v}" data-act="match-mode" data-v="${v}">${label}</button>`).join('')}</div><p class="small muted">${({best:'Save the most likely match; change it any time.',balanced:'Save clear matches and complete addresses; ask about ambiguous branches.',verify:'Review each automatically detected restaurant before saving.'})[matchMode(s)]}</p></div>
         <div class="setting"><div class="grow"><b>Map look</b></div><div class="seg" style="width:170px"><button class="${s.mapStyle !== 'day' ? 'on' : ''}" data-act="map-style" data-v="night">Night</button><button class="${s.mapStyle === 'day' ? 'on' : ''}" data-act="map-style" data-v="day">Day</button></div></div>
         <div class="setting"><div class="grow"><b>Distance</b></div><div class="seg" style="width:170px"><button class="${s.units !== 'km' ? 'on' : ''}" data-act="set-units" data-v="mi">Miles</button><button class="${s.units === 'km' ? 'on' : ''}" data-act="set-units" data-v="km">Km</button></div></div>
-        <div class="setting"><div class="grow"><b>Place search</b><span>${s.placeSearch === 'off' ? 'Off: you place every pin yourself.' : s.photonUrl ? 'Your server: ' + esc(s.photonUrl) : 'Photon (OpenStreetMap), free public server'}</span></div><button class="btn small" data-act="place-search">Change</button></div>
+        <div class="setting"><div class="grow"><b>Offline search cache</b><span>Previously found map results can be reused for 90 days if the network fails.</span></div><button class="btn small" data-act="clear-search-cache">Clear</button></div>
+        <div class="setting"><div class="grow"><b>Place search</b><span>${s.placeSearch === 'off' ? 'Off: you place every pin yourself.' : s.photonUrl ? 'Your server: ' + esc(s.photonUrl) : 'Photon (OpenStreetMap), with local search cache'}</span></div><button class="btn small" data-act="place-search">Change</button></div>
       </div>
 
       <div class="card">
@@ -126,6 +127,7 @@ async function saveExport(ctx, name, mime, text) {
 const stamp = () => new Date().toISOString().slice(0, 10);
 
 export const youActions = {
+  'clear-search-cache'(ctx){ctx.store.setSetting('placeSearchCache',{});ctx.store.flush();renderYou(ctx);toast('Saved search cache cleared');},
   'match-mode'(ctx,el) { const v=el.dataset.v; if(!MATCH_MODES.includes(v))return; ctx.store.setSetting('matchMode',v); ctx.store.setSetting('autoPin',v!=='verify');ctx.store.setSetting('askLess',v==='best');ctx.store.flush();renderYou(ctx);toast('Matching preference saved'); },
   'show-list'(ctx, el) { ctx.state.filter = { status: 'all', cuisine: null, list: el.dataset.v }; ctx.go('map'); ctx.refreshMap(); setTimeout(() => ctx.mapView?.fit(ctx.visiblePlaces()), 200); },
   async 'new-list-you'(ctx) {

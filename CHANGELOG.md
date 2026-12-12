@@ -1,3 +1,10 @@
+## 1.1.0
+
+- Three user-selectable restaurant matching modes: Best Guess, Balanced, Verify All.
+- Tour coordinate caching, nearest-stop ordering, multi-stop Google Maps directions, and visible source age.
+- Attach screenshots/videos to an unreadable post for on-device text reading; no login-wall bypass.
+- Persist successful map-search results for offline recovery, with a 90-day maximum age.
+
 # Changelog
 
 ## 1.0.0 (December 2026): security and presentation hardening

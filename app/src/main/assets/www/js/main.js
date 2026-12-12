@@ -34,7 +34,7 @@ const state = {
   picking: null,
 };
 
-const geo = createGeo({ http: native.http, settings: () => store.settings });
+const geo = createGeo({ http: native.http, settings: () => store.settings, readCache: () => store.settings.placeSearchCache || {}, writeCache: v => store.setSetting('placeSearchCache',v) });
 const ai = createAi({ http: native.http, native, settings: () => store.settings, getKey: () => native.getSecret('gemini') });
 const ingest = createIngest({ store, geo, ai, native, userLoc: () => state.loc, hasAiKey: () => !!native.getSecret('gemini') });
 

@@ -90,6 +90,7 @@ function html(ctx, s, idx, extra) {
     <div class="add-tools" style="margin-top:10px">
       <button class="btn" data-act="fix-gmaps">${icon('map')} Use Google Maps</button>
       <button class="btn" data-act="review-drop">${icon('pin')} Drop a pin</button>
+      ${ctx.native.available ? `<button class="btn" data-act="review-attach-media">${icon('photo')} Attach screenshot / video</button>` : ''}
       <button class="btn" data-act="review-hint">${icon('edit')} Type a hint</button>
       <button class="btn danger" data-act="review-dismiss">Not a restaurant</button>
     </div>
@@ -169,6 +170,15 @@ export const reviewActions = {
     closeSheet();
     ctx.ingest.retry(r.sourceId, { caption: (caption || '').slice(0, 4000), pageText: cleanPageText(p.text, 2000), location: p.location || s.location || '' });
     toast('Reading what was on the page…');
+  },
+  async 'review-attach-media'(ctx) {
+    const {r,s}=current(ctx);if(!r||!s)return;
+    const result=await ctx.native.pickMedia();
+    if(!result?.ok||!result.items?.length)return;
+    const [media,...rest]=result.items;
+    for(const item of rest)if(item.token)ctx.native.releaseMedia(item.token);
+    if(!media?.token)return;
+    closeSheet();ctx.ingest.retry(s.id,{media});toast('Reading the attachment with the original post…');
   },
   async 'review-hint'(ctx) {
     const { r } = current(ctx);

@@ -8,8 +8,8 @@ android {
         applicationId 'com.snowmastered.foodradar'
         minSdk 26
         targetSdk 36
-        versionCode 10
-        versionName '1.0.0'
+        versionCode 11
+        versionName '1.1.0'
     }
 
     // Release builds are signed only with your private key, which CI decodes from

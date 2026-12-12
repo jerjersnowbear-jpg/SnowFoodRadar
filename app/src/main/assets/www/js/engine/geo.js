@@ -8,7 +8,7 @@ import { lookupCity } from '../data/cities.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function createGeo({ http, settings, spacingMs = 1100 }) {
+export function createGeo({ http, settings, spacingMs = 1100, readCache = () => ({}), writeCache = () => {} }) {
   const cache = new Map();
   let nextSlot = 0;
 
@@ -24,10 +24,22 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
     const wait = Math.max(0, nextSlot - now);
     nextSlot = Math.max(now, nextSlot) + spacingMs;
     if (wait) await sleep(wait);
-    const r = await http({ url, headers: { 'User-Agent': APP_UA, Accept: 'application/json' }, timeoutMs: 15000 });
-    if (!r || !r.ok) throw new Error(`Place search failed (${r ? r.status || r.error : 'offline'})`);
-    let features = [];
-    try { features = JSON.parse(r.body).features || []; } catch { throw new Error('Place search returned bad data'); }
+    let features;
+    const previous=()=>{try{const entry=readCache()[url];return entry && Array.isArray(entry.features) && Date.now()-entry.at<=90*86400000 ? entry.features:null;}catch{return null;}};
+    try {
+      const r = await http({ url, headers: { 'User-Agent': APP_UA, Accept: 'application/json' }, timeoutMs: 15000 });
+      if (!r || !r.ok) throw new Error('Place search failed ('+(r?r.status||r.error:'offline')+')');
+      features=JSON.parse(r.body).features;
+      if(!Array.isArray(features))throw Error('Place search returned bad data');
+      if(features.length && path==='/api/') {
+        try {const old=readCache();const next={...old,[url]:{at:Date.now(),features:features.slice(0,10)}};const kept=Object.entries(next).filter(([,v])=>Date.now()-v.at<=90*86400000).sort((a,b)=>b[1].at-a[1].at).slice(0,120);writeCache(Object.fromEntries(kept));}catch{/* cache is optional */}
+      }
+    } catch(e) {
+      const saved=path==='/api/'?previous():null;
+      if(!saved)throw e;
+      // A previously retrieved search result, not fresh operating status.
+      return saved;
+    }
     cache.set(url, features);
     if (cache.size > 400) cache.delete(cache.keys().next().value);
     return features;
