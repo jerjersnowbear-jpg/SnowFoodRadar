@@ -1,3 +1,9 @@
+## 1.4.0
+
+- Combined map for matching tour stops with exact cached coordinates only; return to the original tour stop without saving it to your personal map.
+- Create, rename, reorder and delete custom tours from catalog stops; preserve original evidence and shared visit progress.
+- Local food-interest recommendations and custom tour backup/restore.
+
 ## 1.3.0
 
 - Unified tour and stop discovery across 200 tours and 6,000 entries, with food categories, region/state filters, favorites, progress and evidence sorting.
