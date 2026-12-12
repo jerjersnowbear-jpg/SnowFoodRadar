@@ -3,7 +3,9 @@ import { $, esc, icon, toast } from '../dom.js';
 import { filterTours, stopKey, tourDirections, safeEvidence, findTourPlace, saveTourStop, locateTourPlace, cachedTourPoint, resolveTourPoint, planTour, tourRouteUrl, evidenceAge, tourHoursUrl, shareTourText } from '../../engine/tours.js';
 
 import { stopAssessment, catalogReviewStats } from '../../engine/tour-audit.js';
-const model = { audit:null, index:null, cache:new Map(), loading:false, error:'', query:'', state:'', limit:30, selected:null, detail:null, opening:false, retries:new Set(), optimized:false, resolving:false, routeError:'' };
+import { CATEGORIES, REGIONS, buildDiscovery, discover } from '../../engine/tour-discovery.js';
+import { US_STATES } from '../../data/cities.js';
+const model = { audit:null, index:null, catalog:null, mode:'tours', category:'', region:'', sort:'default', radius:50, unvisited:false, reviewed:false, focusStop:null, cache:new Map(), loading:false, error:'', query:'', state:'', limit:30, selected:null, detail:null, opening:false, retries:new Set(), optimized:false, resolving:false, routeError:'' };
 const dataUrl = file => new URL('../../../data/tours/'+file, import.meta.url);
 async function read(file) {
   const r=await fetch(dataUrl(file));
@@ -20,25 +22,46 @@ async function loadIndex(ctx) {
   model.loading=true; model.error='';
   try {
     const [a,b,audit]=await Promise.all([read('index-1.json'),read('index-2.json'),read('audit.json')]);
-    model.index=[...a,...b];model.audit=audit;
+    const index=[...a,...b];
+    const files=[...new Set(index.map(t=>t.file))];
+    const chunks=await Promise.all(files.map(read));files.forEach((f,i)=>model.cache.set(f,chunks[i]));
+    model.catalog=buildDiscovery(chunks.flat());model.index=index;model.audit=audit;
   } catch(e) {model.error=e.message;}
   finally {model.loading=false;redraw(ctx);}
 }
 function progress(n,total) {return '<div class="tour-progress"><div style="width:'+Math.min(100,100*n/Math.max(1,total))+'%"></div></div>';}
+const favorite=(ctx,id)=>!!ctx.store.settings.tourFavorites?.[id];
+const modes=[['tours','All tours'],['nearby','Near me'],['stops','All stops'],['favorites','Favorites'],['progress','In progress']];
+function changeMode(ctx,mode){model.mode=mode;model.limit=30;model.sort=mode==='nearby'?'nearest':'default';if(mode==='nearby'){model.state='';model.region='';}redraw(ctx);}
 function renderList(ctx) {
-  const node=$('#tour-list');if(!node||!model.index)return;
-  const list=filterTours(model.index,model.query,model.state);
-  node.innerHTML='<div class="small muted" style="margin:10px 0">'+list.length+' tours found</div>'+list.slice(0,model.limit).map(t=>{
-    const n=count(ctx,t.id);
-    return '<button class="card tour-card" data-act="tour-open" data-id="'+esc(t.id)+'"><div class="row"><div class="tour-number">'+icon('route')+'</div><div class="grow"><b>'+esc(t.title)+'</b><div class="small muted">'+t.count+' stops'+(n?' · '+n+' visited':'')+'</div><div class="tiny dim">'+esc(t.states.join(' · '))+'</div></div><span class="muted">›</span></div>'+(n?progress(n,t.count):'')+'</button>';
-  }).join('')+(list.length>model.limit?'<button class="btn block" data-act="tour-more">Show more tours</button>':'')+(!list.length?'<p class="muted">No tours match. Try a different search or state.</p>':'');
+  const node=$('#tour-list');if(!node||!model.catalog)return;
+  const result=discover(model.catalog,{query:model.query,state:model.state,region:model.region,category:model.category,mode:model.mode,sort:model.sort,radius:model.radius,origin:ctx.state.loc,pointFor:s=>cachedTourPoint(ctx.store,s),visited:visited(ctx),favorites:ctx.store.settings.tourFavorites||{},audit:model.audit?.records||{},unvisited:model.unvisited,reviewed:model.reviewed});
+  const isStops=model.mode==='nearby'||model.mode==='stops',list=isStops?result.stops:result.tours;
+  let html='<div class="small muted" style="margin:10px 0">'+list.length+(isStops?' distinct stops found':' tours found')+'</div>';
+  if(model.mode==='nearby'){
+    html+='<p class="small muted">'+(ctx.state.loc?'Within '+model.radius+' miles of your location. City-based estimates are not restaurant coordinates; stops without location data are excluded.':'Enable location to see nearby stops.')+'</p>';
+    if(!ctx.state.loc)html+='<button class="btn primary block" data-act="tour-location">Use my location</button>';
+  }
+  html+=list.slice(0,model.limit).map(r=>{
+    if(isStops){
+      const st=r.stop,m=r.members[0],d=r.distance;
+      return '<article class="card" style="margin-bottom:10px"><div class="row"><div class="grow"><b>'+esc(st.name)+'</b><div class="small muted">'+esc(st.address)+'</div><div class="small">'+esc(r.dishes.join(' · '))+'</div>'+(d?'<div class="tiny muted">'+(d.kind==='city'?'Approx. '+Math.round(d.miles)+' mi to city center':d.miles.toFixed(1)+' mi straight-line to saved coordinates')+'</div>':'')+'<div class="tiny dim">'+r.members.length+' matching tour'+(r.members.length===1?'':'s')+(r.reviewed?' · Independent review available':'')+'</div></div></div><div class="tour-actions"><button class="btn small primary" data-act="tour-discovery-open" data-id="'+esc(m.tourId)+'" data-n="'+m.number+'">View stop</button><button class="btn small" data-act="tour-discovery-go" data-url="'+esc(tourDirections(st))+'">Go</button></div></article>';
+    }
+    const t=r.tour,meta=model.index.find(x=>x.id===t.id),n=r.progress;
+    return '<div class="card" style="margin-bottom:10px"><div class="row"><button class="tour-card grow" style="text-align:left" data-act="tour-open" data-id="'+esc(t.id)+'"><div class="row"><div class="tour-number">'+icon('route')+'</div><div class="grow"><b>'+esc(t.title)+'</b><div class="small muted">'+t.stops.length+' stops'+(r.matched!==t.stops.length?' · '+r.matched+' match filters':'')+(n?' · '+n+' visited':'')+'</div><div class="tiny dim">'+esc((meta?.states||[]).join(' · '))+'</div></div></div></button><button class="btn small ghost" data-act="tour-favorite" data-id="'+esc(t.id)+'" aria-pressed="'+favorite(ctx,t.id)+'" aria-label="'+(favorite(ctx,t.id)?'Remove favorite':'Favorite tour')+'">'+(favorite(ctx,t.id)?'★':'☆')+'</button></div>'+(n?progress(n,t.stops.length):'')+'</div>';
+  }).join('');
+  if(list.length>model.limit)html+='<button class="btn block" data-act="tour-more">Show more '+(isStops?'stops':'tours')+'</button>';
+  if(!list.length)html+='<p class="muted">No matches. Try another category, state, radius or search.</p>';
+  node.innerHTML=html;
 }
 function listScreen(ctx) {
   const states=[...new Set(model.index.flatMap(t=>t.states))].sort();const stats=catalogReviewStats(model.audit);
-  screen().innerHTML='<div class="tour-hero"><div class="kicker">Explore America</div><h1>Food tours</h1><div class="muted">200 curated tours · 6,000 stops</div><p class="small muted">'+stats.reviewed+' independently reviewed stops; '+stats.remaining+' awaiting independent review. Check current hours before a trip.</p><p class="small">Choose a tour, find your next bite, and track your progress. Your personal map stays yours.</p></div><div class="tour-filters"><input class="field selectable" id="tour-search" type="search" placeholder="Search tours" aria-label="Search tours" value="'+esc(model.query)+'"><select class="field" id="tour-state" aria-label="Filter by state"><option value="">All states</option>'+states.map(s=>'<option value="'+esc(s)+'" '+(s===model.state?'selected':'')+'>'+esc(s)+'</option>').join('')+'</select></div><div id="tour-list"></div>';
+  const old=$('#tour-search'), focused=old&&document.activeElement===old, pos=old?.selectionStart, scroll=screen().scrollTop;
+  const select=(id,label,values,current)=>'<label class="small muted" for="'+id+'">'+label+'</label><select class="field" id="'+id+'">'+values.map(([v,l])=>'<option value="'+esc(v)+'" '+(String(v)===String(current)?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select>';
+  screen().innerHTML='<div class="tour-hero"><div class="kicker">Explore America</div><h1>Food tours</h1><div class="muted">200 curated tours · 6,000 stops</div><p class="small muted">'+stats.reviewed+' independently reviewed stops; '+stats.remaining+' awaiting independent review.</p></div><input class="field selectable" id="tour-search" type="text" placeholder="Search tours, dishes, restaurants or addresses" aria-label="Search tours and stops" value="'+esc(model.query)+'"><div class="chips wrap" style="margin:12px 0">'+modes.map(([v,l])=>'<button class="btn small '+(model.mode===v?'primary':'')+'" data-act="tour-mode" data-v="'+v+'" aria-pressed="'+(model.mode===v)+'">'+l+'</button>').join('')+'</div><div class="section"><div class="section-h"><h3>Explore by food</h3><button class="btn small ghost" data-act="tour-category" data-v="">All foods</button></div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">'+CATEGORIES.map(([v,e,l])=>'<button class="btn small '+(model.category===v?'primary':'')+'" style="white-space:normal;min-height:58px;display:block" data-act="tour-category" data-v="'+v+'" aria-pressed="'+(model.category===v)+'">'+e+'<br>'+esc(l)+'</button>').join('')+'</div></div><details '+(model.state||model.region||model.unvisited||model.reviewed?'open':'')+' style="margin:12px 0"><summary>Location, sorting & filters</summary><div style="display:grid;gap:8px;margin-top:10px">'+select('tour-region','Region',[['','All regions'],...Object.keys(REGIONS).map(x=>[x,x])],model.region)+select('tour-state','State',[['','All states'],...states.map(x=>[x,US_STATES[x]||x])],model.state)+select('tour-sort','Sort',[['default','Catalog order'],['alpha','Alphabetical'],['nearest','Nearest known locations'],['nearcount','Most matching stops'],['progress','Most progress'],['verified','Recently independently reviewed']],model.sort)+select('tour-radius','Nearby radius (miles)',[25,50,100,250].map(x=>[x,x+' miles']),model.radius)+'<label><input type="checkbox" id="tour-unvisited" '+(model.unvisited?'checked':'')+'> Unvisited only</label><label><input type="checkbox" id="tour-reviewed" '+(model.reviewed?'checked':'')+'> Independently reviewed only</label><button class="btn small" data-act="tour-reset">Reset filters</button></div></details><div id="tour-list"></div>';
   $('#tour-search').addEventListener('input',e=>{model.query=e.target.value;model.limit=30;renderList(ctx);});
-  $('#tour-state').addEventListener('change',e=>{model.state=e.target.value;model.limit=30;renderList(ctx);});
-  renderList(ctx);
+  for(const [id,key] of [['tour-state','state'],['tour-region','region'],['tour-sort','sort'],['tour-radius','radius'],['tour-unvisited','unvisited'],['tour-reviewed','reviewed']])$('#'+id).addEventListener('change',e=>{model[key]=e.target.type==='checkbox'?e.target.checked:key==='radius'?Number(e.target.value):e.target.value;model.limit=30;renderList(ctx);});
+  renderList(ctx);screen().scrollTop=scroll;if(focused){const input=$('#tour-search');input.focus();if(pos!=null)input.setSelectionRange(pos,pos);}
 }
 function link(url,label) {return safeEvidence(url)?'<button class="btn small ghost" data-act="tour-source" data-url="'+esc(url)+'">'+esc(label)+'</button>':'';}
 function detailScreen(ctx,t) {
@@ -68,6 +91,13 @@ function getStop(el){return model.detail?.stops.find(s=>s.number===Number(el.dat
 export const tourActions = {
   'tour-retry'(ctx){model.error='';void loadIndex(ctx);redraw(ctx);},
   'tour-more'(ctx){model.limit+=30;renderList(ctx);},
+  'tour-mode'(ctx,el){changeMode(ctx,el.dataset.v);},
+  'tour-category'(ctx,el){model.category=model.category===el.dataset.v?'':el.dataset.v;model.limit=30;redraw(ctx);},
+  'tour-reset'(ctx){Object.assign(model,{query:'',state:'',region:'',category:'',sort:model.mode==='nearby'?'nearest':'default',radius:50,unvisited:false,reviewed:false,limit:30});redraw(ctx);},
+  async 'tour-location'(ctx){await ctx.getLoc({prompt:true});redraw(ctx);},
+  'tour-favorite'(ctx,el){const f={...(ctx.store.settings.tourFavorites||{})};if(f[el.dataset.id])delete f[el.dataset.id];else f[el.dataset.id]=true;ctx.store.setSetting('tourFavorites',f);ctx.store.flush();redraw(ctx);},
+  'tour-discovery-go'(ctx,el){const u=el.dataset.url;if(u?.startsWith('https://www.google.com/maps/dir/?api=1&destination='))ctx.native.openExternal(u);},
+  async 'tour-discovery-open'(ctx,el){model.focusStop=Number(el.dataset.n);await tourActions['tour-open'](ctx,el);},
   'tour-back'(ctx){closeTourDetail(ctx);},
   async 'tour-open'(ctx,el) {
     const meta=model.index.find(t=>t.id===el.dataset.id);if(!meta)return;
@@ -81,7 +111,7 @@ export const tourActions = {
       const pending=model.detail.stops.map(s=>findTourPlace(ctx.store.db.places,s)).filter(p=>p&&p.lat==null&&!model.retries.has(p.id)).slice(0,3);
       for(const p of pending){model.retries.add(p.id);void locateTourPlace(ctx.store,ctx.geo,p);}
     }catch(e){if(model.selected===meta.id)model.error=e.message;}
-    finally{if(model.selected===meta.id){model.opening=false;redraw(ctx);}}
+    finally{if(model.selected===meta.id){model.opening=false;redraw(ctx);if(model.focusStop){$('#tour-stop-'+model.focusStop)?.scrollIntoView({block:'start'});model.focusStop=null;}}}
   },
   'tour-share'(ctx){const t=model.detail;if(t)ctx.native.share(shareTourText(t),t.title);},
   'tour-go'(ctx,el){const s=getStop(el);if(s)ctx.native.openExternal(tourDirections(s));},
