@@ -25,7 +25,7 @@ Android 8.0 or newer. No account, no ads, no paid API.
 ### Features
 - **Map**: night or day street map, emoji pins (mint = want to go, amber = been), clusters, heat map, filters by status, list and cuisine, search across names, dishes, cities and creators.
 - **Place sheet**: dishes to order (tap when tried), every source video, directions, share, notes, lists, "worth going back?" and stars, move pin, delete.
-- **Inbox**: paste links, add screenshots or videos, **Rescue old saves** (paste a pile of links), review queue with search, Google Maps fix, drop-a-pin and hint tools.
+- **Videos** (tab): paste links, add screenshots or videos, **Add old saves** (paste a pile of links), review queue with search, Google Maps fix, drop-a-pin and hint tools.
 - **Nearby**: spots by distance (1 to 100 mi), **Surprise me**, **Along a drive** (stops within 2 to 25 mi of your route with rough detour minutes), and **nearby pings** when you pass a saved spot.
 - **You**: food passport stamps, stats, top cuisines, the creators you trust most, settings, backups.
 - **Backups**: full JSON backup and restore (merge or replace), KML for Google My Maps, CSV for spreadsheets.
@@ -42,7 +42,7 @@ Add a free Google Gemini key (aistudio.google.com → Get API key) in **You → 
 
 ## Honest limits
 - Instagram and Facebook can still hide some posts even from the browser view. The review screen's Read it from the post, hint box, Google Maps fix and drop-a-pin cover those. (An optional in-app Instagram/Facebook sign-in exists but is switched off by default; see `js/config.js`.)
-- Home recipe and "copycat" videos are never pinned automatically; they wait in the Inbox in case you want the real restaurant anyway.
+- Home recipe and "copycat" videos are never pinned automatically; they wait in the Videos tab in case you want the real restaurant anyway.
 - OpenStreetMap does not list every restaurant, especially brand-new ones. The Google Maps fix covers those.
 - Nearby pings use Android's own proximity alerts for your 40 closest want-to-go spots. Android checks location occasionally to save battery, so a ping can lag. Choose "Allow all the time" for location if you want pings with the app closed.
 - Without internet the map shows country outlines only; saved spots, notes and lists still work.

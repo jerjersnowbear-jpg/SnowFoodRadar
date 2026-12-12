@@ -289,3 +289,65 @@ label.lbl { display: block; font-size: 12.5px; font-weight: 700; color: var(--mu
 .tour-progress > div { height:100%;background:var(--mint); }
 .tour-evidence { margin-top:10px;font-size:12px;color:var(--muted); }
 .tour-evidence summary { cursor:pointer;min-height:30px; }
+
+/* ---------- Easy to read and tap (1.0.0) ----------
+   Sized for older eyes and fingers: body text 17px, nothing a person has to
+   read below 14px, and every button at least 48px tall (Android's minimum touch
+   size). These rules come last so they win over the sizes above. */
+html, body { font-size: 17px; }
+h1 { font-size: 30px; }
+h2 { font-size: 23px; }
+h3 { font-size: 18px; }
+.small { font-size: 15px; }
+.tiny { font-size: 15px; letter-spacing: 0; }
+label.lbl { font-size: 15px; }
+.kicker { font-size: 14px; }
+.plat, .status, .hype, .detour, .stat span { font-size: 14px; }
+.why, .tour-evidence, .credits { font-size: 14px; }
+.evidence, .setting .grow span { font-size: 15px; }
+#pulse .t1 { font-size: 16px; }
+#pulse .t2 { font-size: 15px; }
+
+/* Buttons, chips and switches */
+.btn { height: auto; min-height: 50px; }
+.btn.small { height: auto; min-height: 48px; padding: 0 16px; font-size: 16px; }
+.chip { height: auto; min-height: 48px; padding: 0 16px; border-radius: 24px; font-size: 15.5px; }
+.seg button { height: auto; min-height: 48px; font-size: 16px; }
+.add-tools .btn { min-height: 52px; font-size: 16px; }
+.placechips button { min-height: 48px; padding: 8px 12px; font-size: 15px; }
+.item-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.toggle input { inset: -9px -4px; }
+.tour-evidence summary { min-height: 48px; display: flex; align-items: center; }
+.credits a { display: inline-block; padding: 13px 2px; }
+.icon-btn { width: 48px; height: 48px; }
+
+/* Map: buttons say what they do; pins are easier to hit */
+.map-side .icon-btn.labeled { width: 74px; height: auto; min-height: 62px; padding: 7px 4px; flex-direction: column; gap: 3px; border-radius: 16px; }
+.map-side .icon-btn.labeled span { font-size: 13px; font-weight: 700; line-height: 1.05; text-align: center; max-width: 100%; overflow-wrap: break-word; }
+/* First launch: the welcome text can scroll on short screens instead of being cut off,
+   and the offline note (nothing to show yet anyway) never covers its buttons. */
+.empty-hero { overflow-y: auto; justify-content: flex-start; padding: 76px 24px 20px; }
+.empty-hero > :first-child { margin-top: auto; }
+.empty-hero > :last-child { margin-bottom: auto; }
+#view-map.empty .map-banner { display: none; }
+.map-banner { font-size: 14px; right: 96px; }
+.maplibregl-ctrl-bottom-right { right: 92px; }
+.pin { width: 48px; height: 48px; font-size: 24px; }
+.cluster { width: 50px; height: 50px; font-size: 16px; }
+.cluster.big { width: 60px; height: 60px; font-size: 18px; }
+
+/* Tab bar: slightly larger labels that never run into each other, even at the
+   phone's largest text size (a long label then shortens with "…"). */
+nav#tabs { height: auto; min-height: var(--nav-h); }
+nav#tabs button { font-size: 13px; padding: 6px 2px; min-width: 0; }
+nav#tabs button .tl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Messages stay 5 s and close with a tap (js/ui/dom.js) */
+/* Large text: button rows wrap instead of running off the screen, and the
+   passport numbers drop to fewer columns when the words get big. */
+.btn { white-space: normal; text-align: center; line-height: 1.2; }
+.stats { grid-template-columns: repeat(auto-fit, minmax(5.4em, 1fr)); }
+.stat { min-width: 0; }
+
+#toast { font-size: 16px; padding: 14px 18px; }
+#toast.show { pointer-events: auto; cursor: pointer; }

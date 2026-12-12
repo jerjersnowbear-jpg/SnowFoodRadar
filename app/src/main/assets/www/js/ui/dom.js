@@ -15,13 +15,20 @@ export function safeImg(url) {
   return '';
 }
 
+// Short messages stay up at least 5 seconds (time to read them comfortably) and
+// a tap on the message closes it early.
+const TOAST_MIN_MS = 5000;
 let toastTimer = null;
-export function toast(msg, ms = 2600) {
+export function toast(msg, ms = TOAST_MIN_MS) {
   const t = $('#toast');
+  if (!t.dataset.tapToClose) {
+    t.dataset.tapToClose = '1';
+    t.addEventListener('click', () => { clearTimeout(toastTimer); t.classList.remove('show'); });
+  }
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+  toastTimer = setTimeout(() => t.classList.remove('show'), Math.max(ms, TOAST_MIN_MS));
 }
 
 // ---------- bottom sheet ----------

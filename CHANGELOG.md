@@ -13,6 +13,16 @@ Security and privacy
 - Spreadsheet export: cells that start like a formula are exported as plain text.
 - Removed the shared signing key and its built-in password from the repository; CI now fails instead of falling back to it, checks that the release APK is not debuggable, and labels the debug APK as test-only.
 
+Easy to read and tap (tested for older users)
+- Body text is 17px and nothing a person has to read is smaller than 14px (before, 76% of text was 12 to 13px).
+- Every button is at least 48px tall, Android's minimum touch size (before, most were 34 to 38px); map pins are 48px.
+- The three map buttons say what they do: Heat map, Show all, Me.
+- The Inbox tab is now called Videos; "Rescue old saves" is "Add old saves"; the hidden ⋮ menu on each video is a "More…" button; the free/AI note is in plain words.
+- Pins no longer carry an unexplained number badge (the spot's page says how many videos saved it).
+- Short messages stay up 5 seconds and close with a tap.
+- At the phone's largest text size, button rows wrap, the passport numbers drop to fewer columns, map button labels wrap, and tab labels never run into each other.
+- The welcome screen scrolls on small phones instead of being cut off, explains how to pin the app in the share menu, and the offline note no longer covers its buttons.
+
 Reliability and polish
 - A phone step that never answers (on-device text reading, page reading, a slow site) can no longer freeze the share queue: automatic steps now have time limits, after which the share continues with what it has. The emulator test caught a cover-text read that stalled every share behind it for 8 minutes.
 - Map pins no longer blink when a new spot lands; only changed pins are redrawn. Pins can be reached with a keyboard or switch access.

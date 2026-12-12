@@ -70,7 +70,7 @@ export function renderYou(ctx) {
       <div class="card" style="margin-top:10px">
         <h3>✨ AI that watches your videos</h3>
         <p class="small muted" style="margin:6px 0 10px">Optional. With a free Google Gemini key, SnowFood Radar reads captions and cover images with AI, and for videos you share as files it watches the clip and listens to the voiceover. Without a key, the free reader uses captions and on-screen text on your phone.</p>
-        <div class="row">${key ? `<span class="chip on">Key saved ••••${esc(key.slice(-4))}</span><button class="btn small" data-act="ai-test">Test</button><button class="btn small danger" data-act="ai-remove">Remove</button>` : `<button class="btn small primary" data-act="ai-key">Add Gemini key</button><button class="btn small ghost" data-act="ai-help">How to get one</button>`}</div>
+        <div class="row wrap">${key ? `<span class="chip on">Key saved ••••${esc(key.slice(-4))}</span><button class="btn small" data-act="ai-test">Test</button><button class="btn small danger" data-act="ai-remove">Remove</button>` : `<button class="btn small primary" data-act="ai-key">Add Gemini key</button><button class="btn small ghost" data-act="ai-help">How to get one</button>`}</div>
         ${key ? `<div class="setting"><div class="grow"><b>Use AI</b><span>Turn off to use only the free reader.</span></div><label class="toggle"><input type="checkbox" data-act="set-bool" data-k="useAi" ${s.useAi ? 'checked' : ''}><span></span></label></div>
         <div class="setting"><div class="grow"><b>Model</b><span>${esc(s.aiModel || 'Automatic (latest Flash)')}</span></div><button class="btn small" data-act="ai-model">Change</button></div>` : ''}
       </div>

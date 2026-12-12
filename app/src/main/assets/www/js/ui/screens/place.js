@@ -114,7 +114,7 @@ function html(ctx, p) {
     ${p.address ? `📍 <span class="selectable">${esc(p.address)}</span><br>` : ''}
     ${p.match ? `Found by: ${esc(matchLabel(p.match))}<br>` : ''}
     Added ${timeAgo(p.createdAt)}${p.visitedAt ? ` · visited ${timeAgo(p.visitedAt)}` : ''}
-    <div class="row" style="margin-top:12px">
+    <div class="row wrap" style="margin-top:12px">
       <button class="btn small" data-act="move-pin">${icon('pin')} Move pin</button>
       <button class="btn small danger" data-act="delete-place">Delete spot</button>
     </div>
@@ -217,7 +217,7 @@ export const placeActions = {
   },
   async 'delete-place'(ctx) {
     const p = cur(ctx); if (!p) return;
-    if (!(await confirmDialog('Delete this spot?', `${p.name} comes off your map. The videos stay in your Inbox.`, 'Delete', 'danger'))) return;
+    if (!(await confirmDialog('Delete this spot?', `${p.name} comes off your map. The videos stay in the Videos tab.`, 'Delete', 'danger'))) return;
     const srcIds = [...p.sourceIds];
     ctx.store.removePlace(p.id);
     for (const sid of srcIds) {

@@ -27,12 +27,14 @@ function item(ctx, s) {
       <div class="small clamp2" style="margin-top:5px">${esc(text)}</div>
       <div class="status ${status[0]}" style="margin-top:6px">${esc(status[1])}</div>
       ${places.length ? `<div class="placechips">${places.map((p) => `<button data-act="open-place" data-id="${esc(p.id)}">${esc(p.emoji)} ${esc(p.name)}</button>`).join('')}</div>` : ''}
-      ${s.status === 'review' ? `<button class="btn small amber" style="margin-top:8px" data-act="open-review" data-id="${esc(s.id)}" data-i="0">Pick the spot${s.review.length > 1 ? ` (${s.review.length})` : ''}</button>` : ''}
-      ${s.status === 'failed' || s.status === 'notfood' || s.status === 'dismissed' ? `<div class="row" style="margin-top:8px"><button class="btn small" data-act="hint-source" data-id="${esc(s.id)}">Name the place</button>${s.status === 'failed' ? `<button class="btn small ghost" data-act="retry-source" data-id="${esc(s.id)}">Retry</button>` : ''}</div>` : ''}
       ${s.status === 'failed' && s.error ? `<div class="why" style="margin-top:6px">${esc(s.error)}</div>` : ''}
       ${s.notes && s.notes.length && s.status !== 'pinned' ? `<div class="why" style="margin-top:6px">${esc(s.notes.slice(0, 2).join(' · '))}</div>` : ''}
+      <div class="item-actions">
+        ${s.status === 'review' ? `<button class="btn small amber" data-act="open-review" data-id="${esc(s.id)}" data-i="0">Pick the spot${s.review.length > 1 ? ` (${s.review.length})` : ''}</button>` : ''}
+        ${s.status === 'failed' || s.status === 'notfood' || s.status === 'dismissed' ? `<button class="btn small" data-act="hint-source" data-id="${esc(s.id)}">Name the place</button>${s.status === 'failed' ? `<button class="btn small ghost" data-act="retry-source" data-id="${esc(s.id)}">Try again</button>` : ''}` : ''}
+        <button class="btn small ghost" data-act="source-menu" data-id="${esc(s.id)}" aria-label="More options for this video">More…</button>
+      </div>
     </div>
-    <button class="icon-btn" style="width:34px;height:34px;border:0;background:transparent" data-act="source-menu" data-id="${esc(s.id)}" aria-label="More">⋮</button>
   </div>`;
 }
 
@@ -55,14 +57,14 @@ export function renderInbox(ctx) {
   const hadFocus = prevEl && document.activeElement === prevEl;
   const scroll = v.scrollTop;
   v.innerHTML = `
-    <h1>Inbox</h1>
+    <h1>Videos</h1>
     <p class="muted" style="margin:6px 0 16px">Share food videos here from TikTok, Instagram, Facebook or YouTube, or paste a link.</p>
     <div class="add-bar"><input id="add-url" class="field selectable" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste a link" value="${esc(prevInput)}" enterkeyhint="go"><button class="btn primary" data-act="add-url">Add</button></div>
     <div class="add-tools">
       <button class="btn" data-act="add-media">${icon('photo')} Screenshot / video</button>
-      <button class="btn" data-act="bulk">${icon('stack')} Rescue old saves</button>
+      <button class="btn" data-act="bulk">${icon('stack')} Add old saves</button>
     </div>
-    <div class="tiny dim" style="margin-top:8px">${ai ? '✨ AI reading is on (Gemini).' : 'Free reader: captions + on-screen text. Add a Gemini key in You → Settings for AI that watches videos.'}</div>
+    <div class="tiny dim" style="margin-top:8px">${ai ? '✨ AI reading is on (Gemini): it also listens to the video.' : 'Free: it reads the caption and any words shown in the video. Optional: add a free Gemini key in You, Settings, so it can also listen to the video.'}</div>
     ${groups.review.length ? `<div class="section"><div class="section-h"><h2>Needs your eyes</h2><span class="muted small">${groups.review.length}</span></div>${groups.review.map((s) => item(ctx, s)).join('')}</div>` : ''}
     ${groups.working.length ? `<div class="section"><div class="section-h"><h2>On the radar</h2><span class="muted small">${groups.working.length}</span></div>${groups.working.map((s) => item(ctx, s)).join('')}</div>` : ''}
     <div class="section"><div class="section-h"><h2>Added</h2><span class="muted small">${groups.pinned.length}</span></div>
@@ -99,7 +101,7 @@ export const inboxActions = {
     toast(r.items.length > 1 ? `Scanning ${r.items.length} files…` : 'Scanning…');
   },
   async bulk(ctx) {
-    const text = await promptDialog('Rescue old saves', {
+    const text = await promptDialog('Add old saves', {
       body: 'Paste every link you have been hoarding: one per line, or a whole note or chat full of them. Duplicates are skipped and each one is scanned in turn.',
       placeholder: 'https://www.tiktok.com/@…\nhttps://www.instagram.com/reel/…', multiline: true, okLabel: 'Scan them',
     });
@@ -129,7 +131,7 @@ export const inboxActions = {
     if (choice === 'open') ctx.native.openExternal(s.url);
     else if (choice === 'rescan') { ctx.store.updateSource(s.id, { caption: '', thumb: s.thumb }); ctx.ingest.retry(s.id); toast('Scanning again…'); }
     else if (choice === 'delete') {
-      if (await confirmDialog('Delete this video?', s.placeIds.length ? 'Its pins stay on the map.' : 'It will be removed from your Inbox.', 'Delete', 'danger')) {
+      if (await confirmDialog('Delete this video?', s.placeIds.length ? 'Its pins stay on the map.' : 'It will be removed from Videos.', 'Delete', 'danger')) {
         ctx.store.removeSource(s.id);
         toast('Deleted');
       }

@@ -143,7 +143,7 @@ function renderMapOverlay() {
       <p>${working ? 'Hang tight. Pins land here as soon as the restaurant is found.' : 'Send it the food videos you save, and it builds your personal map of places to eat.'}</p>
       <ol class="steps">
         <li><i>1</i><span>In TikTok, Instagram or Facebook, tap <b>Share</b> on a food video.</span></li>
-        <li><i>2</i><span>Pick <b>SnowFood Radar</b> (under <b>More</b> the first time).</span></li>
+        <li><i>2</i><span>Pick <b>SnowFood Radar</b>. The first time it may be under <b>More</b>: press and hold it and choose <b>Pin</b> so it is always first.</span></li>
         <li><i>3</i><span>It reads the post, finds the restaurant and pins it here.</span></li>
       </ol>
       <div class="row"><button class="btn primary" data-act="go-inbox">Paste a link</button><button class="btn" data-act="load-samples">Try sample spots</button></div>`;
@@ -273,9 +273,9 @@ ingest.on((e) => {
     } else if (e.status === 'review') {
       pulse(`<div class="done-ico" style="background:rgba(255,181,71,.15)">👀</div><div class="grow"><div class="t1 ell">Help me pick the right spot</div><div class="t2 ell">${esc(sourceLabel(s))}</div></div><button class="btn small amber" data-act="open-review" data-id="${esc(s.id)}" data-i="0">Check</button>`, 9000);
     } else if (e.status === 'notfood') {
-      pulse(`<div class="done-ico" style="background:var(--panel2)">🤔</div><div class="grow"><div class="t1">That didn't look like food</div><div class="t2 ell">Saved in Inbox if you want to add it anyway</div></div>`, 5000);
+      pulse(`<div class="done-ico" style="background:var(--panel2)">🤔</div><div class="grow"><div class="t1">That didn't look like food</div><div class="t2 ell">Saved in Videos if you want to add it anyway</div></div>`, 5000);
     } else {
-      pulse(`<div class="done-ico" style="background:var(--panel2)">⚠️</div><div class="grow"><div class="t1">Couldn't read that one</div><div class="t2 ell">${esc(s.error || 'Saved in Inbox')}</div></div>`, 6000);
+      pulse(`<div class="done-ico" style="background:var(--panel2)">⚠️</div><div class="grow"><div class="t1">Couldn't read that one</div><div class="t2 ell">${esc(s.error || 'Saved in Videos')}</div></div>`, 6000);
     }
     render();
   }

@@ -82,7 +82,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     return { source: s, duplicate: false };
   }
 
-  // "Rescue old saves": paste a pile of links.
+  // "Add old saves": paste a pile of links.
   function bulkImport(text) {
     const urls = findUrls(text).filter((u) => !['gmaps', 'applemaps'].includes(platformOf(u)));
     let added = 0; let dupes = 0;

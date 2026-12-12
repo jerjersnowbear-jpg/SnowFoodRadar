@@ -141,7 +141,8 @@ export function createMapView({ container, onSelect, onOffline, initial }) {
   function pinEl(p) {
     const el = document.createElement('div');
     el.className = 'pin' + (p.status === 'been' ? ' been' : '') + (p.id === selected ? ' sel' : '');
-    el.innerHTML = `${esc(p.emoji || '🍽️')}${p.hype > 1 ? `<b>${p.hype}</b>` : ''}`;
+    // No count badge on pins: "saved from N videos" is spelled out on the spot's page.
+    el.innerHTML = esc(p.emoji || '🍽️');
     el.setAttribute('role', 'button');
     el.setAttribute('aria-label', p.name || 'Saved spot');
     el.tabIndex = 0;
@@ -199,7 +200,7 @@ export function createMapView({ container, onSelect, onOffline, initial }) {
   function clearMarkers() { for (const m of markers.values()) m.remove(); markers = new Map(); }
 
   async function init() {
-    if (!webglAvailable()) { onOffline('This phone could not start the map view. Your spots are still in Nearby and Inbox.'); return; }
+    if (!webglAvailable()) { onOffline('This phone could not start the map view. Your spots are still in Nearby and Videos.'); return; }
     mode = initial?.mode || 'night';
     const { style, offline: off } = await loadStyle(mode);
     offline = off;
