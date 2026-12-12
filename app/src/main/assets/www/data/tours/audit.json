@@ -226,6 +226,83 @@
       "findings": "Brightline lists Orlando bar hours 5:30am until final departure; confirm station access and breakfast item.",
       "source": "https://www.gobrightline.com/station-amenities/food-and-drink",
       "second": ""
+    },
+    "T001:6": {
+      "status": "Active",
+      "checked": "2026-12-12",
+      "findings": "Operator confirms the exact Woods Hole location, with daily service from 5am to 8pm and one annual closure.",
+      "source": "https://www.piecoffee.com/",
+      "second": ""
+    },
+    "T001:7": {
+      "status": "Active",
+      "checked": "2026-12-12",
+      "findings": "Exact bakery location confirmed; Sun 8am-4pm, Mon-Wed 9am-6pm, Thu-Sat 8am-7pm. Separate ice cream stand is seasonal.",
+      "source": "https://www.wrightsri.com/",
+      "second": ""
+    },
+    "T001:8": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-12",
+      "findings": "Operator lists Wed-Sun noon-8pm, closed Mon-Tue; BBB confirms the street address.",
+      "source": "https://www.oronoquefarms.com/",
+      "second": "https://www.bbb.org/us/ct/shelton/profile/bakery/oronoque-farms-gifts-bakery-0111-110094457"
+    },
+    "T001:9": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-12",
+      "findings": "Lower East Side address confirmed. Location page says Mon-Thu 11am-11pm and Fri-Sun 10am-11pm; footer says 11am daily. Confirm opening time.",
+      "source": "https://peteespie.com/pages/our-locations",
+      "second": ""
+    },
+    "T001:10": {
+      "status": "Active",
+      "checked": "2026-12-12",
+      "findings": "Exact address confirmed; Mon-Fri 8am-8pm, Sat 9am-8pm, Sun 9am-6pm.",
+      "source": "https://www.littlepiecompany.com/",
+      "second": ""
+    },
+    "T001:11": {
+      "status": "Active",
+      "checked": "2026-12-12",
+      "findings": "Gowanus pie shop at 439 3rd Ave confirmed; Mon-Fri 8am-6pm, Sat 9am-7pm, Sun 10am-7pm.",
+      "source": "https://birdsblack.com/pages/locations",
+      "second": ""
+    },
+    "T001:12": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-12",
+      "findings": "Operator confirms address; recent tourism listing reports Tue-Sun 9:30am-6pm, closed Mon. Verify holiday hours directly.",
+      "source": "https://www.deliciousorchardsnj.com/contact/",
+      "second": "https://www.newjerseytourism.org/farms-in-nj/"
+    },
+    "T001:13": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-12",
+      "findings": "Farm store at 330 Cold Soil Rd operates year-round; operator page lists conflicting weekend closing times (5pm and 6pm). Christmas and New Year's Day closed; verify holiday hours.",
+      "source": "https://www.terhuneorchards.com/hours-of-operation/",
+      "second": ""
+    },
+    "T001:14": {
+      "status": "Active",
+      "checked": "2026-12-12",
+      "findings": "Farm market address confirmed; Sun-Thu 9am-8pm, Fri-Sat 9am-9pm. Crop picking is seasonal.",
+      "source": "https://www.johnsonsfarm.com/farm-market/hours/",
+      "second": ""
+    },
+    "T001:15": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-12",
+      "findings": "Bakery address confirmed. Usually closed Mon; Sun 9am-5pm, Tue-Sat 9am-7pm. Special opening Dec 21; holiday orders finalized by Dec 20. Ice cream parlor separately closed.",
+      "source": "https://www.bredenbecks.com/",
+      "second": ""
+    },
+    "T146:14": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-12",
+      "findings": "Bakery address confirmed. Usually closed Mon; Sun 9am-5pm, Tue-Sat 9am-7pm. Special opening Dec 21; holiday orders finalized by Dec 20. Ice cream parlor separately closed.",
+      "source": "https://www.bredenbecks.com/",
+      "second": ""
     }
   }
 }
