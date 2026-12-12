@@ -1,0 +1,65 @@
+PASS  pinned    expect=pin    https://www.tiktok.com/@bilaldawson/video/7601262793374829844
+      caption: 'Trying Half Smoke in Washington DC  At Ben’s Chili Bowl '
+      location tag: ''  page text: 0 chars  read by: free
+      candidates: ['Ben’s Chili Bowl']
+      pinned: ["Ben's Chili Bowl"]  why asked: []
+      options: []
+      notes: ['tiktok shared no caption', 'On-device text reading failed: com.google.mlkit.common.MlKitException: Waiting for the text optional module to be downloaded. Please wait.']
+PASS  pinned    expect=pin    https://www.tiktok.com/@tonycufoodtravel/video/7510251536283405610
+      caption: "Ben's Chili Bowl - Washington DC #hotdog #dcfoodie #foodreview "
+      location tag: "Ben's Chili Bowl, 1001 H St NE, Washington, DC 20002, USA"  page text: 0 chars  read by: free
+      candidates: ["Ben's Chili Bowl"]
+      pinned: ["Ben's Chili Bowl"]  why asked: []
+      options: []
+      notes: ['tiktok shared no caption']
+PASS  pinned    expect=pin    https://www.tiktok.com/@mr.chimetime/video/7296235137312836895
+      caption: 'This Was The WORST ‼️🤬.. . #ncfoodie #travelfoodie #mukbang #tastetester ##foodreviews#foodcritic #washingtondc #dmvfood'
+      location tag: ''  page text: 0 chars  read by: free
+      candidates: ['Bens Chili Bowl']
+      pinned: ["Ben's Chili Bowl"]  why asked: []
+      options: []
+      notes: ['tiktok shared no caption']
+PASS  review    expect=review https://www.tiktok.com/@uncledibbz/video/7460533553625910574
+      caption: 'Copycat Ben’s Chili Bowl Half Smokes 🌭 You need this for game day. 🏈 Get my recipe below ⬇️ or on uncledibbz.com [Link i'
+      location tag: 'Houston, Texas, United States'  page text: 0 chars  read by: free
+      candidates: ['Ben’s Chili Bowl']
+      pinned: []  why asked: ['This looks like a home recipe, not a visit. Pin it anyway?']
+      options: ["Ben's Chili Bowl @ 1213 U Street Northwest, Washington, DC 20009", "Ben's Chili Bowl @ 801 Mount Vernon Place Northwest, Washington, DC 20001", "Ben's Chili Bowl @ 1003 H Street Northeast, Washington, DC 20002", "Ben's Chili Bowl @ South Capitol Street Southeast, Washington, DC 20590"]
+      notes: ['tiktok shared no caption']
+PASS  pinned    expect=pin    https://www.youtube.com/shorts/kOWGnO-3_o0
+      caption: "Ben's Chili Bowl: DC's Iconic Half-Smoke or Overrated? #shorts\nBen's Chili Bowl is an iconic DC spot for a half-smoke, e"
+      location tag: ''  page text: 0 chars  read by: free
+      candidates: ["Ben's Chili Bowl"]
+      pinned: ["Ben's Chili Bowl"]  why asked: []
+      options: []
+      notes: []
+PASS  review    expect=any    https://www.youtube.com/shorts/updfQs9ZRN8
+      caption: 'Buy This Half Smoke Sausage In "DC" #shorts #DC\nBest half smoke sausage in DC. Try it when you come downtown. #shorts #D'
+      location tag: ''  page text: 0 chars  read by: free
+      candidates: []
+      pinned: []  why asked: ['No restaurant name found in the post']
+      options: []
+      notes: []
+PASS  review    expect=review https://www.instagram.com/p/BbuvUAFF4b5/
+      caption: ''
+      location tag: ''  page text: 0 chars  read by: free
+      candidates: []
+      pinned: []  why asked: ['Could not read this post. Attach a screenshot or video, read it from the post, or type the name']
+      options: []
+      notes: ['Instagram asked to sign in or said the post is not available']
+PASS  review    expect=review https://www.instagram.com/p/BcJMfH7BlFi/
+      caption: ''
+      location tag: ''  page text: 0 chars  read by: free
+      candidates: []
+      pinned: []  why asked: ['Could not read this post. Attach a screenshot or video, read it from the post, or type the name']
+      options: []
+      notes: ['Instagram asked to sign in or said the post is not available']
+PASS  review    expect=review https://www.facebook.com/rerendc
+      caption: ''
+      location tag: ''  page text: 0 chars  read by: free
+      candidates: []
+      pinned: []  why asked: ['Could not read this post. Attach a screenshot or video, read it from the post, or type the name']
+      options: []
+      notes: ['Facebook asked to sign in or said the post is not available']
+
+9/9 links behaved as expected; 2 places on the map
