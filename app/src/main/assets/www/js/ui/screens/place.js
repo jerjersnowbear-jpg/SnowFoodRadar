@@ -72,7 +72,9 @@ function html(ctx, p) {
     <button data-act="edit-place">${icon('edit')}Edit</button>
   </div>
   ${p.lat == null ? '<div class="branch-note">Address saved. Map lookup will retry automatically. Go opens the address in Maps.</div>' : ''}
-  ${p.branches && p.branches.length ? `<div class="branch-note">${icon('pin')}<span class="grow">One of ${p.branches.length + 1} locations with this name. Not the one from the video?</span><button class="btn small" data-act="change-branch">Change</button></div>` : ''}
+  ${p.match?.guess
+    ? `<div class="branch-note">${icon('pin')}<span class="grow">Best guess${p.match.sourceAddress ? ` for ${esc(p.match.sourceAddress)}` : ''}. Not the right place?</span>${p.branches && p.branches.length ? '<button class="btn small" data-act="change-branch">Change</button>' : '<button class="btn small" data-act="move-pin">Move pin</button>'}</div>`
+    : p.branches && p.branches.length ? `<div class="branch-note">${icon('pin')}<span class="grow">One of ${p.branches.length + 1} locations with this name. Not the one from the video?</span><button class="btn small" data-act="change-branch">Change</button></div>` : ''}
 
   <div class="section">
     <div class="section-h"><h3>Order this</h3><button class="btn small ghost" data-act="add-dish">${icon('plus')} Dish</button></div>
@@ -192,15 +194,17 @@ export const placeActions = {
   async 'change-branch'(ctx) {
     const p = cur(ctx); if (!p || !p.branches || !p.branches.length) return;
     const here = { name: p.name, address: p.address, lat: p.lat, lng: p.lng, osm: p.osm || '', city: p.city || '', region: p.region || '' };
-    const pick = await dialog(`<h2>Which ${esc(p.name)}?</h2>
-      <div class="muted small" style="margin-bottom:10px">The post did not say which location. Pick the one from the video.</div>
+    const guess = !!p.match?.guess;
+    const pick = await dialog(`<h2>${guess ? 'Which place is it?' : `Which ${esc(p.name)}?`}</h2>
+      <div class="muted small" style="margin-bottom:10px">${guess ? 'SnowFood Radar picked the closest match. Tap the right one.' : 'The post did not say which location. Pick the one from the video.'}</div>
       ${[here, ...p.branches].map((b, i) => `<button class="option" style="margin-top:8px" data-pick="${i}"><span style="font-size:20px">${i === 0 ? '✅' : '📍'}</span><div class="grow"><b class="ell" style="display:block">${esc(b.address || b.name)}</b><div class="small muted ell">${i === 0 ? 'On your map now' : 'Move the pin here'}</div></div></button>`).join('')}`,
     { actions: [{ label: 'Cancel', value: null, kind: 'ghost' }] });
     if (pick == null || +pick === 0) return;
     const b = p.branches[+pick - 1];
     if (!b) return;
-    const branches = [here, ...p.branches.filter((_, i) => i !== +pick - 1)];
-    ctx.store.updatePlace(p.id, { lat: b.lat, lng: b.lng, address: b.address, osm: b.osm, city: b.city || p.city, region: b.region || p.region, branches, match: { by: 'picked', why: 'you picked the branch' } });
+    // A same-name chain keeps its other branches; a best guess is settled once you pick.
+    const branches = guess ? [] : [here, ...p.branches.filter((_, i) => i !== +pick - 1)];
+    ctx.store.updatePlace(p.id, { lat: b.lat, lng: b.lng, address: b.address, osm: b.osm, city: b.city || p.city, region: b.region || p.region, branches, ...(guess && b.name ? { name: b.name } : {}), match: { by: 'picked', why: guess ? 'you picked the right place' : 'you picked the branch' } });
     ctx.native.haptic('success');
     toast('Moved to ' + (b.address || b.name));
     ctx.openPlace(p.id, { fly: true });

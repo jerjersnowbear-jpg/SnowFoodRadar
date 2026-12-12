@@ -13,6 +13,12 @@ Security and privacy
 - Spreadsheet export: cells that start like a formula are exported as plain text.
 - Removed the shared signing key and its built-in password from the repository; CI now fails instead of falling back to it, checks that the release APK is not debuggable, and labels the debug APK as test-only.
 
+Asks you to check less
+- New "Ask me less" setting, on by default: when the app isn't sure (two close matches, several far-apart places with the same name, a partial name match, or a place the map doesn't tag as food), it pins the most likely one instead of asking. Among near-ties, the one closest to the post's city or your rough area wins.
+- A partial address with no city (like "1213 U St NW") uses your rough area to choose; a unique address far away (a travel video) is still found. If the address can't be placed but the name can, it pins the best name match.
+- Every best guess says so on the spot's page ("Best guess. Not the right place?") with a one-tap Change to the runners-up, or Move pin.
+- It still asks when nothing returned looks like the restaurant, or when the video is a home recipe. Turn the setting off to be asked as before.
+
 Easy to read and tap (tested for older users)
 - Body text is 17px and nothing a person has to read is smaller than 14px (before, 76% of text was 12 to 13px).
 - Every button is at least 48px tall, Android's minimum touch size (before, most were 34 to 38px); map pins are 48px.

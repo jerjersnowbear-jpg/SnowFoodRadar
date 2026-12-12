@@ -58,6 +58,7 @@ function cleanMatch(m) {
   if (num(o.score) != null) out.score = Math.max(0, Math.min(1, num(o.score)));
   if (o.sourceAddress) out.sourceAddress = str(o.sourceAddress, 300);
   if (o.branchGuess === true) out.branchGuess = true;
+  if (o.guess === true) out.guess = true;
   return out;
 }
 

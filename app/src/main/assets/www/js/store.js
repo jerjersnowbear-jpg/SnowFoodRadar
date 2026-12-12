@@ -7,6 +7,7 @@ export const SCHEMA = 5;
 
 export const DEFAULT_SETTINGS = {
   autoPin: true,
+  askLess: true, // pin the most likely match instead of asking (see engine/match.js decideRelaxed)
   units: 'mi',
   mapStyle: 'night',
   placeSearch: 'photon',

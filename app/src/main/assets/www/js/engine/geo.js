@@ -76,16 +76,35 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
 
   // Geocode a street address (used when AI read an address but the restaurant
   // isn't in OpenStreetMap yet).
-  async function findAddress(address, ctx = {}) {
+  // loose ("Ask me less"): when the post gives no city, use the user's rough
+  // area (rounded to about 1 km by search()) to choose, and when the same
+  // number and street exist in several places, take the nearest one instead of
+  // giving up. The result is then marked guess: true.
+  async function findAddress(address, ctx = {}, { loose = false } = {}) {
     const city = ctx.cityRef;
+    const ref = city || (loose && ctx.userLoc && ctx.userLoc.lat != null ? ctx.userLoc : null);
     const q = city && !address.toLowerCase().includes(city.name.toLowerCase())
       ? [address, city.name, city.region].filter(Boolean).join(', ') : address;
-    // No current-location bias for an address from a travel video.
-    const res = await search(q, { lat: city?.lat, lng: city?.lng, limit: 10, zoom: 12 });
-    const matches = res.filter(p => addressMatches(address, p) &&
-      (!city || haversine(city, p) < 60000));
-    if (!matches.length || matches.some(p => haversine(matches[0], p) > 120)) return null;
-    return matches.find(p => p.isFood) || matches[0];
+    // Careful mode: no current-location bias for an address from a travel video.
+    const res = await search(q, { lat: ref?.lat, lng: ref?.lng, limit: 10, zoom: 12 });
+    // The city was assumed from where the user is, not given: label it a best guess.
+    let assumed = !city && !!ref;
+    let matches = res.filter(p => addressMatches(address, p) &&
+      (!ref || haversine(ref, p) < 60000));
+    if (!matches.length && assumed) {
+      // Nothing near the user: probably a travel video. Fall back to the careful rule (anywhere).
+      matches = res.filter(p => addressMatches(address, p));
+      assumed = false;
+    }
+    if (!matches.length) return null;
+    if (!matches.some(p => haversine(matches[0], p) > 120)) {
+      const one = matches.find(p => p.isFood) || matches[0];
+      return assumed ? { ...one, guess: true } : one;
+    }
+    if (!loose) return null;
+    const pick = ref ? matches.slice().sort((a, b) => haversine(ref, a) - haversine(ref, b))[0] : matches[0];
+    const here = matches.filter(p => haversine(pick, p) <= 120);
+    return { ...(here.find(p => p.isFood) || pick), guess: true };
   }
 
   // Free-form search for the review screen and road trips (towns, addresses, places).
