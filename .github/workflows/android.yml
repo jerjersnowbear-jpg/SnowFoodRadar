@@ -5,6 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: snowfood-android-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -144,5 +148,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
+          HEAD=$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)
+          if [ "$HEAD" != "$GITHUB_SHA" ]; then echo "Superseded by $HEAD; not publishing"; exit 0; fi
           TAG="v${VERSION}-build.${{ github.run_number }}"
           gh release create "$TAG" "SnowFoodRadar-${VERSION}.apk" --target "$GITHUB_SHA" --title "SnowFood Radar ${VERSION} (build ${{ github.run_number }})" --notes "Signed release candidate passed engine and Android emulator gates." --latest

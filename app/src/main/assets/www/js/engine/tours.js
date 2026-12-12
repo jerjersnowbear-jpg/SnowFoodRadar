@@ -86,3 +86,11 @@ export function evidenceAge(stop,now=Date.now()) {
 export function tourHoursUrl(stop) {
   return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(stop.name+', '+stop.address);
 }
+
+// Family sharing is explicit: send only the public tour itinerary, not private notes,
+// home position, AI keys or personal visit history.
+export function shareTourText(tour,stops=tour.stops) {
+  return [tour.title, 'SnowFood Radar food tour', ...stops.map(s=>
+    s.number+'. '+s.name+'\n'+s.address+'\nTry: '+s.dish+'\n'+tourDirections(s)),
+    'Check current operating hours before visiting.'].join('\n\n');
+}
