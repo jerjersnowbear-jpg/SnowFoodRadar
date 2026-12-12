@@ -1,8 +1,8 @@
 
 import { $, esc, icon, toast } from '../dom.js';
-import { filterTours, stopKey, tourDirections, safeEvidence, findTourPlace, saveTourStop, locateTourPlace } from '../../engine/tours.js';
+import { filterTours, stopKey, tourDirections, safeEvidence, findTourPlace, saveTourStop, locateTourPlace, cachedTourPoint, resolveTourPoint, planTour, tourRouteUrl, evidenceAge, tourHoursUrl } from '../../engine/tours.js';
 
-const model = { index:null, cache:new Map(), loading:false, error:'', query:'', state:'', limit:30, selected:null, detail:null, opening:false, retries:new Set() };
+const model = { index:null, cache:new Map(), loading:false, error:'', query:'', state:'', limit:30, selected:null, detail:null, opening:false, retries:new Set(), optimized:false, resolving:false, routeError:'' };
 const dataUrl = file => new URL('../../../data/tours/'+file, import.meta.url);
 async function read(file) {
   const r=await fetch(dataUrl(file));
@@ -41,10 +41,14 @@ function listScreen(ctx) {
 }
 function link(url,label) {return safeEvidence(url)?'<button class="btn small ghost" data-act="tour-source" data-url="'+esc(url)+'">'+esc(label)+'</button>':'';}
 function detailScreen(ctx,t) {
-  const n=count(ctx,t.id), next=t.stops.find(s=>!visited(ctx)[stopKey(t.id,s.number)]);
-  screen().innerHTML='<button class="btn small ghost" data-act="tour-back">‹ All tours</button><div class="tour-hero" style="margin-top:12px"><div class="kicker">'+esc(t.id)+'</div><h1>'+esc(t.title)+'</h1><div class="muted">'+n+' of '+t.stops.length+' visited</div>'+progress(n,t.stops.length)+(next?'<button class="btn primary block" data-act="tour-go" data-n="'+next.number+'">'+icon('nav')+' Navigate to next stop</button>':'<div class="small">All stops visited!</div>')+'</div><p class="small muted">Stops follow the supplied tour order, not a time-optimized driving route. Operating information is from the imported source, not a live hours check.</p>'+t.stops.map(s=>{
-    const done=!!visited(ctx)[stopKey(t.id,s.number)], p=findTourPlace(ctx.store.db.places,s);
-    return '<article class="tour-stop '+(done?'done':'')+'" id="tour-stop-'+s.number+'"><div class="row"><div class="tour-number">'+(done?'✓':s.number)+'</div><div class="grow"><h3>'+esc(s.name)+'</h3><div class="small muted selectable">'+esc(s.address)+'</div></div></div><div style="margin-top:10px"><span class="kicker">Try this</span><div>'+esc(s.dish)+'</div></div><div class="tour-actions"><button class="btn small primary" data-act="tour-go" data-n="'+s.number+'">'+icon('nav')+' Go</button><button class="btn small" data-act="'+(p?'tour-view':'tour-save')+'" data-n="'+s.number+'">'+(p?'Saved · View':icon('plus')+' Save')+'</button><button class="btn small '+(done?'ghost':'')+'" data-act="tour-visit" data-n="'+s.number+'" aria-pressed="'+done+'">'+(done?'✓ Visited':'Mark visited')+'</button></div><details class="tour-evidence"><summary>Source information</summary><div>'+esc(s.status)+' · Checked '+esc(s.checked)+'</div>'+(s.notes?'<div class="selectable">'+esc(s.notes)+'</div>':'')+'<div class="tour-actions">'+link(s.operating,'Operating evidence')+link(s.menu,'Menu evidence')+'</div></details></article>';
+  const n=count(ctx,t.id), remaining=t.stops.filter(s=>!visited(ctx)[stopKey(t.id,s.number)]);
+  const plan=planTour(remaining,s=>cachedTourPoint(ctx.store,s),ctx.state.loc);
+  const ordered=model.optimized?plan.stops:remaining;
+  const next=ordered[0];const mapped=t.stops.filter(s=>cachedTourPoint(ctx.store,s)).length;
+  const display=[...ordered,...t.stops.filter(s=>visited(ctx)[stopKey(t.id,s.number)])];
+  screen().innerHTML='<button class="btn small ghost" data-act="tour-back">‹ All tours</button><div class="tour-hero" style="margin-top:12px"><div class="kicker">'+esc(t.id)+'</div><h1>'+esc(t.title)+'</h1><div class="muted">'+n+' of '+t.stops.length+' visited</div>'+progress(n,t.stops.length)+(next?'<button class="btn primary block" data-act="tour-go" data-n="'+next.number+'">'+icon('nav')+' Navigate to next stop</button>':'<div class="small">All stops visited!</div>')+'</div><div class="card"><h3>Plan your drive</h3><p class="small muted">'+mapped+' of '+t.stops.length+' stops have cached coordinates. '+(model.optimized?'Nearest-stop order uses straight-line distance; unmapped stops follow the original order.':'Original tour order.')+'</p><div class="tour-actions"><button class="btn small" data-act="tour-optimize">'+(model.optimized?'Original order':'Closest stops first')+'</button><button class="btn small" data-act="tour-locate-next" '+(model.resolving||mapped===t.stops.length?'disabled':'')+'>'+(model.resolving?'Finding locations…':'Locate up to 5 stops')+'</button><button class="btn small primary" data-act="tour-drive" '+(!next?'disabled':'')+'>Drive next 4</button></div>'+(model.routeError?'<p class="small muted">'+esc(model.routeError)+'</p>':'')+'</div><p class="small muted">Source information is dated; check hours before leaving.</p>'+display.map(s=>{
+    const done=!!visited(ctx)[stopKey(t.id,s.number)], p=findTourPlace(ctx.store.db.places,s), point=cachedTourPoint(ctx.store,s), age=evidenceAge(s);
+    return '<article class="tour-stop '+(done?'done':'')+'" id="tour-stop-'+s.number+'"><div class="row"><div class="tour-number">'+(done?'✓':s.number)+'</div><div class="grow"><h3>'+esc(s.name)+'</h3><div class="small muted selectable">'+esc(s.address)+'</div></div></div><div style="margin-top:10px"><span class="kicker">Try this</span><div>'+esc(s.dish)+'</div><div class="tiny muted">'+(point?'Coordinates cached · ':'Address available · ')+esc(age.label)+'</div></div><div class="tour-actions"><button class="btn small primary" data-act="tour-go" data-n="'+s.number+'">'+icon('nav')+' Go</button><button class="btn small" data-act="'+(p?'tour-view':'tour-save')+'" data-n="'+s.number+'">'+(p?'Saved · View':icon('plus')+' Save')+'</button><button class="btn small '+(done?'ghost':'')+'" data-act="tour-visit" data-n="'+s.number+'" aria-pressed="'+done+'">'+(done?'✓ Visited':'Mark visited')+'</button></div><details class="tour-evidence"><summary>Source information</summary><div>'+esc(s.status)+' · Checked '+esc(s.checked)+'</div>'+(s.notes?'<div class="selectable">'+esc(s.notes)+'</div>':'')+'<div class="tour-actions">'+link(s.operating,'Operating evidence')+link(s.menu,'Menu evidence')+'<button class="btn small ghost" data-act="tour-hours" data-n="'+s.number+'">Check current hours</button></div></details></article>';
   }).join('');
 }
 export function renderTours(ctx) {
@@ -66,7 +70,7 @@ export const tourActions = {
   'tour-back'(ctx){closeTourDetail(ctx);},
   async 'tour-open'(ctx,el) {
     const meta=model.index.find(t=>t.id===el.dataset.id);if(!meta)return;
-    model.selected=meta.id;model.detail=null;model.error='';model.opening=true;redraw(ctx);screen().scrollTop=0;
+    model.selected=meta.id;model.detail=null;model.error='';model.opening=true;model.optimized=false;model.routeError='';redraw(ctx);screen().scrollTop=0;
     try {
       if(!model.cache.has(meta.file))model.cache.set(meta.file,await read(meta.file));
       if(model.selected!==meta.id)return;
@@ -79,11 +83,23 @@ export const tourActions = {
     finally{if(model.selected===meta.id){model.opening=false;redraw(ctx);}}
   },
   'tour-go'(ctx,el){const s=getStop(el);if(s)ctx.native.openExternal(tourDirections(s));},
+  'tour-hours'(ctx,el){const s=getStop(el);if(s)ctx.native.openExternal(tourHoursUrl(s));},
+  'tour-optimize'(ctx){model.optimized=!model.optimized;redraw(ctx);},
+  'tour-drive'(ctx){const t=model.detail;if(!t)return;const left=t.stops.filter(s=>!visited(ctx)[stopKey(t.id,s.number)]);const ordered=model.optimized?planTour(left,s=>cachedTourPoint(ctx.store,s),ctx.state.loc).stops:left;const url=tourRouteUrl(ordered);if(url)ctx.native.openExternal(url);},
+  async 'tour-locate-next'(ctx){
+    const t=model.detail;if(!t||model.resolving)return;
+    const remaining=t.stops.filter(s=>!cachedTourPoint(ctx.store,s));
+    const batch=remaining.filter(s=>!model.retries.has('tour:'+stopKey(t.id,s.number))).slice(0,5);
+    if(!batch.length){model.routeError='No more untried stops in this session. Try again after reopening the app.';redraw(ctx);return;}
+    model.resolving=true;model.routeError='';redraw(ctx);let found=0;
+    try{for(const s of batch){model.retries.add('tour:'+stopKey(t.id,s.number));try{if(await resolveTourPoint(ctx.store,ctx.geo,s))found++;}catch{break;}}}
+    finally{model.resolving=false;if(model.selected===t.id){model.routeError=found+' of '+batch.length+' coordinates found. Unmatched stops retain their original addresses.';redraw(ctx);}}
+  },
   'tour-source'(ctx,el){const u=safeEvidence(el.dataset.url);if(u)ctx.native.openExternal(u);},
   async 'tour-save'(ctx,el){
     const s=getStop(el), t=model.detail;if(!s||!t)return;
     const p=saveTourStop(ctx.store,t,s);ctx.store.flush();toast('Saved '+p.name);redraw(ctx);
-    await locateTourPlace(ctx.store,ctx.geo,p);
+    const point=cachedTourPoint(ctx.store,s);if(point && p.lat==null){ctx.store.updatePlace(p.id,{...point,match:{by:'address',why:'cached tour street address',sourceAddress:s.address}});ctx.store.flush();}else await locateTourPlace(ctx.store,ctx.geo,p);
   },
   'tour-view'(ctx,el){const s=getStop(el);const p=s&&findTourPlace(ctx.store.db.places,s);if(p)ctx.openPlace(p.id);},
   'tour-visit'(ctx,el){

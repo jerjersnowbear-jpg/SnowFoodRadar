@@ -40,3 +40,49 @@ export async function locateTourPlace(store, geo, place) {
   } catch { /* address remains saved even offline */ }
   return store.place(place.id);
 }
+
+// Cache only real, strictly matched coordinates. Never substitute city or ZIP centroids.
+export function cachedTourPoint(store, stop) {
+  const saved=findTourPlace(store.db.places,stop);
+  if (validPoint(saved)) return {lat:saved.lat,lng:saved.lng};
+  const point=(store.settings.tourPoints||{})[locationKey(stop.name,stop.address)];
+  return validPoint(point)?point:null;
+}
+export function validPoint(p) {return !!p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180;}
+export async function resolveTourPoint(store,geo,stop) {
+  const hit=cachedTourPoint(store,stop);if(hit)return hit;
+  const p=await geo.findAddress(stop.address,{},{loose:false});
+  if(!validPoint(p)||p.guess)return null;
+  const point={lat:p.lat,lng:p.lng};
+  store.setSetting('tourPoints',{...(store.settings.tourPoints||{}),[locationKey(stop.name,stop.address)]:point});
+  store.flush();return point;
+}
+function meters(a,b) {
+  const rad=x=>x*Math.PI/180, x=Math.sin(rad(b.lat-a.lat)/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(rad(b.lng-a.lng)/2)**2;
+  return 12742000*Math.asin(Math.sqrt(Math.min(1,x)));
+}
+export function planTour(stops,pointFor,start=null) {
+  const known=[],unknown=[];
+  for(const s of stops){const p=pointFor(s);(validPoint(p)?known:unknown).push({stop:s,point:p});}
+  const ordered=[];let at=validPoint(start)?start:known[0]?.point;
+  while(known.length){let i=0;for(let j=1;j<known.length;j++)if(meters(at,known[j].point)<meters(at,known[i].point))i=j;
+    const item=known.splice(i,1)[0];ordered.push(item.stop);at=item.point;}
+  return {stops:[...ordered,...unknown.map(x=>x.stop)],mapped:ordered.length,unmapped:unknown.length};
+}
+export function tourRouteUrl(stops) {
+  const subset=stops.slice(0,4);if(!subset.length)return '';
+  const address=s=>s.name+', '+s.address;
+  const params=new URLSearchParams({api:'1',destination:address(subset[subset.length-1]),travelmode:'driving'});
+  if(subset.length>1)params.set('waypoints',subset.slice(0,-1).map(address).join('|'));
+  return 'https://www.google.com/maps/dir/?'+params;
+}
+export function evidenceAge(stop,now=Date.now()) {
+  const stamp=String(stop.checked||'').match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+  const t=stamp?Date.parse(stamp+'T00:00:00Z'):NaN;
+  if(!Number.isFinite(t)||t>now)return {days:null,label:'Source date unknown',stale:true};
+  const days=Math.floor((now-t)/86400000);
+  return {days,label:days>30?'Source older than 30 days':'Source checked '+days+' days ago',stale:days>30};
+}
+export function tourHoursUrl(stop) {
+  return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(stop.name+', '+stop.address);
+}
