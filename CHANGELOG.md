@@ -2,7 +2,7 @@
 
 - Pin the established private APK signing certificate in CI.
 - Increase Android version codes and derive subsequent CI codes from the run number.
-- Require actual signed in-place installation over published 1.0.0 and 1.2.0 APKs before releasing.
+- Require actual signed in-place installation directly over published 0.5.3 build 15, plus the 1.0.0 to 1.2.0 upgrade chain, before releasing.
 
 ## 1.2.0
 

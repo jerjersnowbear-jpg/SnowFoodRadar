@@ -150,6 +150,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p baseline
+          gh release download v0.5.3-build.15 --repo "$GITHUB_REPOSITORY" --pattern 'SnowFoodRadar-0.5.3.apk' --dir baseline
+          echo 'fb69e2fcf1037b04cb56cde86f167827d262697e9244ed137c63ca9a35ae02ef  baseline/SnowFoodRadar-0.5.3.apk' | sha256sum -c -
           gh release download v1.0.0-build.25 --repo "$GITHUB_REPOSITORY" --pattern 'SnowFoodRadar-1.0.0.apk' --dir baseline
           gh release download v1.2.0-build.33 --repo "$GITHUB_REPOSITORY" --pattern 'SnowFoodRadar-1.2.0.apk' --dir baseline
           echo '3e9beb48f8dbdf5ba21a6d1fdc3a490a6c426dcdbaf1b6b7b9db862b79d8523c  baseline/SnowFoodRadar-1.0.0.apk' | sha256sum -c -
