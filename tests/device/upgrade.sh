@@ -1,40 +1,44 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 PKG=com.snowmastered.foodradar
 CANDIDATE="$1"
 mkdir -p upgrade-results
 exec > >(tee upgrade-results/upgrade.txt) 2>&1
+trap 'echo "FAIL: upgrade test line $LINENO: $BASH_COMMAND"' ERR
+
 adb wait-for-device
+snapshot() {
+  local label="$1"
+  adb shell dumpsys package "$PKG" > "upgrade-results/$label.package.txt"
+  adb shell cmd package list packages -U --user 0 "$PKG" > "upgrade-results/$label.uid.txt"
+  python3 tests/device/upgrade_identity.py capture "upgrade-results/$label.package.txt" "upgrade-results/$label.uid.txt" "$PKG" > "upgrade-results/$label.json"
+  cat "upgrade-results/$label.json"
+}
+launch() {
+  adb shell am start -W -n "$PKG/.MainActivity"
+  sleep 5
+  adb shell pidof "$PKG"
+}
+echo "Testing direct update from 0.5.3 build 15"
 adb install -g baseline/SnowFoodRadar-0.5.3.apk
-adb shell am start -W -n "$PKG/.MainActivity"
-sleep 5
-snapshot() { adb shell dumpsys package "$PKG" | tr -d '\r'; }
-first=$(snapshot | grep -m1 'firstInstallTime=' | xargs)
-uid=$(snapshot | grep -m1 'userId=' | xargs)
-test -n "$first"
-test -n "$uid"
-echo "Original: $first $uid"
+launch
+snapshot legacy-before
 adb install -r "$CANDIDATE"
-after=$(snapshot)
-echo "$after" | grep -E 'versionCode=|versionName=|firstInstallTime=|userId='
-test "$(echo "$after" | grep -m1 'firstInstallTime=' | xargs)" = "$first"
-test "$(echo "$after" | grep -m1 'userId=' | xargs)" = "$uid"
-code=$(echo "$after" | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -1)
-test "$code" -ge 1000
-adb shell am start -W -n "$PKG/.MainActivity"
-sleep 5
-adb shell pidof "$PKG"
-echo "PASS: signed 0.5.3 build 15 -> candidate installed in place; original install time and UID retained."
-# Separately test the modern upgrade chain on this disposable emulator only.
+snapshot legacy-after
+python3 tests/device/upgrade_identity.py compare upgrade-results/legacy-before.json upgrade-results/legacy-after.json 1000
+launch
+echo "PASS: signed 0.5.3 build 15 -> candidate installed in place; original installation identity retained."
+
+# Clean the disposable test emulator ONLY to test a separate upgrade chain.
 adb uninstall "$PKG"
 adb install -g baseline/SnowFoodRadar-1.0.0.apk
-adb shell am start -W -n "$PKG/.MainActivity"
-sleep 5
-first=$(snapshot | grep -m1 'firstInstallTime=' | xargs)
-uid=$(snapshot | grep -m1 'userId=' | xargs)
+launch
+snapshot modern-before
 adb install -r baseline/SnowFoodRadar-1.2.0.apk
+snapshot modern-intermediate
+python3 tests/device/upgrade_identity.py compare upgrade-results/modern-before.json upgrade-results/modern-intermediate.json 12
 adb install -r "$CANDIDATE"
-after=$(snapshot)
-test "$(echo "$after" | grep -m1 'firstInstallTime=' | xargs)" = "$first"
-test "$(echo "$after" | grep -m1 'userId=' | xargs)" = "$uid"
+snapshot modern-after
+python3 tests/device/upgrade_identity.py compare upgrade-results/modern-before.json upgrade-results/modern-after.json 1000
+launch
 echo "PASS: signed 1.0.0 -> 1.2.0 -> candidate installed in place."

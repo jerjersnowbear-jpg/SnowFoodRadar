@@ -145,6 +145,8 @@ jobs:
         with:
           name: SnowFoodRadar-${{ needs.build.outputs.version }}
           path: candidate
+      - name: Validate upgrade test parser
+        run: python3 tests/device/test_upgrade_identity.py && bash -n tests/device/upgrade.sh
       - name: Download published signed baselines
         env:
           GH_TOKEN: ${{ github.token }}
