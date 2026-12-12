@@ -1,6 +1,7 @@
 // Backups and exports: JSON (full restore), KML (Google My Maps / Google Earth), CSV (spreadsheets).
 
 import { placeCuisineLabel } from '../store.js';
+import { cleanCustomTours } from '../engine/custom-tours.js';
 import { cuisineById } from '../data/food.js';
 import { PLATFORMS } from '../engine/links.js';
 
@@ -202,7 +203,8 @@ export function sanitizeBackup(j) {
   const lists = uniqueById((Array.isArray(j.lists) ? j.lists : []).slice(0, 200).map(cleanList));
   const tourVisited = cleanTourVisited(obj(j.settings).tourVisited);
   const tourFavorites=Object.fromEntries(Object.entries(obj(obj(j.settings).tourFavorites)).filter(([k,v])=>TOUR_ID_RE.test(k)&&v===true).slice(0,200));
-  return { places, sources, lists, tourVisited, tourFavorites };
+  const customTours=cleanCustomTours(obj(j.settings).customTours);
+  return { places, sources, lists, tourVisited, tourFavorites, customTours };
 }
 
 export function kml(db) {

@@ -46,7 +46,7 @@ export function buildDiscovery(tours) {
 export function discover(catalog,opts={}) {
  const {query='',state='',region='',category='',mode='tours',sort='default',radius=50,origin=null,pointFor=()=>null,visited={},favorites={},audit={},unvisited=false,reviewed=false}=opts;
  const terms=normalize(query).split(' ').filter(Boolean), rows=[],venues=new Map();
- const geoMode=mode==='nearby', showStops=mode==='stops'||geoMode;
+ const geoMode=mode==='nearby', showStops=mode==='stops'||geoMode||opts.includeStops;
  for(const t of catalog){
   if(category&&!t.categories.includes(category))continue;
   if(mode==='favorites'&&!favorites[t.id])continue;

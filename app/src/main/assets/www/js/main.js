@@ -29,6 +29,7 @@ const state = {
   loc: null,
   heat: false,
   nearby: { radius: 10, mode: 'around', route: null, corridor: 10, lastPick: [] },
+  tourMap:null,
   openPlaceId: null,
   openReview: null,
   picking: null,
@@ -40,7 +41,7 @@ const ingest = createIngest({ store, geo, ai, native, userLoc: () => state.loc, 
 
 const ctx = {
   store, geo, ai, ingest, native, state, mapView: null,
-  go, render, refreshMap, visiblePlaces, getLoc, pickOnMap,
+  go, render, refreshMap, visiblePlaces, getLoc, pickOnMap, showTourMap,
   openPlace: (id, opts) => openPlace(ctx, id, opts),
   openReview: (sid, i) => openReview(ctx, sid, i),
   hype: (p) => hype(p, store.db.sources),
@@ -53,13 +54,14 @@ const actions = { ...inboxActions, ...nearbyActions, ...youActions, ...placeActi
 // ---------- tabs ----------
 
 function go(tab, { keepSheet = false } = {}) {
+  if(tab!=='map')state.tourMap=null;
   state.tab = tab;
   if (!keepSheet) closeSheet();
   $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   $$('.view').forEach((v) => v.classList.toggle('on', v.id === 'view-' + tab));
   $('#pulse').classList.toggle('top', tab !== 'map');
   renderTab();
-  if (tab === 'map') setTimeout(() => ctx.mapView?.resize(), 30);
+  if (tab === 'map') setTimeout(() => ctx.mapView?.resize(), 30); else refreshMap();
 }
 
 function renderTab() {
@@ -90,7 +92,9 @@ function renderBadge() {
 
 // ---------- map ----------
 
+function showTourMap(pins,unmapped,onSelect){state.tourMap={pins,unmapped,onSelect};go('map');refreshMap();setTimeout(()=>{if(state.tourMap)ctx.mapView?.fit(pins);},100);}
 function visiblePlaces() {
+  if(state.tourMap)return state.tourMap.pins;
   const f = state.filter;
   const q = normName(state.query);
   return store.db.places.filter((p) => {
@@ -119,6 +123,7 @@ function refreshMap() {
 }
 
 function renderMapOverlay() {
+  if(state.tourMap){$('#map-chips').innerHTML='<button class="chip on" data-act="tour-map-back">‹ Back to tours</button><span class="chip">'+state.tourMap.pins.length+' mapped · '+state.tourMap.unmapped+' without pins</span>';$('#map-empty').classList.add('hidden');$('#view-map').classList.remove('empty');return;}
   const db = store.db;
   const f = state.filter;
   const cuisines = [...new Set(db.places.map((p) => p.cuisine).filter(Boolean))].map(cuisineById).filter(Boolean);
@@ -155,7 +160,7 @@ function initMap() {
   ctx.mapView = createMapView({
     container,
     initial: { mode: store.settings.mapStyle, center: null },
-    onSelect: (id) => { if (id) ctx.openPlace(id, { fly: false }); else if (state.openPlaceId) closeSheet(); },
+    onSelect: (id) => { if(state.tourMap){const pin=state.tourMap.pins.find(p=>p.id===id);if(pin)state.tourMap.onSelect(pin);return;} if (id) ctx.openPlace(id, { fly: false }); else if (state.openPlaceId) closeSheet(); },
     onOffline: (msg, transient) => {
       const b = $('#map-banner');
       if (transient && !b.classList.contains('hidden')) return;
@@ -308,6 +313,7 @@ document.addEventListener('click', async (ev) => {
   if (el.closest('#pulse')) $('#pulse').classList.remove('show');
   const act = el.dataset.act;
   switch (act) {
+    case 'tour-map-back': go('tours'); refreshMap(); return;
     case 'filter-status': state.filter = { status: el.dataset.v, cuisine: null, list: null }; refreshMap(); fitVisible(); return;
     case 'filter-cuisine': state.filter = { ...state.filter, cuisine: state.filter.cuisine === el.dataset.v ? null : el.dataset.v, list: null }; refreshMap(); fitVisible(); return;
     case 'filter-list': state.filter = { ...state.filter, list: state.filter.list === el.dataset.v ? null : el.dataset.v, cuisine: null }; refreshMap(); fitVisible(); return;
@@ -374,6 +380,7 @@ window.SnowApp = {
     if (closeSheet()) return true;
     if (!$('#search-results').classList.contains('hidden')) { $('#search-results').classList.add('hidden'); return true; }
     if (state.query) { $('#search').value = ''; renderSearch(); return true; }
+    if(state.tourMap){go('tours');refreshMap();return true;}
     if (state.tab === 'tours' && closeTourDetail(ctx)) return true;
     if (state.tab !== 'map') { go('map'); return true; }
     return false;
