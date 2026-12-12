@@ -8,8 +8,9 @@ android {
         applicationId 'com.snowmastered.foodradar'
         minSdk 26
         targetSdk 36
-        versionCode 12
-        versionName '1.2.0'
+        // Use a monotonically increasing CI run number for every distributed build.
+        versionCode (1000 + (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger())
+        versionName '1.2.1'
     }
 
     // Release builds are signed only with your private key, which CI decodes from

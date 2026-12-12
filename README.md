@@ -1,4 +1,4 @@
-# SnowFood Radar 1.2.0
+# SnowFood Radar 1.2.1
 
 Share a food video from TikTok, Instagram, Facebook or YouTube to SnowFood Radar. It reads the post, works out which restaurant it is, and pins it on your own food map, with the dishes worth ordering.
 
@@ -6,7 +6,7 @@ Share a food video from TikTok, Instagram, Facebook or YouTube to SnowFood Radar
 
 1. Open the latest release on your phone: **github.com/jerjersnowbear-jpg/SnowFoodRadar/releases/latest**
 2. Download the APK attached to the latest release and open it. If Android asks, allow installs from your browser or Files app.
-3. Every build is signed with the same key, so future builds install over this one and keep your map.
+3. GitHub releases use the pinned private signing certificate and increasing CI version codes. Publication requires a signed in-place upgrade test. If your current app came from Google Play with a different app-signing key, use Google Play to update it. Back up your map before any migration; never uninstall just to test an APK.
 
 Android 8.0 or newer. No account, no ads, no paid API.
 

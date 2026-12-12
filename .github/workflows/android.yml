@@ -67,7 +67,9 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           cp app/build/outputs/apk/release/app-release.apk "SnowFoodRadar-${VERSION}.apk"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "SnowFoodRadar-${VERSION}.apk"
+          CERT_REPORT=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "SnowFoodRadar-${VERSION}.apk")
+          echo "$CERT_REPORT"
+          echo "$CERT_REPORT" | grep -Fq "Signer #1 certificate SHA-256 digest: 6fefc6aa8b578da6c47c92a40ab250688537437517e691183720dc23715022d2" || { echo "::error::Signing certificate changed; this APK cannot update existing private-key releases"; exit 1; }
           # The APK people install must never be debuggable.
           if "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "SnowFoodRadar-${VERSION}.apk" | grep -q "application-debuggable"; then
             echo "::error::Release APK is debuggable"; exit 1
@@ -133,9 +135,49 @@ jobs:
           git -c user.name="SnowFood CI" -c user.email="ci@users.noreply.github.com" commit -q -m "Emulator results for ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" device-results
 
+  upgrade-test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: SnowFoodRadar-${{ needs.build.outputs.version }}
+          path: candidate
+      - name: Download published signed baselines
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p baseline
+          gh release download v1.0.0-build.25 --repo "$GITHUB_REPOSITORY" --pattern 'SnowFoodRadar-1.0.0.apk' --dir baseline
+          gh release download v1.2.0-build.33 --repo "$GITHUB_REPOSITORY" --pattern 'SnowFoodRadar-1.2.0.apk' --dir baseline
+          echo '3e9beb48f8dbdf5ba21a6d1fdc3a490a6c426dcdbaf1b6b7b9db862b79d8523c  baseline/SnowFoodRadar-1.0.0.apk' | sha256sum -c -
+          echo 'a89e4edc958cfa74a924a956245c0665fdb7aacff8a9df6ed4aa3441b2b08a99  baseline/SnowFoodRadar-1.2.0.apk' | sha256sum -c -
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install signed upgrade without uninstalling
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tests/device/upgrade.sh candidate/SnowFoodRadar-${{ needs.build.outputs.version }}.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: signed-upgrade-results
+          path: upgrade-results/
+
   publish:
     # Never promote a candidate that failed its emulator checks.
-    needs: [build, device-test]
+    needs: [build, device-test, upgrade-test]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:

@@ -1,3 +1,9 @@
+## 1.2.1
+
+- Pin the established private APK signing certificate in CI.
+- Increase Android version codes and derive subsequent CI codes from the run number.
+- Require actual signed in-place installation over published 1.0.0 and 1.2.0 APKs before releasing.
+
 ## 1.2.0
 
 - Import 32 independent tour-stop assessments; label the remaining entries as not independently rechecked. Preserve original evidence and new findings separately.
