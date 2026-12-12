@@ -39,7 +39,7 @@ final class Alerts {
     static int register(Context c, JSONArray places, int radiusM) {
         clear(c);
         SharedPreferences.Editor e = prefs(c).edit();
-        e.putString("places", places.toString()).putInt("radius", radiusM);
+        e.putString("places", places.toString()).putInt("radius", Math.max(100,Math.min(radiusM,16000))).apply();
         if (places.length() == 0 || !canUse(c)) { e.putInt("count", 0).apply(); return 0; }
         LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
         int n = 0;
@@ -51,7 +51,8 @@ final class Alerts {
             try {
                 lm.addProximityAlert(lat, lng, Math.max(100, Math.min(radiusM, 16000)), -1, pending(c, n, p));
                 n++;
-            } catch (SecurityException se) {
+            } catch (RuntimeException se) {
+                android.util.Log.w("FoodRadar","Passive geofence registration stopped",se);
                 break;
             }
         }

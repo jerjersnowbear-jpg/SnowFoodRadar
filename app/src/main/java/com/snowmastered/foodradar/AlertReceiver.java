@@ -25,7 +25,14 @@ public class AlertReceiver extends BroadcastReceiver {
         if (!intent.getBooleanExtra(LocationManager.KEY_PROXIMITY_ENTERING, false)) return;
         String id = intent.getStringExtra(EXTRA_PLACE);
         if (id == null) return;
-        post(c,id,intent.getStringExtra("name"),intent.getStringExtra("emoji"),intent.getStringExtra("dish"),intent.getIntExtra("videos",0),-1);
+        // Ignore delayed broadcasts from geofences which have since been removed.
+        try {
+            org.json.JSONArray points=new org.json.JSONArray(Alerts.prefs(c).getString("places","[]"));
+            for(int i=0;i<points.length();i++){
+                org.json.JSONObject p=points.optJSONObject(i);
+                if(p!=null&&id.equals(p.optString("id"))){post(c,id,p.optString("name"),p.optString("emoji"),p.optString("dish"),p.optInt("videos",0),-1);break;}
+            }
+        } catch(Exception e){android.util.Log.w("FoodRadar","Invalid saved alert list",e);}
     }
     static synchronized boolean post(Context c,String id,String name,String emoji,String dish,int videos,float distance) {
         long now=System.currentTimeMillis();
