@@ -1,11 +1,11 @@
-# SnowFood Radar 0.5.2
+# SnowFood Radar 1.2.0
 
 Share a food video from TikTok, Instagram, Facebook or YouTube to SnowFood Radar. It reads the post, works out which restaurant it is, and pins it on your own food map, with the dishes worth ordering.
 
 ## Install on your phone
 
 1. Open the latest release on your phone: **github.com/jerjersnowbear-jpg/SnowFoodRadar/releases/latest**
-2. Download `SnowFoodRadar-0.5.2.apk` and open it. If Android asks, allow installs from your browser or Files app.
+2. Download the APK attached to the latest release and open it. If Android asks, allow installs from your browser or Files app.
 3. Every build is signed with the same key, so future builds install over this one and keep your map.
 
 Android 8.0 or newer. No account, no ads, no paid API.
@@ -42,7 +42,8 @@ Add a free Google Gemini key (aistudio.google.com → Get API key) in **You → 
 
 ## Honest limits
 - Instagram and Facebook can still hide some posts even from the browser view. The review screen's Read it from the post, hint box, Google Maps fix and drop-a-pin cover those. (An optional in-app Instagram/Facebook sign-in exists but is switched off by default; see `js/config.js`.)
-- **Ask me less** (Settings, on by default): when unsure, it pins the most likely place and marks it "Best guess" with a one-tap Change, instead of asking. Turn it off to be asked.
+- **Restaurant matching** (Settings): Best Guess is the default; Balanced asks about ambiguous branches; Verify All requires approval for automatically detected restaurants.
+- **Food tours**: 200 tours and 6,000 entries. Independent operating review is a work in progress; dated findings and original evidence are displayed separately. No guarantee of current opening hours.
 - Home recipe and "copycat" videos are never pinned automatically; they wait in the Videos tab in case you want the real restaurant anyway.
 - OpenStreetMap does not list every restaurant, especially brand-new ones. The Google Maps fix covers those.
 - Nearby pings use Android's own proximity alerts for your 40 closest want-to-go spots. Android checks location occasionally to save battery, so a ping can lag. Choose "Allow all the time" for location if you want pings with the app closed.
