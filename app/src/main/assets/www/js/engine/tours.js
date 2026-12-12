@@ -44,7 +44,7 @@ export async function locateTourPlace(store, geo, place) {
 // Cache only real, strictly matched coordinates. Never substitute city or ZIP centroids.
 export function cachedTourPoint(store, stop) {
   const saved=findTourPlace(store.db.places,stop);
-  if (validPoint(saved)) return {lat:saved.lat,lng:saved.lng};
+  if (validPoint(saved) && !saved.match?.guess && !saved.match?.branchGuess && locationKey(saved.name,saved.address)===locationKey(stop.name,stop.address)) return {lat:saved.lat,lng:saved.lng};
   const point=(store.settings.tourPoints||{})[locationKey(stop.name,stop.address)];
   return validPoint(point)?point:null;
 }

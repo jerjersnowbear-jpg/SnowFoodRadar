@@ -369,7 +369,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       }
       const name = want.name || 'Restaurant at ' + want.address;
       const address = want.address;
-      if (mode === 'verify' || (mode === 'balanced' && store.settings.matchMode === 'balanced' && !hasFullAddress(address))) {
+      if (mode === 'verify' || (mode === 'balanced' && !hasFullAddress(address))) {
         const options = scored.filter(o=>o.place.isFood || o.sim>=0.8).slice(0,5).map(slimOption);
         options.push({name,address,lat:null,lng:null,kind:'address',isFood:true,score:0.5,reasons:['Save this supplied address without a map pin']});
         return {review:{want:stripRefs(want),options,why:mode==='verify'?'Verify every match is on':'Street address needs a city or state to be certain'}};
@@ -383,7 +383,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const scored = await geo.findRestaurant(want, ctx);
     const d = loose ? decideRelaxed(scored, near) : decide(scored);
     if (ctx.recipe) d.why = 'This looks like a home recipe, not a visit. Pin it anyway?';
-    if (auto && (store.settings.matchMode ? allowAutomatic(mode,d) : d.auto)) {
+    if (auto && allowAutomatic(mode,d)) {
       if (d.branchGuess && !d.guess) {
         const found = [d.best, ...d.branches].map((b) => findSamePlace(store.db.places, b.place)).filter(Boolean);
         const known = found.find((x) => !(x.match && x.match.branchGuess)) || found[0];

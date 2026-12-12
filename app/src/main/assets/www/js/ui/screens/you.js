@@ -127,7 +127,7 @@ async function saveExport(ctx, name, mime, text) {
 const stamp = () => new Date().toISOString().slice(0, 10);
 
 export const youActions = {
-  'clear-search-cache'(ctx){ctx.store.setSetting('placeSearchCache',{});ctx.store.flush();renderYou(ctx);toast('Saved search cache cleared');},
+  'clear-search-cache'(ctx){ctx.geo.clearCache();ctx.store.setSetting('placeSearchCache',{});ctx.store.flush();renderYou(ctx);toast('Saved search cache cleared');},
   'match-mode'(ctx,el) { const v=el.dataset.v; if(!MATCH_MODES.includes(v))return; ctx.store.setSetting('matchMode',v); ctx.store.setSetting('autoPin',v!=='verify');ctx.store.setSetting('askLess',v==='best');ctx.store.flush();renderYou(ctx);toast('Matching preference saved'); },
   'show-list'(ctx, el) { ctx.state.filter = { status: 'all', cuisine: null, list: el.dataset.v }; ctx.go('map'); ctx.refreshMap(); setTimeout(() => ctx.mapView?.fit(ctx.visiblePlaces()), 200); },
   async 'new-list-you'(ctx) {

@@ -53,7 +53,7 @@ test('a clear match is unchanged (no "best guess" label)', () => {
 const addrFeat = (lat, lng, city, state) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] },
   properties: { name: '1213', housenumber: '1213', street: 'U Street Northwest', osm_type: 'N', osm_id: Math.round(Math.abs(lat * 1e5)), osm_key: 'place', osm_value: 'house', city, state, countrycode: 'US' } });
 
-function setup({ askLess, userLoc, only = null }) {
+function setup({ askLess, userLoc, only = null, mode = null }) {
   let saved = '';
   const http = async (req) => {
     if (req.url.startsWith('https://photon.test/api/')) {
@@ -70,6 +70,7 @@ function setup({ askLess, userLoc, only = null }) {
   store.load();
   store.setSetting('photonUrl', 'https://photon.test');
   store.setSetting('askLess', askLess);
+  if(mode) store.setSetting('matchMode',mode);
   const geo = createGeo({ http, settings: () => store.settings, spacingMs: 0 });
   const ai = createAi({ http, native, settings: () => store.settings, getKey: () => '' });
   const ingest = createIngest({ store, geo, ai, native, userLoc: () => userLoc, hasAiKey: () => false });
@@ -88,13 +89,25 @@ test('typing "1213 U St NW" pins the one near you without asking', async () => {
   assert.equal(p.match.guess, true, 'marked as a best guess');
 });
 
-test('careful mode keeps the old behavior: the ambiguous address waits for a map lookup', async () => {
+test('balanced mode asks about an ambiguous partial address', async () => {
   const { store, ingest, idle } = setup({ askLess: false, userLoc: DC });
   await ingest.handleShare({ text: '1213 U St NW' });
   await idle();
-  const p = store.db.places[0];
-  assert.equal(p.lat, null);
-  assert.equal(p.match.by, 'address-pending');
+  assert.equal(store.db.places.length,0);
+  assert.equal(store.db.sources[0].status,'review');
+  assert.ok(store.db.sources[0].review[0].options.some(o=>o.address&&o.lat===null));
+});
+test('verify mode holds even an exact geocoded address until the user approves', async()=>{
+  const {store,ingest,idle}=setup({askLess:true,userLoc:DC,only:'Washington',mode:'verify'});
+  await ingest.handleShare({text:'1213 U St NW'});
+  await idle();
+  const src=store.db.sources[0];
+  assert.equal(src.status,'review');
+  assert.equal(store.db.places.length,0);
+  assert.equal(src.review[0].options.length,1);
+  const p=ingest.choose(src.id,0,src.review[0].options[0]);
+  assert.ok(p.lat!==null);
+  assert.equal(src.status,'pinned');
 });
 
 test('a travel video with a unique address far from you still finds it', async () => {

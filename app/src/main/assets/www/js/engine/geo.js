@@ -126,5 +126,5 @@ export function createGeo({ http, settings, spacingMs = 1100, readCache = () => 
     return search(q, { lat: near?.lat, lng: near?.lng, limit: 8, zoom: 10 });
   }
 
-  return { search, reverse, findRestaurant, findAddress, lookup };
+  return { search, reverse, findRestaurant, findAddress, lookup, clearCache: () => cache.clear() };
 }
