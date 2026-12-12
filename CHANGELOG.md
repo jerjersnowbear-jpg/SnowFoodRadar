@@ -14,6 +14,7 @@ Security and privacy
 - Removed the shared signing key and its built-in password from the repository; CI now fails instead of falling back to it, checks that the release APK is not debuggable, and labels the debug APK as test-only.
 
 Reliability and polish
+- A phone step that never answers (on-device text reading, page reading, a slow site) can no longer freeze the share queue: automatic steps now have time limits, after which the share continues with what it has. The emulator test caught a cover-text read that stalled every share behind it for 8 minutes.
 - Map pins no longer blink when a new spot lands; only changed pins are redrawn. Pins can be reached with a keyboard or switch access.
 - Small text and the dim color now meet WCAG AA contrast (4.5:1) on every panel; nothing is smaller than 12 px apart from the map attribution and badges.
 - Restoring a backup by merging now also brings over lists the phone does not have yet. Food tour stops saved to the map (with their tour and evidence links) and tour visit progress come back with a backup; tour progress is the only setting a backup file can carry.

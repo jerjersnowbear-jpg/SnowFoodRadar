@@ -18,12 +18,28 @@ if (typeof window !== 'undefined') {
 }
 
 function call(method, ...args) {
+  return callWithin(0, '', method, ...args);
+}
+
+// Shares are processed one at a time, so a phone step that never answers would
+// freeze every share behind it. Automatic steps get a time limit; when it passes
+// the step reports a failure and the pipeline moves on (a late answer is ignored).
+// Steps that wait for the user (pickers, permission prompts, the post viewer) have none.
+function callWithin(ms, slow, method, ...args) {
   return new Promise((resolve) => {
     const id = ++seq;
-    pending.set(id, resolve);
-    try { N[method](...args, id); } catch (e) { pending.delete(id); resolve({ ok: false, error: String(e && e.message || e) }); }
+    let timer = null;
+    pending.set(id, (v) => { clearTimeout(timer); resolve(v); });
+    if (ms > 0) {
+      timer = setTimeout(() => {
+        if (pending.delete(id)) resolve({ ok: false, status: 0, timedOut: true, error: slow || 'The phone took too long to answer' });
+      }, ms);
+    }
+    try { N[method](...args, id); } catch (e) { clearTimeout(timer); pending.delete(id); resolve({ ok: false, error: String(e && e.message || e) }); }
   });
 }
+
+export const LIMITS = Object.freeze({ ocrImage: 90000, ocrMedia: 240000, thumb: 30000, renderPage: 75000, httpExtra: 20000, location: 45000 });
 
 function lsGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }
@@ -48,13 +64,13 @@ async function webHttp(req) {
 
 export const native = {
   available: !!N,
-  http: (req) => (N ? call('http', JSON.stringify(req)) : webHttp(req)),
+  http: (req) => (N ? callWithin((req.timeoutMs || 30000) + LIMITS.httpExtra, 'The site took too long to answer', 'http', JSON.stringify(req)) : webHttp(req)),
   loadData: () => (N ? N.loadData() : lsGet('snowfood.db') || memory.db || ''),
   saveData: (s) => (N ? N.saveData(s) : (lsSet('snowfood.db', s) || ((memory.db = s), true))),
   getSecret: (k) => (N ? N.getSecret(k) : lsGet('snowfood.secret.' + k) || memory['s.' + k] || ''),
   setSecret: (k, v) => (N ? N.setSecret(k, v || '') : (lsSet('snowfood.secret.' + k, v || '') || ((memory['s.' + k] = v), true))),
   location: (opts = {}) => {
-    if (N) return call('getLocation', JSON.stringify(opts));
+    if (N) return callWithin(opts.prompt ? 0 : LIMITS.location, 'Location took too long', 'getLocation', JSON.stringify(opts));
     return new Promise((resolve) => {
       if (!navigator.geolocation) return resolve({ ok: false, error: 'no location' });
       navigator.geolocation.getCurrentPosition(
@@ -63,13 +79,13 @@ export const native = {
         { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
     });
   },
-  ocrMedia: (token) => (N ? call('ocrMedia', token) : Promise.resolve({ ok: false, error: 'OCR needs the Android app' })),
-  ocrImage: (b64) => (N ? call('ocrImage', b64) : Promise.resolve({ ok: false, error: 'OCR needs the Android app' })),
-  saveThumb: (id, b64) => (N ? call('saveThumb', id, b64) : Promise.resolve({ ok: false })),
-  uploadMedia: (req) => (N ? call('uploadMedia', JSON.stringify(req)) : Promise.resolve({ ok: false, error: 'needs the Android app' })),
+  ocrMedia: (token) => (N ? callWithin(LIMITS.ocrMedia, 'Reading the video took too long; skipped it', 'ocrMedia', token) : Promise.resolve({ ok: false, error: 'OCR needs the Android app' })),
+  ocrImage: (b64) => (N ? callWithin(LIMITS.ocrImage, 'Reading text on the cover took too long; skipped it', 'ocrImage', b64) : Promise.resolve({ ok: false, error: 'OCR needs the Android app' })),
+  saveThumb: (id, b64) => (N ? callWithin(LIMITS.thumb, '', 'saveThumb', id, b64) : Promise.resolve({ ok: false })),
+  uploadMedia: (req) => (N ? callWithin((req.timeoutMs || 180000) + LIMITS.httpExtra, 'Sending the video to Gemini took too long', 'uploadMedia', JSON.stringify(req)) : Promise.resolve({ ok: false, error: 'needs the Android app' })),
   pickMedia: () => (N ? call('pickMedia') : Promise.resolve({ ok: false, error: 'Pick media in the Android app' })),
   releaseMedia: (token) => { if (N) N.releaseMedia(token); },
-  mediaThumb: (token) => (N ? call('mediaThumb', token) : Promise.resolve({ ok: false })),
+  mediaThumb: (token) => (N ? callWithin(LIMITS.thumb, '', 'mediaThumb', token) : Promise.resolve({ ok: false })),
   saveFile: (name, mime, text) => {
     if (N) return call('saveFile', name, mime, text);
     const a = document.createElement('a');
@@ -97,7 +113,7 @@ export const native = {
   },
   haptic: (kind) => { try { if (N) N.haptic(kind || 'tick'); else navigator.vibrate?.(kind === 'success' ? [10, 40, 18] : 8); } catch { /* ignore */ } },
   // Read a post in a hidden browser view so captions that need JavaScript show up.
-  renderPage: N ? (url, opts = {}) => call('renderPage', JSON.stringify({ url, ...opts })) : null,
+  renderPage: N ? (url, opts = {}) => callWithin(LIMITS.renderPage, 'Opening the post took too long', 'renderPage', JSON.stringify({ url, ...opts })) : null,
   openViewer: (url, mode = 'capture') => (N ? call('openViewer', JSON.stringify({ url, mode })) : (window.open(url, '_blank', 'noopener'), Promise.resolve({ ok: false, error: 'cancelled' }))),
   signinStatus: () => { try { return N ? JSON.parse(N.signinStatus()) : {}; } catch { return {}; } },
   clearSignins: () => (N ? call('clearSignins') : Promise.resolve({ ok: true })),
