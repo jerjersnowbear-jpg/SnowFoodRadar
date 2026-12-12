@@ -1,6 +1,10 @@
+## 1.9.0
+
+- Personal saved restaurants in custom tours, with importable mixed itineraries after explicit approval; omit private metadata and coordinates.
+- Backup merge remaps duplicate video IDs, repairs bidirectional links and retains local notes. Erase also clears tour history and caches.
+
 ## 1.8.0
 
-- Personal saved restaurants in custom tours with stable local references, independent tour visit tracking and explicit text-share confirmation. Portable files remain catalog-only.
 
 - Import Google Takeout Saved CSV and Saved Places GeoJSON with explicit confirmation, retained notes, list membership and original links. No network geocoding or automatic location guesses during import.
 - Offline smart search for explicit distance, state and unvisited filters.

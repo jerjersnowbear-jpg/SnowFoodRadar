@@ -6,7 +6,7 @@ import { stopAssessment, catalogReviewStats } from '../../engine/tour-audit.js';
 import { CATEGORIES, REGIONS, buildDiscovery, discover } from '../../engine/tour-discovery.js';
 import { US_STATES } from '../../data/cities.js';
 import { routeStops, weekendPlan } from '../../engine/travel.js';
-import { exportTour, importTour } from '../../engine/tour-exchange.js';
+import { exportMixedTour, previewTourImport, applyTourImport } from '../../engine/tour-exchange.js';
 import { distanceInfo } from '../../engine/tour-discovery.js';
 import { formatWeekly } from '../../engine/tour-hours.js';
 import { interpretFoodQuery } from '../../engine/smart-search.js';
@@ -105,7 +105,7 @@ export function renderTours(ctx) {
   const el=screen();if(!el)return;
   if(!model.index){el.innerHTML='<h1>Food tours</h1><p class="muted">'+esc(model.error||'Loading the offline tour catalog…')+'</p>'+(model.error?'<button class="btn" data-act="tour-retry">Retry</button>':'');if(!model.error)void loadIndex(ctx);return;}
   if(model.selected && model.opening){el.innerHTML='<button class="btn small ghost" data-act="tour-back">‹ All tours</button><p class="muted">Loading stops…</p>';return;}
-  if(model.selected && model.detail){detailScreen(ctx,model.detail);return;}
+  if(model.selected && model.detail){if(model.detail.custom){const t=customs(ctx).find(x=>x.id===model.selected);if(!t){model.selected=null;model.detail=null;listScreen(ctx);return;}model.detail=materializeCustom(t,combinedRefs(model.refs,ctx.store.db.places));}detailScreen(ctx,model.detail);return;}
   if(model.selected && model.error){el.innerHTML='<button class="btn small ghost" data-act="tour-back">‹ All tours</button><p class="muted">'+esc(model.error)+'</p><button class="btn" data-act="tour-open" data-id="'+esc(model.selected)+'">Retry</button>';return;}
   listScreen(ctx);
 }
@@ -155,8 +155,8 @@ export const tourActions = {
     }catch(e){if(model.selected===meta.id)model.error=e.message;}
     finally{if(model.selected===meta.id){model.opening=false;redraw(ctx);if(model.focusStop){$('#tour-stop-'+model.focusStop)?.scrollIntoView({block:'start'});model.focusStop=null;}}}
   },
-  async 'tour-export-file'(ctx){const t=model.detail;if(!t||!t.stops.length){toast('Add at least one stop first');return;}let raw;try{raw=exportTour(t);}catch(e){toast(e.message);return;}const result=await ctx.native.saveFile('snowfood-tour-'+Date.now()+'.json','application/json',raw);if(result?.ok)toast('Tour file saved. Share this file with another SnowFood Radar user.');else if(result?.error&&result.error!=='cancelled')toast(result.error);},
-  async 'tour-import-file'(ctx){const f=await ctx.native.openFile('application/json');if(!f?.ok){if(f?.error&&f.error!=='cancelled')toast(f.error);return;}const ts=customs(ctx);if(ts.length>=100){toast('Maximum 100 custom tours');return;}const id='custom-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);let result;try{result=importTour(f.text,model.refs,id);}catch(e){toast(e.message);return;}if(!await confirmDialog('Import '+result.tour.title+'?',result.tour.refs.length+' recognized stops; '+result.unknown+' unavailable; '+result.duplicates+' duplicates skipped. Your existing tours will remain.','Import'))return;saveCustoms(ctx,[...ts,result.tour]);model.mode='custom';openCustom(ctx,id);},
+  async 'tour-export-file'(ctx){const t=model.detail;if(!t||!t.stops.length){toast('Add at least one stop first');return;}if(t.stops.some(s=>s.personalId)&&!await confirmDialog('Export personal saved places?','The file includes the selected restaurant names, addresses and dishes, but not private notes, videos or visit history.','Export'))return;let raw;try{raw=exportMixedTour(t);}catch(e){toast(e.message);return;}const result=await ctx.native.saveFile('snowfood-tour-'+Date.now()+'.json','application/json',raw);if(result?.ok)toast('Tour file saved. Share this file with another SnowFood Radar user.');else if(result?.error&&result.error!=='cancelled')toast(result.error);},
+  async 'tour-import-file'(ctx){const f=await ctx.native.openFile('application/json');if(!f?.ok){if(f?.error&&f.error!=='cancelled')toast(f.error);return;}const ts=customs(ctx);if(ts.length>=100){toast('Maximum 100 custom tours');return;}const id='custom-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);let result;try{result=previewTourImport(f.text,model.refs,id);}catch(e){toast(e.message);return;}if(!await confirmDialog('Import '+result.tour.title+'?',result.entries.length+' stops; '+result.personalCount+' shared personal restaurants may be added to your map without coordinates. '+result.unknown+' unavailable; '+result.duplicates+' duplicates skipped. Your existing tours will remain.','Import'))return;const imported=applyTourImport(result,ctx.store,model.refs);saveCustoms(ctx,[...customs(ctx),imported.tour]);model.mode='custom';openCustom(ctx,id);},
   async 'tour-share'(ctx){const t=model.detail;if(!t)return;if(t.stops.some(s=>s.personalId)&&!await confirmDialog('Share personal saved places?','The itinerary includes their names, addresses and dishes, but no private notes or video history.','Share'))return;ctx.native.share(shareTourText(t),t.title);},
   'tour-go'(ctx,el){const s=getStop(el);if(s)ctx.native.openExternal(tourDirections(s));},
   'tour-hours'(ctx,el){const s=getStop(el);if(s)ctx.native.openExternal(tourHoursUrl(s));},
