@@ -3,10 +3,16 @@ import {categoriesFor,CATEGORIES} from './tour-discovery.js';
 export function cleanCustomTours(raw){
  if(!Array.isArray(raw))return [];
  const seen=new Set();
- return raw.slice(0,100).filter(t=>t&&typeof t.id==='string'&&/^custom-[a-z0-9]{1,40}$/.test(t.id)&&typeof t.title==='string'&&t.title.trim()&&!seen.has(t.id)&&seen.add(t.id)).map(t=>({id:t.id,title:t.title.trim().slice(0,80),refs:[...new Set((Array.isArray(t.refs)?t.refs:[]).filter(k=>typeof k==='string'&&/^T\d{3}:\d{1,2}$/.test(k)))].slice(0,100)}));
+ return raw.slice(0,100).filter(t=>t&&typeof t.id==='string'&&/^custom-[a-z0-9]{1,40}$/.test(t.id)&&typeof t.title==='string'&&t.title.trim()&&!seen.has(t.id)&&seen.add(t.id)).map(t=>({id:t.id,title:t.title.trim().slice(0,80),refs:[...new Set((Array.isArray(t.refs)?t.refs:[]).filter(k=>typeof k==='string'&&/^(?:T\d{3}:\d{1,2}|P:p-[a-z0-9_-]{1,64})$/i.test(k)))].slice(0,100)}));
 }
 export function catalogRefs(catalog){
  const m=new Map();for(const t of catalog)for(const s of t.stops)m.set(stopKey(t.id,s.number),{tour:t,stop:s});return m;
+}
+export function combinedRefs(catalog,places){
+ const refs=new Map(catalog);
+ for(const p of places){if(!p.name||!p.address||p.sample||!/^p-[a-z0-9_-]{1,64}$/i.test(p.id))continue;
+ refs.set('P:'+p.id,{tour:{id:'personal',title:'My saved restaurants'},stop:{name:p.name,address:p.address,dish:(p.dishes||[]).map(d=>d.name).filter(Boolean).join(', ')||'Choose a dish',number:1,personalId:p.id,status:'Personally saved; operating status not verified',checked:'',notes:'',operating:'',menu:''}});}
+ return refs;
 }
 export function addCustomRef(custom,key,refs){
  const hit=refs.get(key);if(!hit)return custom;
@@ -17,10 +23,10 @@ export function addCustomRef(custom,key,refs){
 export function materializeCustom(custom,refs){
  return {...custom,custom:true,stops:custom.refs.map(k=>refs.get(k)).filter(Boolean).map((x,i)=>({...x.stop,number:i+1,originalTour:x.tour.id,originalTitle:x.tour.title,originalNumber:x.stop.number}))};
 }
-export function visitKey(t,s){return stopKey(s.originalTour||t.id,s.originalNumber||s.number);}
+export function visitKey(t,s){return s.personalId?'P:'+s.personalId:stopKey(s.originalTour||t.id,s.originalNumber||s.number);}
 export function mapTourResults(rows,pointFor){
  const result=[],seen=new Set();let unmapped=0;
- for(const row of rows){const s=row.stop,key=locationKey(s.name,s.address);if(seen.has(key))continue;seen.add(key);const p=pointFor(s);if(!validPoint(p)){unmapped++;continue;}const ref=row.members[0];result.push({id:'tour-pin-'+result.length,name:s.name,address:s.address,lat:p.lat,lng:p.lng,emoji:'🍽️',status:'want',sourceIds:[],tourId:ref.tourId,number:ref.number});}
+ for(const row of rows){const s=row.stop,key=locationKey(s.name,s.address);if(seen.has(key))continue;seen.add(key);const p=pointFor(s);if(!validPoint(p)){unmapped++;continue;}const ref=row.members[0];result.push({id:'tour-pin-'+result.length,name:s.name,address:s.address,lat:p.lat,lng:p.lng,emoji:'🍽️',status:'want',sourceIds:[],tourId:ref.tourId,number:ref.number,personalId:s.personalId||null});}
  return {pins:result,unmapped};
 }
 export function recommendTours(rows,places=[],favorites={}){

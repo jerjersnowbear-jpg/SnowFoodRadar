@@ -1,6 +1,7 @@
 import {addCustomRef} from './custom-tours.js';
 import {stopKey} from './tours.js';
 export function exportTour(t){
+ if(t.stops.some(s=>s.personalId))throw Error('This tour contains personal saved places. Share text instead; portable catalog files cannot include private map references.');
  const refs=t.stops.map(s=>stopKey(s.originalTour||t.id,s.originalNumber||s.number));
  return JSON.stringify({format:'snowfood-tour',version:1,title:String(t.title).slice(0,80),refs},null,2);
 }

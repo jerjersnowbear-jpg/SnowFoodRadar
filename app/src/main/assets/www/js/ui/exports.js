@@ -31,7 +31,7 @@ const PLACE_STATUS = new Set(['want', 'been']);
 const SOURCE_STATUS = new Set(['queued', 'working', 'pinned', 'review', 'notfood', 'failed', 'dismissed']);
 const VERDICTS = new Set(['yes', 'maybe', 'no']);
 const TOUR_ID_RE = /^T\d{1,6}$/;
-const TOUR_STOP_RE = /^T\d{1,6}:\d{1,4}$/;
+const TOUR_STOP_RE = /^(?:T\d{1,6}:\d{1,4}|P:p-[a-z0-9_-]{1,64})$/i;
 const MAX_ITEMS = 20000;
 
 const isId = (v) => typeof v === 'string' && ID_RE.test(v);

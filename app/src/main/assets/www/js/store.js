@@ -140,9 +140,13 @@ export function createStore(native) {
       const merged=mergePlaceData(a,b);
       for(const s of db.sources){if((s.placeIds||[]).includes(removeId)){s.placeIds=[...new Set(s.placeIds.map(id=>id===removeId?keepId:id))];if(!merged.sourceIds.includes(s.id))merged.sourceIds.push(s.id);}}
       for(const id of merged.sourceIds){const s=api.source(id);if(s&&!s.placeIds.includes(keepId))s.placeIds.push(keepId);}
+      if(Array.isArray(db.settings.customTours))db.settings.customTours=db.settings.customTours.map(t=>({...t,refs:[...new Set(t.refs.map(k=>k==='P:'+removeId?'P:'+keepId:k))]}));
+      if(db.settings.tourVisited?.['P:'+removeId]){db.settings.tourVisited['P:'+keepId]=true;delete db.settings.tourVisited['P:'+removeId];}
       Object.assign(a,merged);db.places=db.places.filter(p=>p.id!==removeId);changed('all');flush();return a;
     },
     removePlace(id) {
+      if(Array.isArray(db.settings.customTours))db.settings.customTours=db.settings.customTours.map(t=>({...t,refs:t.refs.filter(k=>k!=='P:'+id)}));
+      if(db.settings.tourVisited)delete db.settings.tourVisited['P:'+id];
       db.places = db.places.filter((p) => p.id !== id);
       for (const s of db.sources) s.placeIds = (s.placeIds || []).filter((x) => x !== id);
       changed('places');
