@@ -61,7 +61,8 @@ test('a TikTok with no name in the caption pins from its location tag', async ()
   const s = store.db.sources[0];
   assert.match(s.location, /Ben's Chili Bowl/);
   assert.equal(s.status, 'pinned', JSON.stringify(s.review));
-  assert.match(store.db.places[0].address, /1213 U Street/);
+  assert.equal(store.db.places[0].address, '1213 U St NW, Washington, DC 20009');
+  assert.equal(store.db.places[0].lat, 38.91696);
 });
 
 test('Ben\'s Chili Bowl with no branch named pins one branch and keeps the others', async () => {
@@ -138,14 +139,15 @@ test('a TikTok tagged at one branch pins that branch, next to an earlier guess',
   const tony = store.db.sources.find((s) => /tony/.test(s.url));
   assert.equal(tony.status, 'pinned', JSON.stringify(tony.review));
   assert.equal(tony.thumbRemote, 'https://p16.tiktokcdn.com/c.jpeg');
-  const h = store.db.places.find((p) => /H Street/.test(p.address));
+  const h = store.db.places.find((p) => /1001 H St NE/.test(p.address));
   assert.ok(h, JSON.stringify(store.db.places.map((p) => p.address)));
+  assert.equal(h.lat, 38.9001);
   assert.ok(!h.match.branchGuess);
   assert.deepEqual(h.sourceIds, [tony.id]);
   // A third, untagged video joins the sure pin, not the guess.
   await ingest.handleShare({ text: 'https://www.tiktok.com/@bilal/video/7601262793374829845' });
   await idle();
-  assert.equal(store.db.places.find((p) => /H Street/.test(p.address)).sourceIds.length, 2);
+  assert.equal(store.db.places.find((p) => /1001 H St NE/.test(p.address)).sourceIds.length, 2);
 });
 
 test('a recipe tagged with a city is still a recipe; one tagged at a venue is a visit', () => {
@@ -189,4 +191,28 @@ test('known address is saved without confirmation even when geocoder is unavaila
   assert.equal(store.db.places[0].lat, null);
   assert.equal(store.db.places[0].match.by, 'address-pending');
   assert.match(store.db.places[0].address, /1213 U St NW/);
+});
+
+test('Petersburg bakery remains at its actual supplied address when provider returns Scotland',async()=>{
+  const scotland=feat('The Buttery',55.7,-3.9,{city:'Crossford',state:'Scotland',countrycode:'GB',street:'Lanark Road',housenumber:'28',osm_value:'cafe'});
+  const {store,ingest,idle}=setup({routes:{'https://photon.test/api/':()=>({ok:true,status:200,body:JSON.stringify({features:[scotland]})})}});
+  await ingest.handleShare({text:'Restaurant: Buttery Baking House\nAddress: 28 W Old St, Petersburg, VA 23803'});
+  await idle();
+  const p=store.db.places[0];
+  assert.equal(store.db.sources[0].status,'pinned');
+  assert.equal(p.name,'Buttery Baking House');
+  assert.equal(p.address,'28 W Old St, Petersburg, VA 23803');
+  assert.equal(p.lat,null);
+  assert.equal(p.match.by,'address-pending');
+  assert.equal(p.country,'US');
+});
+test('previous Scotland mispin is repaired in place without deleting user history',async()=>{
+  const {store,ingest,idle}=setup({routes:{'https://photon.test/api/':()=>({ok:true,status:200,body:'{"features":[]}'})}});
+  const address='28 W Old St, Petersburg, VA 23803';
+  const source=store.addSource({status:'pinned',analysis:{places:[{name:'Buttery Baking House',address}]}});
+  const place=store.addPlace({name:'The Buttery',address:'Lanark Road, Crossford, Scotland, ML8 5NR',lat:55.7,lng:-3.9,city:'Crossford',region:'Scotland',country:'GB',notes:'Keep this note',rating:5,match:{guess:true,sourceAddress:address}});
+  store.link(place.id,source.id,['French toast']);
+  ingest.resumePending();await idle();
+  const p=store.place(place.id);
+  assert.equal(p.name,'Buttery Baking House');assert.equal(p.address,address);assert.equal(p.lat,null);assert.equal(p.notes,'Keep this note');assert.equal(p.rating,5);assert.equal(p.dishes[0].name,'French toast');assert.ok(p.sourceIds.includes(source.id));
 });
