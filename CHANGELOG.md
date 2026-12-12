@@ -1,3 +1,7 @@
+## 1.9.1
+
+- User-started foreground driving radar scans all eligible saved pins, with wider alert ranges, liked destinations, permission diagnostics and shorter successful-notification cooldown. Passive geofences cover up to 100 nearby pins. Location remains local; stop via persistent notification.
+
 ## 1.9.0
 
 - Personal saved restaurants in custom tours, with importable mixed itineraries after explicit approval; omit private metadata and coordinates.

@@ -293,12 +293,13 @@ function syncAlerts(force = false) {
   clearTimeout(alertTimer);
   alertTimer = setTimeout(async () => {
     if (!store.settings.alertsOn || !native.available) return;
-    const want = store.db.places.filter((p) => p.status === 'want' && p.lat != null);
+    const want = store.db.places.filter((p) => (p.status === 'want'||(store.settings.alertLiked!==false&&p.status==='been'&&p.verdict==='yes')) && Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&!p.match?.guess&&!p.match?.branchGuess&&!p.sample);
     const ref = state.loc;
     const ranked = ref ? want.map((p) => ({ p, d: haversine(ref, p) })).sort((a, b) => a.d - b.d).map((x) => x.p) : want;
-    const list = ranked.slice(0, 40).map((p) => ({ id: p.id, name: p.name, emoji: p.emoji, lat: p.lat, lng: p.lng, videos: p.sourceIds.length, dish: p.dishes.find((d) => !d.tried)?.name || '' }));
-    const r = await native.setAlerts(list, store.settings.alertRadiusM || 400);
-    if (force && r && !r.ok) toast(r.error || 'Could not turn on alerts');
+    const list = ranked.map((p) => ({ id: p.id, name: p.name, emoji: p.emoji, lat: p.lat, lng: p.lng, videos: p.sourceIds.length, dish: p.dishes.find((d) => !d.tried)?.name || '' }));
+    const r = await native.setAlerts(list, store.settings.alertRadiusM || 1600);
+    state.alertStatus=r; if (force && (!r?.ok||!r.notifications||!r.fine||!r.background||!r.channel)) toast(r?.error || 'Check radar permissions in Nearby');
+    if(state.tab==='nearby')render();
   }, force ? 0 : 1500);
 }
 
@@ -348,7 +349,7 @@ $('#search').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const
 $('#search').addEventListener('focus', renderSearch);
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.search-wrap')) $('#search-results').classList.add('hidden'); });
 
-store.subscribe(() => render());
+store.subscribe(what => {render();if(what==='places'||what==='all')syncAlerts();});
 
 // ---------- native hooks ----------
 
@@ -394,7 +395,7 @@ window.SnowApp = {
     fitAll: () => ctx.mapView?.fit(store.db.places),
     summary: () => JSON.stringify(store.db.sources.map((s) => ({ url: s.url, status: s.status, caption: (s.caption || '').slice(0, 80), places: s.placeIds.map((id) => store.place(id)?.name) }))),
   },
-  onResume() { getLoc({ prompt: false }); ingest.resumePending(); },
+  onResume() { getLoc({ prompt: false }).then(()=>syncAlerts()); ingest.resumePending(); native.alertsStatus().then(r=>{state.alertStatus=r;if(state.tab==='nearby')render();}); },
 };
 
 // ---------- start ----------

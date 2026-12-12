@@ -455,6 +455,7 @@ public class Bridge {
     @JavascriptInterface
     public void setAlerts(String placesJson, int radiusM, int cb) {
         main.post(() -> {
+            if(alertCb>=0){resolve(cb,err("Alert permission setup already in progress"));return;}
             alertPlaces = placesJson;
             alertRadius = radiusM;
             alertCb = cb;
@@ -462,6 +463,10 @@ public class Bridge {
         });
     }
 
+    @JavascriptInterface
+    public void driveRadar(boolean on,int cb){main.post(()->{try{Intent i=new Intent(act,DriveRadarService.class);if(on){if(!Alerts.canUse(act)||!Alerts.notifications(act)){resolve(cb,err("Allow precise location and notifications first"));return;}act.startForegroundService(i);}else act.stopService(i);JSONObject r=new JSONObject();r.put("ok",true);resolve(cb,r);}catch(Exception e){resolve(cb,err(e.getMessage()));}});}
+    @JavascriptInterface
+    public void alertSettings(){main.post(()->{try{act.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+act.getPackageName())));}catch(Exception ignored){}});}
     @JavascriptInterface
     public void alertsStatus(int cb) { resolve(cb, Alerts.status(act)); }
 

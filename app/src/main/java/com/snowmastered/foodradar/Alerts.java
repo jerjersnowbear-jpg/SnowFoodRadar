@@ -19,7 +19,10 @@ import org.json.JSONObject;
  */
 final class Alerts {
     static final String PREFS = "alerts";
-    static final int MAX = 40;
+    static final int MAX = 100;
+    static final long COOLDOWN_MS = 2L*60*60*1000;
+    static boolean notifications(Context c) { android.app.NotificationManager nm=c.getSystemService(android.app.NotificationManager.class); return nm!=null&&nm.areNotificationsEnabled()&&(Build.VERSION.SDK_INT<33||c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED); }
+    static boolean eligible(Context c,String id,long now){return id!=null&&!id.isEmpty()&&now-prefs(c).getLong("last."+id,0)>=COOLDOWN_MS;}
     private Alerts() { }
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
@@ -44,9 +47,9 @@ final class Alerts {
             JSONObject p = places.optJSONObject(i);
             if (p == null) continue;
             double lat = p.optDouble("lat", Double.NaN), lng = p.optDouble("lng", Double.NaN);
-            if (Double.isNaN(lat) || Double.isNaN(lng)) continue;
+            if (!Double.isFinite(lat) || !Double.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180) continue;
             try {
-                lm.addProximityAlert(lat, lng, Math.max(100, Math.min(radiusM, 3000)), -1, pending(c, n, p));
+                lm.addProximityAlert(lat, lng, Math.max(100, Math.min(radiusM, 16000)), -1, pending(c, n, p));
                 n++;
             } catch (SecurityException se) {
                 break;
@@ -96,7 +99,13 @@ final class Alerts {
             o.put("count", prefs(c).getInt("count", 0));
             o.put("fine", canUse(c));
             o.put("background", background(c));
-            o.put("notifications", Build.VERSION.SDK_INT < 33 || c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED);
+            o.put("notifications", notifications(c));
+            o.put("driving",DriveRadarService.running);
+            o.put("lastFix",DriveRadarService.lastFix);
+            o.put("eligible",new JSONArray(prefs(c).getString("places","[]")).length());
+            android.app.NotificationManager nm=c.getSystemService(android.app.NotificationManager.class);
+            android.app.NotificationChannel channel=nm==null?null:nm.getNotificationChannel(AlertReceiver.CHANNEL);
+            o.put("channel",channel==null||channel.getImportance()!=android.app.NotificationManager.IMPORTANCE_NONE);
         } catch (Exception ignored) { }
         return o;
     }

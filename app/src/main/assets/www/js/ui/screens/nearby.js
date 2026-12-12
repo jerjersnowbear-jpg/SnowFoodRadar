@@ -40,7 +40,7 @@ export function renderNearby(ctx) {
   const head = `
     <h1>Nearby</h1>
     <div class="seg" style="margin:14px 0 16px"><button class="${st.mode === 'around' ? 'on' : ''}" data-act="nearby-mode" data-v="around">${'Around me'}</button><button class="${st.mode === 'route' ? 'on' : ''}" data-act="nearby-mode" data-v="route">Along a drive</button></div>`;
-  v.innerHTML = head + (st.mode === 'route' ? routeHtml(ctx) : aroundHtml(ctx)) + alertsHtml(ctx);
+  v.innerHTML = head + alertsHtml(ctx) + (st.mode === 'route' ? routeHtml(ctx) : aroundHtml(ctx));
   const input = v.querySelector('#route-to');
   if (input) input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); nearbyActions['route-search'](ctx); } });
   void units;
@@ -105,15 +105,17 @@ function routeHtml(ctx) {
 function alertsHtml(ctx) {
   const s = ctx.store.settings;
   const units = s.units;
-  const radii = [200, 400, 800, 1600];
+  const radii = [400,800,1600,3200,8000,16000];
+  const a=ctx.state.alertStatus;
+  const eligible=ctx.store.db.places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&!p.sample&&!p.match?.guess&&!p.match?.branchGuess&&(p.status==='want'||(s.alertLiked!==false&&p.status==='been'&&p.verdict==='yes'))).length;
   return `
   <div class="section card">
     <div class="setting" style="padding-top:0">
-      <div class="grow"><b>${icon('bell', '')} Ping me near saved spots</b><span>When you're close to a want-to-go spot, get a notification with what to order.</span></div>
+      <div class="grow"><b>${icon('bell', '')} Food Radar alerts</b><span>Get a notification before passing a saved restaurant or a place you liked.</span></div>
       <label class="toggle"><input type="checkbox" data-act="toggle-alerts" ${s.alertsOn ? 'checked' : ''}><span></span></label>
     </div>
     ${s.alertsOn ? `<div class="chips">${radii.map((m) => `<button class="chip ${s.alertRadiusM === m ? 'on' : ''}" data-act="alert-radius" data-v="${m}">${fmtDist(m, units)}</button>`).join('')}</div>
-    <div class="tiny dim" style="margin-top:8px">Covers your 40 closest want-to-go spots. Android checks location occasionally to save battery, so pings can lag a bit. Choose "Allow all the time" for location so it works with the app closed.</div>` : ''}
+    <label class="small"><input type="checkbox" data-act="alert-liked" ${s.alertLiked!==false?'checked':''}> Include places I liked</label><div class="small muted" style="margin-top:8px">${eligible} eligible saved pins. ${a?`Precise location: ${a.fine?'allowed':'missing'} · Notifications: ${a.notifications&&a.channel?'allowed':'blocked'} · Background: ${a.background?'allowed':'missing'} · Passive zones: ${a.registered??a.count??0}`:'Check permissions to see alert status.'}</div><div class="tour-actions"><button class="btn small" data-act="alert-check">Check / enable permissions</button><button class="btn small" data-act="alert-settings">Phone settings</button><button class="btn small primary" data-act="alert-drive">${a?.driving?'Stop driving radar':'Start driving radar'}</button></div><p class="tiny muted">Driving radar watches all eligible saved pins while active with a persistent Android notification. Passive alerts cover up to 100 nearby pins and can be delayed by Android. Unlocated or guessed pins are excluded. Distances are straight-line, not road detours. Set up before driving.</p>` : ''}
   </div>`;
 }
 
@@ -194,11 +196,15 @@ export const nearbyActions = {
     if (on) {
       if (!ctx.state.loc) await ctx.getLoc({ prompt: true });
       ctx.syncAlerts(true);
-      toast('Nearby pings on');
+      toast('Check radar status and allow the required permissions');
     } else {
-      await ctx.native.setAlerts([], 400);
+      await ctx.native.driveRadar(false);await ctx.native.setAlerts([], 1600);ctx.state.alertStatus=await ctx.native.alertsStatus();renderNearby(ctx);
       toast('Nearby pings off');
     }
   },
+  'alert-liked'(ctx,el){ctx.store.setSetting('alertLiked',el.checked);ctx.syncAlerts(true);},
+  'alert-settings'(ctx){ctx.native.alertSettings();},
+  async 'alert-check'(ctx){if(!ctx.state.loc)await ctx.getLoc({prompt:true});ctx.syncAlerts(true);ctx.state.alertStatus=await ctx.native.alertsStatus();renderNearby(ctx);},
+  async 'alert-drive'(ctx){const a=await ctx.native.alertsStatus();if(a.driving){await ctx.native.driveRadar(false);ctx.state.alertStatus={...a,driving:false};renderNearby(ctx);return;}if(!a.fine||!a.notifications||!a.channel){toast('Enable precise location and notifications first');ctx.native.alertSettings();return;}if(!a.eligible){toast('No eligible saved pins. Check your saved locations first.');return;}const r=await ctx.native.driveRadar(true);toast(r?.ok?'Driving radar requested. Check the persistent notification.':r?.error||'Could not start radar');setTimeout(async()=>{ctx.state.alertStatus=await ctx.native.alertsStatus();if(ctx.state.tab==='nearby')renderNearby(ctx);},1000);},
   'alert-radius'(ctx, el) { ctx.store.setSetting('alertRadiusM', +el.dataset.v); ctx.syncAlerts(true); },
 };

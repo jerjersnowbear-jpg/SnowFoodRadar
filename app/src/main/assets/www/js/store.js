@@ -15,7 +15,8 @@ export const DEFAULT_SETTINGS = {
   photonUrl: '',
   aiModel: '',
   useAi: true,
-  alertRadiusM: 400,
+  alertRadiusM: 1600,
+  alertLiked: true,
   alertsOn: false,
   onboarded: false,
 };

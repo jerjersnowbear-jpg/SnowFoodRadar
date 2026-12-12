@@ -25,24 +25,20 @@ public class AlertReceiver extends BroadcastReceiver {
         if (!intent.getBooleanExtra(LocationManager.KEY_PROXIMITY_ENTERING, false)) return;
         String id = intent.getStringExtra(EXTRA_PLACE);
         if (id == null) return;
-        SharedPreferences p = Alerts.prefs(c);
-        long now = System.currentTimeMillis();
-        if (now - p.getLong("last." + id, 0) < COOLDOWN_MS) return;
-        p.edit().putLong("last." + id, now).apply();
-
-        if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
-        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm == null) return;
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Saved spots nearby", NotificationManager.IMPORTANCE_DEFAULT));
-
-        String name = intent.getStringExtra("name");
-        String emoji = intent.getStringExtra("emoji");
-        String dish = intent.getStringExtra("dish");
-        int videos = intent.getIntExtra("videos", 1);
+        post(c,id,intent.getStringExtra("name"),intent.getStringExtra("emoji"),intent.getStringExtra("dish"),intent.getIntExtra("videos",0),-1);
+    }
+    static synchronized boolean post(Context c,String id,String name,String emoji,String dish,int videos,float distance) {
+        long now=System.currentTimeMillis();
+        if(!Alerts.eligible(c,id,now)||!Alerts.notifications(c))return false;
+        NotificationManager nm=c.getSystemService(NotificationManager.class);
+        if(nm==null)return false;
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Saved spots nearby",NotificationManager.IMPORTANCE_DEFAULT));
+        if(nm.getNotificationChannel(CHANNEL).getImportance()==NotificationManager.IMPORTANCE_NONE)return false;
         String title = (emoji == null || emoji.isEmpty() ? "🍽️" : emoji) + " " + (name == null ? "A saved spot" : name) + " is nearby";
         String body = dish != null && !dish.isEmpty()
                 ? "You saved it for the " + dish + ". Want to swing by?"
-                : "You saved this from " + videos + (videos == 1 ? " video" : " videos") + ". Want to swing by?";
+                : "A restaurant on your saved food map. Want to swing by?";
+        if(distance>=0)body=String.format(java.util.Locale.US,"%.1f mi away (straight line). ",distance/1609.344)+body;
 
         Intent open = new Intent(c, MainActivity.class).putExtra(EXTRA_PLACE, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent tap = PendingIntent.getActivity(c, id.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -55,6 +51,6 @@ public class AlertReceiver extends BroadcastReceiver {
                 .setAutoCancel(true)
                 .setCategory(Notification.CATEGORY_RECOMMENDATION)
                 .build();
-        nm.notify(id.hashCode(), n);
+        try{nm.notify(id.hashCode(), n);Alerts.prefs(c).edit().putLong("last."+id,now).apply();return true;}catch(Exception e){return false;}
     }
 }
