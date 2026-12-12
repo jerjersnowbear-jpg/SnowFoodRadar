@@ -1,3 +1,8 @@
+## 1.8.0
+
+- Import Google Takeout Saved CSV and Saved Places GeoJSON with explicit confirmation, retained notes, list membership and original links. No network geocoding or automatic location guesses during import.
+- Offline smart search for explicit distance, state and unvisited filters.
+
 ## 1.7.0
 
 - Offline coordinate evidence pack and maintainer import tool; reject mismatched identities, invalid coordinates, centroids and conflicting evidence. Empty until actual sourced point data is supplied.

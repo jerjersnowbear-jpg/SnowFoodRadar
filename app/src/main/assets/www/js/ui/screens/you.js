@@ -9,6 +9,7 @@ import { FEATURES } from '../../config.js';
 import { matchMode, MATCH_MODES } from '../../engine/policy.js';
 import { routingBase } from '../../engine/travel.js';
 import { duplicateCandidates } from '../../engine/duplicates.js';
+import { parseMapsExport, importMapsRows } from '../../engine/maps-import.js';
 
 function hashDeg(id) { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return (Math.abs(h) % 17) - 8; }
 
@@ -98,7 +99,7 @@ export function renderYou(ctx) {
       </div>
 
       <div class="card">
-        <h3>Map cleanup</h3><p class="small muted">Review exact name-and-address duplicates. Merging preserves linked videos, dishes, notes and visits.</p><button class="btn block" data-act="review-duplicates">Find duplicate restaurants</button><h3 style="margin-top:18px">Backups</h3>
+        <h3>Import Google Maps</h3><p class="small muted">Unzip your Google Takeout download and choose a Saved CSV or Saved Places JSON file. Import only a list of food places you want on your radar.</p><button class="btn block" data-act="import-maps-export">Import saved places</button><h3 style="margin-top:18px">Map cleanup</h3><p class="small muted">Review exact name-and-address duplicates. Merging preserves linked videos, dishes, notes and visits.</p><button class="btn block" data-act="review-duplicates">Find duplicate restaurants</button><h3 style="margin-top:18px">Backups</h3>
         <p class="small muted" style="margin:6px 0 10px">Your map lives on this phone. Save a backup before switching phones or uninstalling.</p>
         <div class="add-tools" style="margin-top:0">
           <button class="btn" data-act="export-json">Save backup</button>
@@ -130,6 +131,7 @@ async function saveExport(ctx, name, mime, text) {
 const stamp = () => new Date().toISOString().slice(0, 10);
 
 export const youActions = {
+  async 'import-maps-export'(ctx){const f=await ctx.native.openFile('*/*');if(!f?.ok){if(f?.error&&f.error!=='cancelled')toast(f.error);return;}let data;try{data=parseMapsExport(f.text);}catch(e){toast(e.message);return;}const name=await promptDialog('Import Google Maps list',{body:data.rows.length+' saved places; '+data.mapped+' supplied coordinates; '+(data.rows.length-data.mapped)+' without coordinates. These are your imported places, not independently verified restaurants. Existing map entries are retained.',value:'Google Maps import',okLabel:'Import'});if(!name?.trim())return;const r=importMapsRows(ctx.store,data.rows,name);toast(r.added+' added; '+r.existing+' already saved');renderYou(ctx);},
   async 'review-duplicates'(ctx){const pairs=duplicateCandidates(ctx.store.db.places);if(!pairs.length){toast('No strong duplicate matches found');return;}const i=await dialog('<h2>Possible duplicates</h2><p class="small muted">Select one pair to review. No restaurants are automatically deleted.</p>'+pairs.slice(0,50).map((p,i)=>'<button class="option" data-pick="'+i+'"><div><b>'+esc(p.name)+'</b><div class="small muted">'+esc(p.address)+'</div></div></button>').join(''),{actions:[{label:'Cancel',value:null,kind:'ghost'}]});if(i==null)return;const p=pairs[Number(i)];if(!p)return;const a=ctx.store.place(p.keep),b=ctx.store.place(p.remove);if(!a||!b)return;if(await confirmDialog('Merge these two saved spots?',esc(p.name)+' · '+esc(p.address)+'<br>Both entries’ videos and food history will be retained.','Merge')){try{ctx.store.mergePlaces(p.keep,p.remove);toast('Duplicate merged');renderYou(ctx);}catch(e){toast(e.message);}}},
   async 'road-routing-settings'(ctx){const v=await promptDialog('Road routing server',{body:'Optional HTTPS OSRM-compatible server you control or have permission to use. Route requests send your approximate start and destination coordinates. Leave blank to turn off.',value:ctx.store.settings.routingUrl||'',placeholder:'https://routing.example.com'});if(v==null)return;const base=routingBase(v.trim());if(v.trim()&&!base){toast('Enter a valid HTTPS base URL');return;}ctx.store.setSetting('routingUrl',base);ctx.store.flush();renderYou(ctx);},
   'clear-search-cache'(ctx){ctx.geo.clearCache();ctx.store.setSetting('placeSearchCache',{});ctx.store.flush();renderYou(ctx);toast('Saved search cache cleared');},
