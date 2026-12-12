@@ -138,7 +138,7 @@ export function streetMentioned(street, text) {
 // Match the street and house number, not just a coincidentally equal number.
 export function addressMatches(address, place, tolerance = 0) {
   const simplify = (value) => normName(value)
-    .replace(/\b(northwest|northeast|southwest|southeast)\b/g, w => ({northwest:'nw',northeast:'ne',southwest:'sw',southeast:'se'}[w]))
+    .replace(/\b(northwest|northeast|southwest|southeast|north|south|east|west)\b/g, w => ({northwest:'nw',northeast:'ne',southwest:'sw',southeast:'se',north:'n',south:'s',east:'e',west:'w'}[w]))
     .replace(/\b(street|avenue|road|boulevard|drive|lane|court|place|parkway|highway|terrace|circle|square|trail)\b/g, w => ({street:'st',avenue:'ave',road:'rd',boulevard:'blvd',drive:'dr',lane:'ln',court:'ct',place:'pl',parkway:'pkwy',highway:'hwy',terrace:'ter',circle:'cir',square:'sq',trail:'trl'}[w]));
   const input = String(address || '').trim();
   const num = input.match(/^(\d{1,6})\b/);

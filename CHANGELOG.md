@@ -1,3 +1,9 @@
+## 1.2.2
+
+- Explicit source addresses cannot be replaced with contradictory foreign or wrong-city matches, including in Best Guess mode.
+- Automatically repair existing contradictory address-backed guesses in place; preserve saved data and original address.
+- Normalize cardinal street directions in address matching.
+
 ## 1.2.1
 
 - Pin the established private APK signing certificate in CI.

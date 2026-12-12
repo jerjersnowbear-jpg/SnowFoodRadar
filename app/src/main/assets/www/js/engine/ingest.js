@@ -8,6 +8,7 @@ import { decide, decideRelaxed, findSamePlace, haversine, addressMatches, nameSi
 import { CITIES, cityLabel } from '../data/cities.js';
 import { emojiFor } from '../data/food.js';
 import { matchMode, hasFullAddress, allowAutomatic } from './policy.js';
+import { geographicConflict, addressRegion, repairPatch } from './geography.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -97,6 +98,10 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   }
 
   function resumePending() {
+    // Repair only previous automated guesses that contradict their own source address.
+    // Preserve IDs, notes, dishes, ratings, source links and visit history.
+    for(const p of store.db.places){const patch=repairPatch(p,(p.sourceIds||[]).map(id=>store.source(id)));if(patch)store.updatePlace(p.id,patch);}
+    store.flush();
     for (const s of store.db.sources) {
       if (s.status === 'queued' || s.status === 'working') enqueue(s.id);
       else if (matchMode(store.settings) !== 'verify' && !s.analysis?.recipe && !recovered.has(s.id) &&
@@ -307,7 +312,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       if (!p || p.match?.by !== 'address-pending') continue;
       try {
         const a = await geo.findAddress(p.address, ctx, { loose: askLess() });
-        if (a) store.updatePlace(id, { lat: a.lat, lng: a.lng, address: a.address || p.address, match: { by: 'address', why: a.guess ? 'best guess for the address' : 'street address from the post', ...(a.guess ? { guess: true } : {}) } });
+        if (a && !geographicConflict({address:p.address},a)) store.updatePlace(id, { lat: a.lat, lng: a.lng, address: p.match.sourceAddress || p.address, city:a.city||p.city,region:a.region||p.region,country:a.country||p.country,match: { by: 'address', sourceAddress:p.match.sourceAddress||p.address, why: a.guess ? 'best guess for the address' : 'street address from the post', ...(a.guess ? { guess: true } : {}) } });
       } catch { /* keep the saved address; retry next session */ }
     }
     if (source.status !== 'review') return;
@@ -338,13 +343,14 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     if (!ctx.recipe && want.address && /^\s*\d{1,6}\s+\S/.test(want.address)) {
       let addr = null;
       try { addr = await geo.findAddress(want.address, ctx, { loose }); } catch { /* save anyway */ }
+      if (addr && geographicConflict(want,addr,{cityRef:addressRegion(want.address)?null:ctx.cityRef})) addr=null;
       if (addr && mode === 'verify') {
         const candidate = { ...addr, name: want.name || addr.name || 'Restaurant at ' + want.address, kind:'address', isFood:true };
         return { review: { want:stripRefs(want), options:[slimOption({place:candidate,score:1,reasons:['street address from the post']})], why:'Verify every match is on' } };
       }
       if (addr && auto) {
         const name = want.name || (addr.isFood ? addr.name : '') || 'Restaurant at ' + want.address;
-        const p = pin({ ...addr, name, osm: '', kind: 'address' }, { ...want, name }, source.id,
+        const p = pin({ ...addr, name, address:addressRegion(want.address)?want.address:addr.address, osm: '', kind: 'address' }, { ...want, name }, source.id,
           { by: 'address', why: addr.guess ? 'best guess for the address' : 'street address from the post', sourceAddress: want.address, ...(addr.guess ? { guess: true } : {}) });
         return { placeId: p.id };
       }
@@ -352,13 +358,14 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       // unique same-street result (small adjacent number differences only).
       let scored = [];
       if (want.name) try { scored = await geo.findRestaurant(want, ctx); } catch { /* save anyway */ }
+      scored=scored.filter(o=>!geographicConflict(want,o.place,{cityRef:addressRegion(want.address)?null:ctx.cityRef}));
       const near = scored.filter(o => o.place.isFood && o.sim >= 0.68 && addressMatches(want.address, o.place, 2));
       if (auto && near.length && near.every(o => haversine(near[0].place, o.place) < 120) && (loose || near.every(o => addressMatches(want.address,o.place)))) {
         const best = near[0];
-        const p = pin(best.place, want, source.id, { by: 'address', why: 'restaurant on the street from the post', sourceAddress: want.address });
+        const p = pin({...best.place,address:addressRegion(want.address)?want.address:best.place.address}, want, source.id, { by: 'address', why: 'restaurant on the street from the post', sourceAddress: want.address });
         return { placeId: p.id };
       }
-      if (loose && scored.length) {
+      if (loose && scored.length && !addressRegion(want.address) && !hasFullAddress(want.address)) {
         // The address could not be placed, but the restaurant's name can: use the best guess.
         const g = decideRelaxed(scored, ctx.cityRef || ctx.userLoc || null);
         if (g.auto) {
@@ -374,13 +381,13 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
         options.push({name,address,lat:null,lng:null,kind:'address',isFood:true,score:0.5,reasons:['Save this supplied address without a map pin']});
         return {review:{want:stripRefs(want),options,why:mode==='verify'?'Verify every match is on':'Street address needs a city or state to be certain'}};
       }
-      const p = pin({ name, address, lat: null, lng: null, kind: 'address' }, { ...want, name }, source.id,
+      const p = pin({ name, address, ...(addressRegion(address)||{}), lat: null, lng: null, kind: 'address' }, { ...want, name }, source.id,
         { by: 'address-pending', why: 'address saved; map coordinates not available yet', sourceAddress: address });
       recovered.add(source.id);
       return { placeId: p.id };
     }
 
-    const scored = await geo.findRestaurant(want, ctx);
+    const scored = (await geo.findRestaurant(want, ctx)).filter(o=>!geographicConflict(want,o.place,ctx));
     const d = loose ? decideRelaxed(scored, near) : decide(scored);
     if (ctx.recipe) d.why = 'This looks like a home recipe, not a visit. Pin it anyway?';
     if (auto && allowAutomatic(mode,d)) {

@@ -5,6 +5,7 @@
 import { APP_UA } from './meta.js';
 import { featureToPlace, scoreCandidate, addressMatches, haversine } from './match.js';
 import { lookupCity } from '../data/cities.js';
+import { geographicConflict, addressRegion } from './geography.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -61,11 +62,13 @@ export function createGeo({ http, settings, spacingMs = 1100, readCache = () => 
 
   // Search for one restaurant candidate and score every result.
   async function findRestaurant(want, ctx = {}) {
-    const city = ctx.cityRef || (want.city ? lookupCity(want.city, want.region) : null);
+    const region=addressRegion(want.address);
+    const city = region ? lookupCity(region.city,region.region) : ctx.cityRef || (want.city ? lookupCity(want.city, want.region) : null);
     const bias = city || ctx.userLoc || null;
     const queries = [];
     if (want.address) queries.push([`${want.name} ${want.address}`, city, 13]);
-    if (city) queries.push([`${want.name} ${city.name}`, city, 11]);
+    if (region) queries.push([`${want.name} ${region.city}, ${region.region}, USA`, city, 11]);
+    else if (city) queries.push([`${want.name} ${city.name}`, city, 11]);
     queries.push([want.name, bias, city ? 11 : 13]);
     const seen = new Map();
     let lastErr = null;
@@ -73,6 +76,7 @@ export function createGeo({ http, settings, spacingMs = 1100, readCache = () => 
       try {
         const res = await search(q, { lat: b ? b.lat : null, lng: b ? b.lng : null, limit: 10, zoom });
         for (const p of res) {
+          if(geographicConflict(want,p,{...ctx,cityRef:region?null:city}))continue;
           const key = p.osm || `${p.name}@${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
           if (!seen.has(key)) seen.set(key, p);
         }
@@ -93,19 +97,20 @@ export function createGeo({ http, settings, spacingMs = 1100, readCache = () => 
   // number and street exist in several places, take the nearest one instead of
   // giving up. The result is then marked guess: true.
   async function findAddress(address, ctx = {}, { loose = false } = {}) {
-    const city = ctx.cityRef;
-    const ref = city || (loose && ctx.userLoc && ctx.userLoc.lat != null ? ctx.userLoc : null);
+    const region=addressRegion(address);
+    const city = region ? null : ctx.cityRef;
+    const ref = city || (!region && loose && ctx.userLoc && ctx.userLoc.lat != null ? ctx.userLoc : null);
     const q = city && !address.toLowerCase().includes(city.name.toLowerCase())
       ? [address, city.name, city.region].filter(Boolean).join(', ') : address;
     // Careful mode: no current-location bias for an address from a travel video.
     const res = await search(q, { lat: ref?.lat, lng: ref?.lng, limit: 10, zoom: 12 });
     // The city was assumed from where the user is, not given: label it a best guess.
     let assumed = !city && !!ref;
-    let matches = res.filter(p => addressMatches(address, p) &&
+    let matches = res.filter(p => addressMatches(address, p) && !geographicConflict({address},p,{cityRef:city}) &&
       (!ref || haversine(ref, p) < 60000));
     if (!matches.length && assumed) {
       // Nothing near the user: probably a travel video. Fall back to the careful rule (anywhere).
-      matches = res.filter(p => addressMatches(address, p));
+      matches = res.filter(p => addressMatches(address, p) && !geographicConflict({address},p,{cityRef:city}));
       assumed = false;
     }
     if (!matches.length) return null;
