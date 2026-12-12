@@ -1,3 +1,7 @@
+## 1.7.0
+
+- Regular opening-hour filters for documented weekly schedules. Unknown, conflicting and stale records never qualify as scheduled open. Explicit destination-local weekday/time, with holiday and live-status caveats.
+
 ## 1.6.0
 
 - Review and merge exact duplicate restaurant records while preserving links and history.

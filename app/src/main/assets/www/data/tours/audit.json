@@ -15,35 +15,235 @@
       "checked": "2026-12-12",
       "findings": "Wed-Sat 7:30am-3pm; Sun 9am-3pm; closed Mon-Tue.",
       "source": "https://twofatcatsbakery.com/about-us/visit-us/",
-      "second": ""
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            540,
+            900
+          ]
+        ],
+        "Mon": [],
+        "Tue": [],
+        "Wed": [
+          [
+            450,
+            900
+          ]
+        ],
+        "Thu": [
+          [
+            450,
+            900
+          ]
+        ],
+        "Fri": [
+          [
+            450,
+            900
+          ]
+        ],
+        "Sat": [
+          [
+            450,
+            900
+          ]
+        ]
+      }
     },
     "T146:2": {
       "status": "Active with schedule restrictions",
       "checked": "2026-12-12",
       "findings": "Wed-Sat 7:30am-3pm; Sun 9am-3pm; closed Mon-Tue.",
       "source": "https://twofatcatsbakery.com/about-us/visit-us/",
-      "second": ""
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            540,
+            900
+          ]
+        ],
+        "Mon": [],
+        "Tue": [],
+        "Wed": [
+          [
+            450,
+            900
+          ]
+        ],
+        "Thu": [
+          [
+            450,
+            900
+          ]
+        ],
+        "Fri": [
+          [
+            450,
+            900
+          ]
+        ],
+        "Sat": [
+          [
+            450,
+            900
+          ]
+        ]
+      }
     },
     "T001:3": {
       "status": "Active",
       "checked": "2026-12-12",
       "findings": "Farm market open year-round daily 8am-6pm; orchard picking is seasonal.",
       "source": "https://www.applecrest.com/frequently-asked-questions/",
-      "second": ""
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            480,
+            1080
+          ]
+        ],
+        "Mon": [
+          [
+            480,
+            1080
+          ]
+        ],
+        "Tue": [
+          [
+            480,
+            1080
+          ]
+        ],
+        "Wed": [
+          [
+            480,
+            1080
+          ]
+        ],
+        "Thu": [
+          [
+            480,
+            1080
+          ]
+        ],
+        "Fri": [
+          [
+            480,
+            1080
+          ]
+        ],
+        "Sat": [
+          [
+            480,
+            1080
+          ]
+        ]
+      }
     },
     "T088:11": {
       "status": "Active",
       "checked": "2026-12-12",
       "findings": "Farm market open year-round daily 8am-6pm; orchard picking is seasonal.",
       "source": "https://www.applecrest.com/frequently-asked-questions/",
-      "second": ""
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            480,
+            1080
+          ]
+        ],
+        "Mon": [
+          [
+            480,
+            1080
+          ]
+        ],
+        "Tue": [
+          [
+            480,
+            1080
+          ]
+        ],
+        "Wed": [
+          [
+            480,
+            1080
+          ]
+        ],
+        "Thu": [
+          [
+            480,
+            1080
+          ]
+        ],
+        "Fri": [
+          [
+            480,
+            1080
+          ]
+        ],
+        "Sat": [
+          [
+            480,
+            1080
+          ]
+        ]
+      }
     },
     "T001:4": {
       "status": "Active",
       "checked": "2026-12-12",
       "findings": "Operator lists Mon-Fri 8am-5pm; Sat-Sun 9am-3pm.",
       "source": "https://www.petsipies.com/",
-      "second": ""
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            540,
+            900
+          ]
+        ],
+        "Mon": [
+          [
+            480,
+            1020
+          ]
+        ],
+        "Tue": [
+          [
+            480,
+            1020
+          ]
+        ],
+        "Wed": [
+          [
+            480,
+            1020
+          ]
+        ],
+        "Thu": [
+          [
+            480,
+            1020
+          ]
+        ],
+        "Fri": [
+          [
+            480,
+            1020
+          ]
+        ],
+        "Sat": [
+          [
+            540,
+            900
+          ]
+        ]
+      }
     },
     "T001:5": {
       "status": "Active with schedule restrictions",
@@ -71,14 +271,72 @@
       "checked": "2026-12-12",
       "findings": "Thu 4pm-8pm; Fri-Sun noon-8pm; Mon-Wed closed.",
       "source": "https://www.bcooperbarbecue.com/",
-      "second": ""
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            720,
+            1200
+          ]
+        ],
+        "Mon": [],
+        "Tue": [],
+        "Wed": [],
+        "Thu": [
+          [
+            960,
+            1200
+          ]
+        ],
+        "Fri": [
+          [
+            720,
+            1200
+          ]
+        ],
+        "Sat": [
+          [
+            720,
+            1200
+          ]
+        ]
+      }
     },
     "T027:16": {
       "status": "Active with schedule restrictions",
       "checked": "2026-12-12",
       "findings": "Thu 4pm-8pm; Fri-Sun noon-8pm; Mon-Wed closed.",
       "source": "https://www.bcooperbarbecue.com/",
-      "second": ""
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            720,
+            1200
+          ]
+        ],
+        "Mon": [],
+        "Tue": [],
+        "Wed": [],
+        "Thu": [
+          [
+            960,
+            1200
+          ]
+        ],
+        "Fri": [
+          [
+            720,
+            1200
+          ]
+        ],
+        "Sat": [
+          [
+            720,
+            1200
+          ]
+        ]
+      }
     },
     "T005:2": {
       "status": "Active with schedule restrictions",
@@ -127,7 +385,46 @@
       "checked": "2026-12-12",
       "findings": "Operator lists Wed-Mon 9am-4pm; closed Tuesdays. Seasonal changes possible.",
       "source": "https://jaswellsfarm.com/contact-us/",
-      "second": "https://jaswellsfarm.com/"
+      "second": "https://jaswellsfarm.com/",
+      "weekly": {
+        "Sun": [
+          [
+            540,
+            960
+          ]
+        ],
+        "Mon": [
+          [
+            540,
+            960
+          ]
+        ],
+        "Tue": [],
+        "Wed": [
+          [
+            540,
+            960
+          ]
+        ],
+        "Thu": [
+          [
+            540,
+            960
+          ]
+        ],
+        "Fri": [
+          [
+            540,
+            960
+          ]
+        ],
+        "Sat": [
+          [
+            540,
+            960
+          ]
+        ]
+      }
     },
     "T108:29": {
       "status": "Active with schedule restrictions",
@@ -148,14 +445,92 @@
       "checked": "2026-12-12",
       "findings": "New address confirmed; Tue-Sun 8am-5pm; closed Mondays and listed holidays.",
       "source": "https://www.knausberryfarm.com/visit-us/",
-      "second": ""
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            480,
+            1020
+          ]
+        ],
+        "Mon": [],
+        "Tue": [
+          [
+            480,
+            1020
+          ]
+        ],
+        "Wed": [
+          [
+            480,
+            1020
+          ]
+        ],
+        "Thu": [
+          [
+            480,
+            1020
+          ]
+        ],
+        "Fri": [
+          [
+            480,
+            1020
+          ]
+        ],
+        "Sat": [
+          [
+            480,
+            1020
+          ]
+        ]
+      }
     },
     "T184:20": {
       "status": "Active with schedule restrictions",
       "checked": "2026-12-12",
       "findings": "New address confirmed; Tue-Sun 8am-5pm; closed Mondays and listed holidays.",
       "source": "https://www.knausberryfarm.com/visit-us/",
-      "second": ""
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            480,
+            1020
+          ]
+        ],
+        "Mon": [],
+        "Tue": [
+          [
+            480,
+            1020
+          ]
+        ],
+        "Wed": [
+          [
+            480,
+            1020
+          ]
+        ],
+        "Thu": [
+          [
+            480,
+            1020
+          ]
+        ],
+        "Fri": [
+          [
+            480,
+            1020
+          ]
+        ],
+        "Sat": [
+          [
+            480,
+            1020
+          ]
+        ]
+      }
     },
     "T119:7": {
       "status": "Active with access restrictions",
@@ -169,28 +544,159 @@
       "checked": "2026-12-12",
       "findings": "CORRECTION: operator lists Wed-Sat 7am-1pm; closed Sun-Tue, not through Wednesday. Confirm kringle preorder.",
       "source": "https://www.johnsonsbakery.com/",
-      "second": ""
+      "second": "",
+      "weekly": {
+        "Sun": [],
+        "Mon": [],
+        "Tue": [],
+        "Wed": [
+          [
+            420,
+            780
+          ]
+        ],
+        "Thu": [
+          [
+            420,
+            780
+          ]
+        ],
+        "Fri": [
+          [
+            420,
+            780
+          ]
+        ],
+        "Sat": [
+          [
+            420,
+            780
+          ]
+        ]
+      }
     },
     "T148:13": {
       "status": "Active with schedule restrictions",
       "checked": "2026-12-12",
       "findings": "Mon-Fri 11:30am-9:30pm; closed Sat-Sun.",
       "source": "https://grandcentralterminal.com/shop/oyster-bar-restaurant/",
-      "second": ""
+      "second": "",
+      "weekly": {
+        "Sun": [],
+        "Mon": [
+          [
+            690,
+            1290
+          ]
+        ],
+        "Tue": [
+          [
+            690,
+            1290
+          ]
+        ],
+        "Wed": [
+          [
+            690,
+            1290
+          ]
+        ],
+        "Thu": [
+          [
+            690,
+            1290
+          ]
+        ],
+        "Fri": [
+          [
+            690,
+            1290
+          ]
+        ],
+        "Sat": []
+      }
     },
     "T149:8": {
       "status": "Active with schedule restrictions",
       "checked": "2026-12-12",
       "findings": "Mon-Fri 11:30am-9:30pm; closed Sat-Sun.",
       "source": "https://grandcentralterminal.com/shop/oyster-bar-restaurant/",
-      "second": ""
+      "second": "",
+      "weekly": {
+        "Sun": [],
+        "Mon": [
+          [
+            690,
+            1290
+          ]
+        ],
+        "Tue": [
+          [
+            690,
+            1290
+          ]
+        ],
+        "Wed": [
+          [
+            690,
+            1290
+          ]
+        ],
+        "Thu": [
+          [
+            690,
+            1290
+          ]
+        ],
+        "Fri": [
+          [
+            690,
+            1290
+          ]
+        ],
+        "Sat": []
+      }
     },
     "T197:28": {
       "status": "Active with schedule restrictions",
       "checked": "2026-12-12",
       "findings": "Mon-Fri 11:30am-9:30pm; closed Sat-Sun.",
       "source": "https://grandcentralterminal.com/shop/oyster-bar-restaurant/",
-      "second": ""
+      "second": "",
+      "weekly": {
+        "Sun": [],
+        "Mon": [
+          [
+            690,
+            1290
+          ]
+        ],
+        "Tue": [
+          [
+            690,
+            1290
+          ]
+        ],
+        "Wed": [
+          [
+            690,
+            1290
+          ]
+        ],
+        "Thu": [
+          [
+            690,
+            1290
+          ]
+        ],
+        "Fri": [
+          [
+            690,
+            1290
+          ]
+        ],
+        "Sat": []
+      }
     },
     "T179:30": {
       "status": "Seasonal event; prepayment required",
@@ -218,7 +724,51 @@
       "checked": "2026-12-12",
       "findings": "Factory retail store open daily 11am-5pm.",
       "source": "https://plymouthcheese.com/pages/contact",
-      "second": ""
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            660,
+            1020
+          ]
+        ],
+        "Mon": [
+          [
+            660,
+            1020
+          ]
+        ],
+        "Tue": [
+          [
+            660,
+            1020
+          ]
+        ],
+        "Wed": [
+          [
+            660,
+            1020
+          ]
+        ],
+        "Thu": [
+          [
+            660,
+            1020
+          ]
+        ],
+        "Fri": [
+          [
+            660,
+            1020
+          ]
+        ],
+        "Sat": [
+          [
+            660,
+            1020
+          ]
+        ]
+      }
     },
     "T197:13": {
       "status": "Active with access restrictions",
@@ -232,21 +782,143 @@
       "checked": "2026-12-12",
       "findings": "Operator confirms the exact Woods Hole location, with daily service from 5am to 8pm and one annual closure.",
       "source": "https://www.piecoffee.com/",
-      "second": ""
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            300,
+            1200
+          ]
+        ],
+        "Mon": [
+          [
+            300,
+            1200
+          ]
+        ],
+        "Tue": [
+          [
+            300,
+            1200
+          ]
+        ],
+        "Wed": [
+          [
+            300,
+            1200
+          ]
+        ],
+        "Thu": [
+          [
+            300,
+            1200
+          ]
+        ],
+        "Fri": [
+          [
+            300,
+            1200
+          ]
+        ],
+        "Sat": [
+          [
+            300,
+            1200
+          ]
+        ]
+      }
     },
     "T001:7": {
       "status": "Active",
       "checked": "2026-12-12",
       "findings": "Exact bakery location confirmed; Sun 8am-4pm, Mon-Wed 9am-6pm, Thu-Sat 8am-7pm. Separate ice cream stand is seasonal.",
       "source": "https://www.wrightsri.com/",
-      "second": ""
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            480,
+            960
+          ]
+        ],
+        "Mon": [
+          [
+            540,
+            1080
+          ]
+        ],
+        "Tue": [
+          [
+            540,
+            1080
+          ]
+        ],
+        "Wed": [
+          [
+            540,
+            1080
+          ]
+        ],
+        "Thu": [
+          [
+            480,
+            1140
+          ]
+        ],
+        "Fri": [
+          [
+            480,
+            1140
+          ]
+        ],
+        "Sat": [
+          [
+            480,
+            1140
+          ]
+        ]
+      }
     },
     "T001:8": {
       "status": "Active with schedule restrictions",
       "checked": "2026-12-12",
       "findings": "Operator lists Wed-Sun noon-8pm, closed Mon-Tue; BBB confirms the street address.",
       "source": "https://www.oronoquefarms.com/",
-      "second": "https://www.bbb.org/us/ct/shelton/profile/bakery/oronoque-farms-gifts-bakery-0111-110094457"
+      "second": "https://www.bbb.org/us/ct/shelton/profile/bakery/oronoque-farms-gifts-bakery-0111-110094457",
+      "weekly": {
+        "Sun": [
+          [
+            720,
+            1200
+          ]
+        ],
+        "Mon": [],
+        "Tue": [],
+        "Wed": [
+          [
+            720,
+            1200
+          ]
+        ],
+        "Thu": [
+          [
+            720,
+            1200
+          ]
+        ],
+        "Fri": [
+          [
+            720,
+            1200
+          ]
+        ],
+        "Sat": [
+          [
+            720,
+            1200
+          ]
+        ]
+      }
     },
     "T001:9": {
       "status": "Active with schedule restrictions",
@@ -260,14 +932,102 @@
       "checked": "2026-12-12",
       "findings": "Exact address confirmed; Mon-Fri 8am-8pm, Sat 9am-8pm, Sun 9am-6pm.",
       "source": "https://www.littlepiecompany.com/",
-      "second": ""
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            540,
+            1080
+          ]
+        ],
+        "Mon": [
+          [
+            480,
+            1200
+          ]
+        ],
+        "Tue": [
+          [
+            480,
+            1200
+          ]
+        ],
+        "Wed": [
+          [
+            480,
+            1200
+          ]
+        ],
+        "Thu": [
+          [
+            480,
+            1200
+          ]
+        ],
+        "Fri": [
+          [
+            480,
+            1200
+          ]
+        ],
+        "Sat": [
+          [
+            540,
+            1200
+          ]
+        ]
+      }
     },
     "T001:11": {
       "status": "Active",
       "checked": "2026-12-12",
       "findings": "Gowanus pie shop at 439 3rd Ave confirmed; Mon-Fri 8am-6pm, Sat 9am-7pm, Sun 10am-7pm.",
       "source": "https://birdsblack.com/pages/locations",
-      "second": ""
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            600,
+            1140
+          ]
+        ],
+        "Mon": [
+          [
+            480,
+            1080
+          ]
+        ],
+        "Tue": [
+          [
+            480,
+            1080
+          ]
+        ],
+        "Wed": [
+          [
+            480,
+            1080
+          ]
+        ],
+        "Thu": [
+          [
+            480,
+            1080
+          ]
+        ],
+        "Fri": [
+          [
+            480,
+            1080
+          ]
+        ],
+        "Sat": [
+          [
+            540,
+            1140
+          ]
+        ]
+      }
     },
     "T001:12": {
       "status": "Active with schedule restrictions",
@@ -288,7 +1048,51 @@
       "checked": "2026-12-12",
       "findings": "Farm market address confirmed; Sun-Thu 9am-8pm, Fri-Sat 9am-9pm. Crop picking is seasonal.",
       "source": "https://www.johnsonsfarm.com/farm-market/hours/",
-      "second": ""
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            540,
+            1200
+          ]
+        ],
+        "Mon": [
+          [
+            540,
+            1200
+          ]
+        ],
+        "Tue": [
+          [
+            540,
+            1200
+          ]
+        ],
+        "Wed": [
+          [
+            540,
+            1200
+          ]
+        ],
+        "Thu": [
+          [
+            540,
+            1200
+          ]
+        ],
+        "Fri": [
+          [
+            540,
+            1260
+          ]
+        ],
+        "Sat": [
+          [
+            540,
+            1260
+          ]
+        ]
+      }
     },
     "T001:15": {
       "status": "Active with schedule restrictions",
@@ -304,5 +1108,6 @@
       "source": "https://www.bredenbecks.com/",
       "second": ""
     }
-  }
+  },
+  "hoursNote": "Transcribed from existing dated findings; regular weekly schedule only, not live status. Conflicting, seasonal, access-restricted or incomplete schedules omitted."
 }

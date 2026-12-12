@@ -2,6 +2,7 @@ import {locationKey,stopKey,validPoint} from './tours.js';
 import {addressRegion} from './geography.js';
 import {CITIES,US_STATES} from '../data/cities.js';
 import {haversine} from './match.js';
+import {scheduleStatus} from './tour-hours.js';
 
 export const CATEGORIES=[
  ['pie','🥧','Pies & pastries',/\b(pies?|pastr(y|ies)|cannoli|tarts?|strudel|kringle)\b/i],
@@ -59,6 +60,7 @@ export function discover(catalog,opts={}) {
    if(region&&!REGIONS[region]?.includes(st))continue;
    if(unvisited&&visited[id])continue;
    if(reviewed&&!review)continue;
+   if(opts.hoursFilter&&scheduleStatus(review,opts.day,opts.minute,opts.now??Date.now())!=='scheduled-open')continue;
    if(terms.length&&!terms.every(q=>(s.search+' '+normalize(US_STATES[st]||'')+' '+normalize(t.id)).includes(q)))continue;
    const d=geoMode||sort==='nearest'||sort==='nearcount'?distanceInfo(s,origin,pointFor):null;
    if(geoMode&&(!d||d.miles>radius))continue;
