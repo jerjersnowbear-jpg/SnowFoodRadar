@@ -2,7 +2,7 @@
 # Installs the debug build on an Android emulator, shares real food posts to it the
 # way the Share sheet does, waits for the pipeline, and saves screenshots, the
 # saved data and the log to device-results/.
-set -u
+set -uo pipefail
 PKG=com.snowmastered.foodradar
 APK="${1:-app-debug.apk}"
 OUT=device-results
@@ -48,6 +48,15 @@ ui "SnowApp.debug.openFirstReview()" 4;                    shot 06-review
 ui "SnowApp.onBack();SnowApp.debug.go('nearby')" 4;        shot 07-nearby
 ui "SnowApp.debug.go('you')" 4;                            shot 08-you
 
+# Exercise the actual bundled catalog and controls, not just the source files.
+ui "SnowApp.debug.go('tours')" 4
+ui "console.log('TOUR_CATALOG ' + (document.querySelector('#tour-list')?.textContent.includes('200 tours found') ? 'PASS' : 'FAIL')); document.querySelector('[data-act=tour-open][data-id=T001]')?.click()" 5
+ui "console.log('TOUR_DETAIL ' + (document.querySelectorAll('.tour-stop').length===30 && document.querySelector('#view-tours').textContent.includes('East Coast Pie Tour') && document.querySelector('#view-tours').textContent.includes('Not independently rechecked') ? 'PASS' : 'FAIL'));document.querySelector('[data-act=tour-visit][data-n=\"1\"]')?.click()" 3
+ui "console.log('TOUR_VISIT ' + (document.querySelector('#view-tours').textContent.includes('1 of 30 visited') ? 'PASS' : 'FAIL'))" 2
+shot 10-tour
+ui "SnowApp.debug.go('you');document.querySelector('[data-act=match-mode][data-v=verify]')?.click()" 3
+ui "console.log('MATCH_SETTING ' + (document.querySelector('[data-act=match-mode][data-v=verify]')?.getAttribute('aria-pressed')==='true' ? 'PASS' : 'FAIL'))" 2
+
 # Content-Security-Policy: the page must not report any blocked resource.
 ui "document.addEventListener('securitypolicyviolation', e => console.log('CSP-VIOLATION ' + e.violatedDirective + ' ' + e.blockedURI))" 2
 
@@ -75,4 +84,19 @@ grep -E "CSP-VIOLATION|Content Security Policy" "$OUT/logcat-full.txt" > "$OUT/c
 echo "CSP violations: $(wc -l < "$OUT/csp.txt")" | tee -a "$OUT/secret.txt"
 if adb shell pidof "$PKG" > /dev/null; then echo "App still running: yes" | tee "$OUT/alive.txt"; else echo "App still running: NO (crash?)" | tee "$OUT/alive.txt"; fi
 
-python3 tests/device/report.py "$OUT/data.json" tests/device/links.txt | tee "$OUT/report.txt"
+python3 tests/device/report.py "$OUT/data.json" tests/device/links.txt | tee "$OUT/report.txt" || exit 1
+grep -oE '(TOUR_CATALOG|TOUR_DETAIL|TOUR_VISIT|MATCH_SETTING) (PASS|FAIL)' "$OUT/logcat-full.txt" | sort -u | tee "$OUT/tour-tests.txt"
+for check in TOUR_CATALOG TOUR_DETAIL TOUR_VISIT MATCH_SETTING; do
+  grep -qx "$check PASS" "$OUT/tour-tests.txt" || exit 1
+  if grep -qx "$check FAIL" "$OUT/tour-tests.txt"; then exit 1; fi
+done
+grep -qx 'Secret stored encrypted: yes' "$OUT/secret.txt" || exit 1
+grep -qx 'SECRET_SELFTEST PASS' "$OUT/secret.txt" || exit 1
+grep -qx 'CSP violations: 0' "$OUT/secret.txt" || exit 1
+grep -qx 'App still running: yes' "$OUT/alive.txt" || exit 1
+python3 - "$OUT/data.json" <<'PY'
+import json,sys
+d=json.load(open(sys.argv[1]))
+assert d['settings']['matchMode']=='verify', 'matching mode not persisted after restart'
+assert d['settings']['tourVisited']['T001:1'] is True, 'tour visit not persisted after restart'
+PY

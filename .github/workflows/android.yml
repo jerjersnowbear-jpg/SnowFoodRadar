@@ -63,6 +63,7 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           cp app/build/outputs/apk/release/app-release.apk "SnowFoodRadar-${VERSION}.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "SnowFoodRadar-${VERSION}.apk"
           # The APK people install must never be debuggable.
           if "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "SnowFoodRadar-${VERSION}.apk" | grep -q "application-debuggable"; then
             echo "::error::Release APK is debuggable"; exit 1
@@ -79,15 +80,6 @@ jobs:
           name: debug-apk-test-only
           path: app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Publish to Releases (download from your phone)
-        if: github.ref == 'refs/heads/main' && env.SIGNING == 'private'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="v${VERSION}-build.${{ github.run_number }}"
-          NOTE="Install on Android: download the APK below on your phone and open it. Allow installs from your browser or Files app if asked."
-          NOTE="$NOTE Signed with your private key: later builds install over this one."
-          gh release create "$TAG" "SnowFoodRadar-${VERSION}.apk" --title "SnowFood Radar ${VERSION} (build ${{ github.run_number }})" --notes "$NOTE" --latest
 
   device-test:
     # Installs the app on a real Android emulator, shares real food posts to it,
@@ -136,3 +128,21 @@ jobs:
           git add -A
           git -c user.name="SnowFood CI" -c user.email="ci@users.noreply.github.com" commit -q -m "Emulator results for ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" device-results
+
+  publish:
+    # Never promote a candidate that failed its emulator checks.
+    needs: [build, device-test]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SnowFoodRadar-${{ needs.build.outputs.version }}
+      - name: Publish tested release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          TAG="v${VERSION}-build.${{ github.run_number }}"
+          gh release create "$TAG" "SnowFoodRadar-${VERSION}.apk" --target "$GITHUB_SHA" --title "SnowFood Radar ${VERSION} (build ${{ github.run_number }})" --notes "Signed release candidate passed engine and Android emulator gates." --latest

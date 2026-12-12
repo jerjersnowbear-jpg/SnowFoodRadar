@@ -1,3 +1,9 @@
+## 1.2.0
+
+- Import 32 independent tour-stop assessments; label the remaining entries as not independently rechecked. Preserve original evidence and new findings separately.
+- Add Android UI tests for tour loading, tour detail, visit tracking and matching preference persistence.
+- Fail the release gate on missing shares, unexpected results, CSP violations, encryption failures or app crashes. Publish only after engine and emulator gates pass.
+
 ## 1.1.0
 
 - Three user-selectable restaurant matching modes: Best Guess, Balanced, Verify All.

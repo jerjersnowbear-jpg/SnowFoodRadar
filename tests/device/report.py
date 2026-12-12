@@ -15,14 +15,19 @@ def norm(u):
     return (u or '').split('?')[0].rstrip('/')
 
 rows, ok = [], 0
+seen = set()
 for s in reversed(data.get('sources', [])):
     url = s.get('originalUrl') or s.get('url') or ''
-    want = next((e for u, e in expect.items() if norm(u) == norm(url)), 'any')
+    match = next((u for u in expect if norm(u) == norm(url)), None)
+    if match is None:
+        continue
+    seen.add(match)
+    want = expect[match]
     got = s.get('status')
     reviews = s.get('review') or []
     options = [o.get('name', '') + ' @ ' + (o.get('address') or '') for r in reviews for o in (r.get('options') or [])][:4]
     found = got == 'pinned' or (got == 'review' and bool(options))
-    good = want == 'any' or (want == 'pin' and got == 'pinned') or (want == 'review' and got == 'review') or (want == 'found' and found)
+    good = (want == 'any' and got in ('pinned', 'review', 'notfood', 'dismissed')) or (want == 'pin' and got == 'pinned') or (want == 'review' and got == 'review') or (want == 'found' and found)
     ok += 1 if good else 0
     names = [places[i]['name'] for i in s.get('placeIds', []) if i in places]
     rows.append('\n'.join([
@@ -36,3 +41,9 @@ for s in reversed(data.get('sources', [])):
     ]))
 print('\n'.join(rows))
 print(f"\n{ok}/{len(rows)} links behaved as expected; {len(places)} places on the map")
+
+missing = set(expect) - seen
+for url in sorted(missing):
+    print(f'MISS missing expected share: {url}')
+if missing or ok != len(rows) or len(rows) != len(expect):
+    sys.exit(1)
