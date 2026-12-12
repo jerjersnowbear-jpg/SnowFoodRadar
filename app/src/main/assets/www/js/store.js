@@ -2,6 +2,7 @@
 // written atomically with rolling backups by the Android side).
 
 import { emojiFor, cuisineById } from './data/food.js';
+import { mergePlaceData } from './engine/duplicates.js';
 
 export const SCHEMA = 5;
 
@@ -133,6 +134,13 @@ export function createStore(native) {
       if ('cuisine' in patch && !('emoji' in patch)) p.emoji = emojiFor(p.cuisine || p.cuisineText);
       changed('places');
       return p;
+    },
+    mergePlaces(keepId,removeId) {
+      const a=api.place(keepId),b=api.place(removeId);if(!a||!b)throw Error('Restaurant no longer exists');
+      const merged=mergePlaceData(a,b);
+      for(const s of db.sources){if((s.placeIds||[]).includes(removeId)){s.placeIds=[...new Set(s.placeIds.map(id=>id===removeId?keepId:id))];if(!merged.sourceIds.includes(s.id))merged.sourceIds.push(s.id);}}
+      for(const id of merged.sourceIds){const s=api.source(id);if(s&&!s.placeIds.includes(keepId))s.placeIds.push(keepId);}
+      Object.assign(a,merged);db.places=db.places.filter(p=>p.id!==removeId);changed('all');flush();return a;
     },
     removePlace(id) {
       db.places = db.places.filter((p) => p.id !== id);

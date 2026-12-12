@@ -1,5 +1,7 @@
 ## 1.5.0
 
+- Review and merge strong duplicate restaurant matches with linked videos, dishes, notes and visit status preserved; never silently merge different branches.
+
 - Weekend itinerary generator based on known coordinates, estimated driving time, meal duration and return trip; save into custom tours.
 - Full-catalog road-trip corridor discovery, with optional user-configured HTTPS OSRM routing and explicitly labeled straight-line fallback.
 
