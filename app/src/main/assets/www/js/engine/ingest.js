@@ -7,6 +7,7 @@ import { analyzeText, normalizeSpaces } from './extract.js';
 import { decide, decideRelaxed, findSamePlace, haversine, addressMatches, nameSimilarity, normName } from './match.js';
 import { CITIES, cityLabel } from '../data/cities.js';
 import { emojiFor } from '../data/food.js';
+import { matchMode, hasFullAddress, allowAutomatic } from './policy.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -98,7 +99,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   function resumePending() {
     for (const s of store.db.sources) {
       if (s.status === 'queued' || s.status === 'working') enqueue(s.id);
-      else if (store.settings.autoPin && !s.analysis?.recipe && !recovered.has(s.id) &&
+      else if (matchMode(store.settings) !== 'verify' && !s.analysis?.recipe && !recovered.has(s.id) &&
         ((s.status === 'review' && s.review.some(r => r.want?.address)) ||
          (s.status === 'pinned' && s.placeIds.some(id => store.place(id)?.match?.by === 'address-pending')))) {
         recovered.add(s.id);
@@ -284,7 +285,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     // A single address-backed venue beats unlocated, speculative name fragments.
     if (pinned.some(id => ['address', 'address-pending'].includes(store.place(id)?.match?.by)) && !recipe && by === 'free')
       keepReviews = keepReviews.filter(r => r.want.address || r.want.confidence >= 0.85);
-    if (keepReviews.some((r) => r.options.length)) keepReviews = keepReviews.filter((r) => r.options.length || r.want.confidence >= 0.6 || by === 'ai');
+    if (matchMode(store.settings) !== 'verify' && keepReviews.some((r) => r.options.length)) keepReviews = keepReviews.filter((r) => r.options.length || r.want.confidence >= 0.6 || by === 'ai');
     // A recipe that names several things asks once, with every option together.
     if (recipe && keepReviews.length > 1) {
       const options = keepReviews.flatMap((r) => r.options).slice(0, 6);
@@ -299,7 +300,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   // Retry previously saved addresses and old address-backed reviews without
   // making the user re-share the post or re-enter the address.
   async function recoverKnown(source) {
-    if (!store.settings.autoPin || source.analysis?.recipe) return;
+    if (matchMode(store.settings) === 'verify' || source.analysis?.recipe) return;
     const ctx = { userLoc: userLoc(), recipe: false, text: source.caption || '' };
     for (const id of source.placeIds.slice()) {
       const p = store.place(id);
@@ -325,18 +326,23 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
 
   // "Ask me less" (default on): pin the most likely match instead of asking,
   // and keep the runners-up for a one-tap "Change" on the spot's page.
-  function askLess() { return store.settings.askLess !== false; }
+  function askLess() { return matchMode(store.settings) === 'best'; }
 
   async function locate(want, ctx, source) {
-    const auto = store.settings.autoPin && !ctx.recipe;
-    const loose = askLess();
+    const mode = matchMode(store.settings);
+    const auto = mode !== 'verify' && !ctx.recipe;
+    const loose = mode === 'best';
     const near = ctx.cityRef || ctx.userLoc || null;
     // Address is stronger evidence than the spelling of a restaurant name.
     // Retain the post address even if a map provider cannot locate it today.
-    if (auto && want.address && /^\s*\d{1,6}\s+\S/.test(want.address)) {
+    if (!ctx.recipe && want.address && /^\s*\d{1,6}\s+\S/.test(want.address)) {
       let addr = null;
       try { addr = await geo.findAddress(want.address, ctx, { loose }); } catch { /* save anyway */ }
-      if (addr) {
+      if (addr && mode === 'verify') {
+        const candidate = { ...addr, name: want.name || addr.name || 'Restaurant at ' + want.address, kind:'address', isFood:true };
+        return { review: { want:stripRefs(want), options:[slimOption({place:candidate,score:1,reasons:['street address from the post']})], why:'Verify every match is on' } };
+      }
+      if (addr && auto) {
         const name = want.name || (addr.isFood ? addr.name : '') || 'Restaurant at ' + want.address;
         const p = pin({ ...addr, name, osm: '', kind: 'address' }, { ...want, name }, source.id,
           { by: 'address', why: addr.guess ? 'best guess for the address' : 'street address from the post', sourceAddress: want.address, ...(addr.guess ? { guess: true } : {}) });
@@ -347,14 +353,14 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       let scored = [];
       if (want.name) try { scored = await geo.findRestaurant(want, ctx); } catch { /* save anyway */ }
       const near = scored.filter(o => o.place.isFood && o.sim >= 0.68 && addressMatches(want.address, o.place, 2));
-      if (near.length && near.every(o => haversine(near[0].place, o.place) < 120)) {
+      if (auto && near.length && near.every(o => haversine(near[0].place, o.place) < 120) && (loose || near.every(o => addressMatches(want.address,o.place)))) {
         const best = near[0];
         const p = pin(best.place, want, source.id, { by: 'address', why: 'restaurant on the street from the post', sourceAddress: want.address });
         return { placeId: p.id };
       }
       if (loose && scored.length) {
         // The address could not be placed, but the restaurant's name can: use the best guess.
-        const g = decideRelaxed(scored, near);
+        const g = decideRelaxed(scored, ctx.cityRef || ctx.userLoc || null);
         if (g.auto) {
           const p = pin(g.best.place, want, source.id, { by: 'osm', score: Math.round(g.best.score * 100) / 100, why: 'best guess from the name; the address could not be placed', sourceAddress: want.address, guess: true });
           if (g.branches.length && !p.branches) store.updatePlace(p.id, { branches: g.branches.map((b) => slimBranch(b.place)) });
@@ -363,6 +369,11 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       }
       const name = want.name || 'Restaurant at ' + want.address;
       const address = want.address;
+      if (mode === 'verify' || (mode === 'balanced' && store.settings.matchMode === 'balanced' && !hasFullAddress(address))) {
+        const options = scored.filter(o=>o.place.isFood || o.sim>=0.8).slice(0,5).map(slimOption);
+        options.push({name,address,lat:null,lng:null,kind:'address',isFood:true,score:0.5,reasons:['Save this supplied address without a map pin']});
+        return {review:{want:stripRefs(want),options,why:mode==='verify'?'Verify every match is on':'Street address needs a city or state to be certain'}};
+      }
       const p = pin({ name, address, lat: null, lng: null, kind: 'address' }, { ...want, name }, source.id,
         { by: 'address-pending', why: 'address saved; map coordinates not available yet', sourceAddress: address });
       recovered.add(source.id);
@@ -372,7 +383,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const scored = await geo.findRestaurant(want, ctx);
     const d = loose ? decideRelaxed(scored, near) : decide(scored);
     if (ctx.recipe) d.why = 'This looks like a home recipe, not a visit. Pin it anyway?';
-    if (d.auto && auto) {
+    if (auto && (store.settings.matchMode ? allowAutomatic(mode,d) : d.auto)) {
       if (d.branchGuess && !d.guess) {
         const found = [d.best, ...d.branches].map((b) => findSamePlace(store.db.places, b.place)).filter(Boolean);
         const known = found.find((x) => !(x.match && x.match.branchGuess)) || found[0];
@@ -383,7 +394,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       return { placeId: p.id };
     }
     const options = d.list.filter((o) => o.place.isFood || o.sim >= 0.8 || o.place.kind === 'address');
-    return { review: { want: stripRefs(want), options: options.slice(0, 6).map(slimOption), why: d.why } };
+    return { review: { want: stripRefs(want), options: options.slice(0, 6).map(slimOption), why: mode === 'verify' && !ctx.recipe ? 'Verify every match is on' : d.branchGuess && mode==='balanced' ? 'Several branches match' : d.why } };
   }
 
   function slimBranch(pl) {
@@ -424,7 +435,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     if (!s) return null;
     const r = s.review[reviewIndex];
     const want = { ...(r ? r.want : {}), name: option.name || r?.want?.name };
-    const p = pin(option, want, sourceId, { by: option.by || 'picked', why: 'you picked it' });
+    const p = pin(option, want, sourceId, { by: option.lat == null && option.address ? 'address-pending' : option.by || 'picked', why: 'you picked it', ...(option.address ? {sourceAddress:option.address}: {}) });
     const review = s.review.filter((_, i) => i !== reviewIndex);
     store.updateSource(sourceId, { review, status: review.length ? 'review' : 'pinned' });
     native.haptic('success');

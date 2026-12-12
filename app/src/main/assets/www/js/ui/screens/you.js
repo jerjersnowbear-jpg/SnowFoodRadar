@@ -6,6 +6,7 @@ import { PLATFORMS } from '../../engine/links.js';
 import { backupJson, parseBackup, kml, csv } from '../exports.js';
 import { loadSamples, clearSamples } from '../sample.js';
 import { FEATURES } from '../../config.js';
+import { matchMode, MATCH_MODES } from '../../engine/policy.js';
 
 function hashDeg(id) { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return (Math.abs(h) % 17) - 8; }
 
@@ -86,8 +87,7 @@ export function renderYou(ctx) {
       </div>` : ''}
 
       <div class="card">
-        <div class="setting"><div class="grow"><b>Pin automatically</b><span>Save spots on the map by themselves. Turn off to check every one first.</span></div><label class="toggle"><input type="checkbox" data-act="set-bool" data-k="autoPin" ${s.autoPin ? 'checked' : ''}><span></span></label></div>
-        <div class="setting"><div class="grow"><b>Ask me less</b><span>When it isn't sure, pin the most likely place anyway. The spot then says "Best guess" with a one-tap Change. Turn off to be asked instead.</span></div><label class="toggle"><input type="checkbox" data-act="set-bool" data-k="askLess" ${s.askLess !== false ? 'checked' : ''}><span></span></label></div>
+        <div class="setting" style="display:block"><b>Restaurant matching</b><p class="small muted">Choose how much you want to verify.</p><div class="seg" aria-label="Restaurant matching mode">${[['best','Best guess'],['balanced','Balanced'],['verify','Verify all']].map(([v,label])=>`<button class="${matchMode(s)===v?'on':''}" aria-pressed="${matchMode(s)===v}" data-act="match-mode" data-v="${v}">${label}</button>`).join('')}</div><p class="small muted">${({best:'Save the most likely match; change it any time.',balanced:'Save clear matches and complete addresses; ask about ambiguous branches.',verify:'Review each automatically detected restaurant before saving.'})[matchMode(s)]}</p></div>
         <div class="setting"><div class="grow"><b>Map look</b></div><div class="seg" style="width:170px"><button class="${s.mapStyle !== 'day' ? 'on' : ''}" data-act="map-style" data-v="night">Night</button><button class="${s.mapStyle === 'day' ? 'on' : ''}" data-act="map-style" data-v="day">Day</button></div></div>
         <div class="setting"><div class="grow"><b>Distance</b></div><div class="seg" style="width:170px"><button class="${s.units !== 'km' ? 'on' : ''}" data-act="set-units" data-v="mi">Miles</button><button class="${s.units === 'km' ? 'on' : ''}" data-act="set-units" data-v="km">Km</button></div></div>
         <div class="setting"><div class="grow"><b>Place search</b><span>${s.placeSearch === 'off' ? 'Off: you place every pin yourself.' : s.photonUrl ? 'Your server: ' + esc(s.photonUrl) : 'Photon (OpenStreetMap), free public server'}</span></div><button class="btn small" data-act="place-search">Change</button></div>
@@ -126,6 +126,7 @@ async function saveExport(ctx, name, mime, text) {
 const stamp = () => new Date().toISOString().slice(0, 10);
 
 export const youActions = {
+  'match-mode'(ctx,el) { const v=el.dataset.v; if(!MATCH_MODES.includes(v))return; ctx.store.setSetting('matchMode',v); ctx.store.setSetting('autoPin',v!=='verify');ctx.store.setSetting('askLess',v==='best');ctx.store.flush();renderYou(ctx);toast('Matching preference saved'); },
   'show-list'(ctx, el) { ctx.state.filter = { status: 'all', cuisine: null, list: el.dataset.v }; ctx.go('map'); ctx.refreshMap(); setTimeout(() => ctx.mapView?.fit(ctx.visiblePlaces()), 200); },
   async 'new-list-you'(ctx) {
     const name = await promptDialog('New list', { placeholder: 'e.g. Anniversary dinner', okLabel: 'Create' });
