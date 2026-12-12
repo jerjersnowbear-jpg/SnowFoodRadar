@@ -14,6 +14,7 @@ import { haversine, hype } from './ui/spatial.js';
 import { renderInbox, inboxActions } from './ui/screens/inbox.js';
 import { renderNearby, nearbyActions } from './ui/screens/nearby.js';
 import { renderYou, youActions } from './ui/screens/you.js';
+import { renderTours, tourActions, closeTourDetail } from './ui/screens/tours.js';
 import { openPlace, placeActions, refreshPlaceSheet } from './ui/screens/place.js';
 import { openReview, reviewActions } from './ui/screens/review.js';
 import { loadSamples } from './ui/sample.js';
@@ -47,7 +48,7 @@ const ctx = {
   syncAlerts,
 };
 
-const actions = { ...inboxActions, ...nearbyActions, ...youActions, ...placeActions, ...reviewActions };
+const actions = { ...inboxActions, ...nearbyActions, ...youActions, ...placeActions, ...reviewActions, ...tourActions };
 
 // ---------- tabs ----------
 
@@ -65,6 +66,7 @@ function renderTab() {
   if (state.tab === 'inbox') renderInbox(ctx);
   else if (state.tab === 'nearby') renderNearby(ctx);
   else if (state.tab === 'you') renderYou(ctx);
+  else if (state.tab === 'tours') renderTours(ctx);
   else renderMapOverlay();
 }
 
@@ -372,6 +374,7 @@ window.SnowApp = {
     if (closeSheet()) return true;
     if (!$('#search-results').classList.contains('hidden')) { $('#search-results').classList.add('hidden'); return true; }
     if (state.query) { $('#search').value = ''; renderSearch(); return true; }
+    if (state.tab === 'tours' && closeTourDetail(ctx)) return true;
     if (state.tab !== 'map') { go('map'); return true; }
     return false;
   },
