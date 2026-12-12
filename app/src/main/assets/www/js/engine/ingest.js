@@ -449,7 +449,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     if (parsed.lat != null) {
       place = { name, lat: parsed.lat, lng: parsed.lng, address: share.address || '', isFood: true, kind: 'maps-link' };
       try {
-        const near = await geo.search(name, { lat: parsed.lat, lng: parsed.lng, limit: 5, zoom: 16 });
+        const near = await geo.search(name, { lat: parsed.lat, lng: parsed.lng, limit: 5, zoom: 16, precise: true });
         const same = near.find((n) => haversine(n, parsed) < 120 && n.isFood);
         if (same) place = { ...same, name, address: share.address || same.address };
         else if (!place.address) { const rev = await geo.reverse(parsed.lat, parsed.lng); if (rev) place.address = rev.address; }

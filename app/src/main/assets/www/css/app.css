@@ -13,7 +13,7 @@
   --line2: #2F5260;
   --text: #EEF7F5;
   --muted: #9DB3BB;
-  --dim: #6E8890;
+  --dim: #869EA6; /* at least 4.5:1 on every panel color (WCAG AA for small text) */
   --mint: #54D6B1;
   --mint-d: #2E9C80;
   --amber: #FFB547;
@@ -42,7 +42,7 @@ h3 { font-weight: 600; font-size: 16px; }
 .muted { color: var(--muted); }
 .dim { color: var(--dim); }
 .small { font-size: 13px; }
-.tiny { font-size: 11.5px; letter-spacing: .02em; }
+.tiny { font-size: 12px; letter-spacing: .02em; }
 .row { display: flex; align-items: center; gap: 10px; }
 .wrap { flex-wrap: wrap; }
 .grow { flex: 1; min-width: 0; }
@@ -59,7 +59,7 @@ h3 { font-weight: 600; font-size: 16px; }
 #view-map { padding: 0; overflow: hidden; }
 
 nav#tabs { height: var(--nav-h); display: grid; grid-template-columns: repeat(4, 1fr); background: var(--bg2); border-top: 1px solid var(--line); position: relative; z-index: 30; }
-nav#tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--dim); font-size: 11.5px; font-weight: 700; letter-spacing: .02em; position: relative; }
+nav#tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--dim); font-size: 12px; font-weight: 700; letter-spacing: .02em; position: relative; }
 nav#tabs button svg { width: 24px; height: 24px; }
 nav#tabs button.on { color: var(--mint); }
 nav#tabs button.on::before { content: ''; position: absolute; top: -1px; left: 30%; right: 30%; height: 3px; border-radius: 0 0 3px 3px; background: var(--mint); }
@@ -199,7 +199,7 @@ label.lbl { display: block; font-size: 12.5px; font-weight: 700; color: var(--mu
 .src:last-child { border-bottom: 0; }
 .src .thumb { width: 54px; height: 72px; flex: none; border-radius: 10px; object-fit: cover; background: var(--panel2); display: grid; place-items: center; font-size: 22px; overflow: hidden; }
 .src .thumb img { width: 100%; height: 100%; object-fit: cover; }
-.plat { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); }
+.plat { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); }
 .plat i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
 .verdict { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .verdict button { height: 46px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); font-weight: 700; color: var(--muted); }

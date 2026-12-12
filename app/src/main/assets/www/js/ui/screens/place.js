@@ -107,7 +107,7 @@ function html(ctx, p) {
 
   <div class="section">
     <div class="section-h"><h3>Lists</h3><button class="btn small ghost" data-act="new-list">${icon('plus')} List</button></div>
-    <div class="chips wrap">${db.lists.map((l) => `<button class="chip ${p.lists.includes(l.id) ? 'on' : ''}" data-act="toggle-list" data-v="${l.id}">${esc(l.emoji)} ${esc(l.name)}</button>`).join('')}</div>
+    <div class="chips wrap">${db.lists.map((l) => `<button class="chip ${p.lists.includes(l.id) ? 'on' : ''}" data-act="toggle-list" data-v="${esc(l.id)}">${esc(l.emoji)} ${esc(l.name)}</button>`).join('')}</div>
   </div>
 
   <div class="section small dim" style="line-height:1.6">

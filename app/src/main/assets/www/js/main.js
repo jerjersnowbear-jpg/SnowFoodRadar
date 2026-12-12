@@ -150,10 +150,9 @@ function renderMapOverlay() {
 
 function initMap() {
   const container = $('#map');
-  const last = store.db.places.length ? null : null;
   ctx.mapView = createMapView({
     container,
-    initial: { mode: store.settings.mapStyle, center: last },
+    initial: { mode: store.settings.mapStyle, center: null },
     onSelect: (id) => { if (id) ctx.openPlace(id, { fly: false }); else if (state.openPlaceId) closeSheet(); },
     onOffline: (msg, transient) => {
       const b = $('#map-banner');
@@ -217,7 +216,7 @@ function renderSearch() {
   const box = $('#search-results');
   if (!q) { box.classList.add('hidden'); return; }
   const hits = visiblePlaces().slice(0, 8);
-  const html = hits.map((p) => `<button data-act="open-place" data-id="${p.id}"><span style="font-size:22px">${esc(p.emoji)}</span><span class="grow"><b class="ell" style="display:block">${esc(p.name)}</b><span class="small muted ell" style="display:block">${esc([cuisineById(p.cuisine)?.label, p.city, p.dishes.slice(0, 2).map((d) => d.name).join(', ')].filter(Boolean).join(' · '))}</span></span></button>`).join('');
+  const html = hits.map((p) => `<button data-act="open-place" data-id="${esc(p.id)}"><span style="font-size:22px">${esc(p.emoji)}</span><span class="grow"><b class="ell" style="display:block">${esc(p.name)}</b><span class="small muted ell" style="display:block">${esc([cuisineById(p.cuisine)?.label, p.city, p.dishes.slice(0, 2).map((d) => d.name).join(', ')].filter(Boolean).join(' · '))}</span></span></button>`).join('');
   box.innerHTML = html + `<button data-act="search-world" data-q="${esc(q)}">${icon('search')}<span class="grow">Find “${esc(q)}” on the map</span></button>`;
   box.classList.remove('hidden');
 }
@@ -229,7 +228,7 @@ async function searchWorld(q) {
     if (my !== searchSeq) return;
     const box = $('#search-results');
     if (!res.length) { toast('Nothing found for that'); return; }
-    box.innerHTML = res.slice(0, 6).map((r) => `<button data-act="fly" data-lat="${r.lat}" data-lng="${r.lng}"><span style="font-size:20px">${r.isFood ? '🍽️' : '📍'}</span><span class="grow"><b class="ell" style="display:block">${esc(r.name)}</b><span class="small muted ell" style="display:block">${esc(r.address || '')}</span></span></button>`).join('');
+    box.innerHTML = res.slice(0, 6).map((r) => `<button data-act="fly" data-lat="${esc(r.lat)}" data-lng="${esc(r.lng)}"><span style="font-size:20px">${r.isFood ? '🍽️' : '📍'}</span><span class="grow"><b class="ell" style="display:block">${esc(r.name)}</b><span class="small muted ell" style="display:block">${esc(r.address || '')}</span></span></button>`).join('');
     box.classList.remove('hidden');
   } catch (e) { toast(String(e.message || e)); }
 }
@@ -267,10 +266,10 @@ ingest.on((e) => {
     if (e.status === 'pinned') {
       const names = (e.placeIds || s.placeIds).map((id) => store.place(id)?.name).filter(Boolean);
       const first = (e.placeIds || s.placeIds)[0];
-      pulse(`<div class="done-ico">📍</div><div class="grow"><div class="t1 ell">${(e.placeIds || s.placeIds).some(id => store.place(id)?.lat == null) ? 'Saved' : 'Added'} ${esc(names.join(', ') || 'it')}</div><div class="t2 ell">${esc(sourceLabel(s))}</div></div><button class="btn small primary" data-act="open-place" data-id="${first}">View</button>`, 6500);
+      pulse(`<div class="done-ico">📍</div><div class="grow"><div class="t1 ell">${(e.placeIds || s.placeIds).some(id => store.place(id)?.lat == null) ? 'Saved' : 'Added'} ${esc(names.join(', ') || 'it')}</div><div class="t2 ell">${esc(sourceLabel(s))}</div></div><button class="btn small primary" data-act="open-place" data-id="${esc(first)}">View</button>`, 6500);
       if (first && state.tab === 'map' && !sheetOpen()) { ctx.mapView?.select(first); }
     } else if (e.status === 'review') {
-      pulse(`<div class="done-ico" style="background:rgba(255,181,71,.15)">👀</div><div class="grow"><div class="t1 ell">Help me pick the right spot</div><div class="t2 ell">${esc(sourceLabel(s))}</div></div><button class="btn small amber" data-act="open-review" data-id="${s.id}" data-i="0">Check</button>`, 9000);
+      pulse(`<div class="done-ico" style="background:rgba(255,181,71,.15)">👀</div><div class="grow"><div class="t1 ell">Help me pick the right spot</div><div class="t2 ell">${esc(sourceLabel(s))}</div></div><button class="btn small amber" data-act="open-review" data-id="${esc(s.id)}" data-i="0">Check</button>`, 9000);
     } else if (e.status === 'notfood') {
       pulse(`<div class="done-ico" style="background:var(--panel2)">🤔</div><div class="grow"><div class="t1">That didn't look like food</div><div class="t2 ell">Saved in Inbox if you want to add it anyway</div></div>`, 5000);
     } else {
@@ -350,7 +349,7 @@ window.SnowApp = {
     let msg;
     try { msg = typeof json === 'string' ? JSON.parse(json) : json; } catch { return; }
     if (msg.type === 'openPlace') { go('map'); ctx.openPlace(msg.id); return; }
-    if (msg.type === 'debugEval') { try { (0, eval)(msg.js); } catch (e) { console.error('debugEval', e); } return; }
+    // (Device-test scripts in debug builds are run by the Android side directly; the page never evals strings.)
     if (msg.type === 'share') {
       closeSheet();
       if (state.tab !== 'map' && state.tab !== 'inbox') go('map');

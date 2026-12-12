@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.0 (December 2026): security and presentation hardening
+Security and privacy
+- Every saved ID drawn into the interface is escaped. Restored backup files are checked field by field (IDs, statuses, coordinates, links, cuisines) and settings are no longer restored from a file, so an edited backup cannot inject markup or code or change the place-search server.
+- Content-Security-Policy on the interface: only the app's own scripts run, no inline scripts and no eval; network access from the page is limited to the map tiles.
+- Device-test scripts (debug builds only) are now run by the Android side, so the page no longer contains an eval hook.
+- The Gemini key is encrypted with an AES-256-GCM key held in the Android Keystore. Keys saved by older versions are encrypted the first time they are read.
+- Place search receives your rough area (rounded to about 1 km) instead of your position to about 11 m. Map-link coordinates (the restaurant's own position) stay precise.
+- Instagram/Facebook in-app sign-in is hidden by default (`js/config.js`); anyone already signed in can still sign out.
+- Spreadsheet export: cells that start like a formula are exported as plain text.
+- Removed the shared signing key and its built-in password from the repository; CI now fails instead of falling back to it, checks that the release APK is not debuggable, and labels the debug APK as test-only.
+
+Reliability and polish
+- Map pins no longer blink when a new spot lands; only changed pins are redrawn. Pins can be reached with a keyboard or switch access.
+- Small text and the dim color now meet WCAG AA contrast (4.5:1) on every panel; nothing is smaller than 12 px apart from the map attribution and badges.
+- Restoring a backup by merging now also brings over lists the phone does not have yet.
+- The privacy note in Settings explains the rough-area search and Gemini's free-tier terms.
+- Version 1.0.0 everywhere (the place-search user agent still said 0.5.2); a test now keeps them in step.
+
 ## 0.5.2 (December 2026): tested on a real Android build
 Every change here came from sharing real food posts to the app on an Android emulator in CI. The last run: 9 of 9 links behaved as expected.
 - TikTok: reads the place tagged on the video (name and address), the caption and the cover from the public page when TikTok's preview comes back empty.

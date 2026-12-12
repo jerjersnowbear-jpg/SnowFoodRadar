@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
     private FrameLayout root;
     private boolean pageReady = false;
     private final List<String> pending = new ArrayList<>();
+    private final List<String> pendingDebugJs = new ArrayList<>();
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -134,9 +135,11 @@ public class MainActivity extends Activity {
             try { debugJs = new String(android.util.Base64.decode(debugB64, android.util.Base64.DEFAULT), java.nio.charset.StandardCharsets.UTF_8); } catch (Exception ignored) { }
             i.removeExtra("snowfood.debug.b64");
         }
+        i.removeExtra("snowfood.debug.eval");
         if (debugJs != null && (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
-            i.removeExtra("snowfood.debug.eval");
-            try { deliver(new JSONObject().put("type", "debugEval").put("js", debugJs).toString()); } catch (Exception ignored) { }
+            // Run by the WebView itself, so the page never needs eval() and its
+            // Content-Security-Policy can forbid it. Release builds ignore this.
+            runDebugJs(debugJs);
             return;
         }
         String openPlace = i.getStringExtra(AlertReceiver.EXTRA_PLACE);
@@ -209,10 +212,18 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.SnowApp&&SnowApp.onNative(" + Bridge.jsString(json) + ")", null);
     }
 
+    /** Debug builds only (checked by the caller): run a device-test script in the page. */
+    private void runDebugJs(String js) {
+        if (!pageReady) { pendingDebugJs.add(js); return; }
+        web.evaluateJavascript("try{" + js + "\n}catch(e){console.error('debug script',e)}", null);
+    }
+
     void onPageReady() {
         pageReady = true;
         for (String p : pending) deliver(p);
         pending.clear();
+        for (String js : pendingDebugJs) runDebugJs(js);
+        pendingDebugJs.clear();
     }
 
     @SuppressWarnings("deprecation")

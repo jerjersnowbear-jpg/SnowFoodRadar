@@ -27,7 +27,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -45,6 +47,8 @@ public class Bridge {
     private final MainActivity act;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final SharedPreferences secrets;
+    /** Opened secrets, so the Keystore is asked once per key per app run, not on every screen draw. */
+    private final Map<String, String> secretCache = new HashMap<>();
 
     private int saveCb = -1, openCb = -1, pickCb = -1, viewerCb = -1;
     private String saveText;
@@ -114,12 +118,43 @@ public class Bridge {
     @JavascriptInterface
     public boolean saveData(String json) { return json != null && DataFile.save(act, json); }
 
-    @JavascriptInterface
-    public String getSecret(String key) { return secrets.getString("k." + key, ""); }
+    // Secrets (the Gemini API key) are stored encrypted with a key held by the
+    // Android Keystore (see SecretBox). Values saved by older versions as plain
+    // text are encrypted the first time they are read.
 
     @JavascriptInterface
-    public boolean setSecret(String key, String value) {
-        secrets.edit().putString("k." + key, value == null ? "" : value).apply();
+    public synchronized String getSecret(String key) {
+        if (key == null) return "";
+        String cached = secretCache.get(key);
+        if (cached != null) return cached;
+        String stored = secrets.getString("k." + key, "");
+        String value;
+        if (stored == null || stored.isEmpty()) {
+            value = "";
+        } else if (stored.startsWith(SecretBox.PREFIX)) {
+            String opened = SecretBox.open(stored);
+            value = opened == null ? "" : opened;
+        } else {
+            value = stored;
+            String sealed = SecretBox.seal(stored);
+            if (sealed != null) secrets.edit().putString("k." + key, sealed).apply();
+        }
+        secretCache.put(key, value);
+        return value;
+    }
+
+    @JavascriptInterface
+    public synchronized boolean setSecret(String key, String value) {
+        if (key == null) return false;
+        String v = value == null ? "" : value;
+        if (v.isEmpty()) {
+            secrets.edit().remove("k." + key).apply();
+        } else {
+            String sealed = SecretBox.seal(v);
+            // If this phone's Keystore is unusable, keep the app working (app-private storage).
+            secrets.edit().putString("k." + key, sealed != null ? sealed : v).apply();
+        }
+        secretCache.put(key, v);
         return true;
     }
 

@@ -33,8 +33,12 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
     return features;
   }
 
-  async function search(q, { lat, lng, limit = 10, zoom } = {}) {
-    const f = await photon('/api/', { q: q.slice(0, 200), limit, lang: 'en', lat: lat != null ? lat.toFixed(4) : '', lon: lng != null ? lng.toFixed(4) : '', zoom: lat != null ? zoom || 12 : '' });
+  // The bias point is often the user's own position, so by default it is rounded
+  // to 2 decimals (about 1 km) before it leaves the phone. Pass precise: true only
+  // for a restaurant's coordinates (for example from a shared map link).
+  async function search(q, { lat, lng, limit = 10, zoom, precise = false } = {}) {
+    const dp = precise ? 4 : 2;
+    const f = await photon('/api/', { q: q.slice(0, 200), limit, lang: 'en', lat: lat != null ? Number(lat).toFixed(dp) : '', lon: lng != null ? Number(lng).toFixed(dp) : '', zoom: lat != null ? zoom || 12 : '' });
     return f.map(featureToPlace).filter((p) => p.lat != null && p.name);
   }
 

@@ -1,12 +1,16 @@
 // Reads public post details (caption, creator, cover image) for a shared link.
 // Uses official oEmbed endpoints where they exist (TikTok, YouTube) and the public
-// page / embed markup otherwise. Nothing here logs in or bypasses a login wall:
-// if a post is private or walled, we keep the link and ask the user for a hint.
+// page / embed markup otherwise. This module never logs in or bypasses a login
+// wall: if a post is private or walled, we keep the link and ask the user for a
+// hint. (Separately, a user may choose to sign in to Instagram or Facebook in the
+// app's own post viewer; that option is off by default, see js/config.js.)
 
 import { platformOf, instagramShortcode } from './links.js';
 
+// Public post pages send their caption markup only to normal mobile browsers.
 export const BROWSER_UA = 'Mozilla/5.0 (Linux; Android 14; SM-S928U) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
-export const APP_UA = 'SnowFoodRadar/0.5.2 (Android; personal food map; +https://github.com/jerjersnowbear-jpg/SnowFoodRadar)';
+// Keep the version in step with versionName in app/build.gradle (a test checks this).
+export const APP_UA = 'SnowFoodRadar/1.0.0 (Android; personal food map; +https://github.com/jerjersnowbear-jpg/SnowFoodRadar)';
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'", hellip: '…', mdash: '-', ndash: '-', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”' };
 

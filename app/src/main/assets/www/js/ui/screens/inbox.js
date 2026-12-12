@@ -26,13 +26,13 @@ function item(ctx, s) {
       <div class="row wrap" style="gap:6px"><span class="plat"><i style="background:${pl.color}"></i>${esc(pl.label)}</span><span class="small muted ell" style="max-width:45%">${esc(s.author || '')}</span><span class="tiny dim">${timeAgo(s.createdAt)}</span></div>
       <div class="small clamp2" style="margin-top:5px">${esc(text)}</div>
       <div class="status ${status[0]}" style="margin-top:6px">${esc(status[1])}</div>
-      ${places.length ? `<div class="placechips">${places.map((p) => `<button data-act="open-place" data-id="${p.id}">${esc(p.emoji)} ${esc(p.name)}</button>`).join('')}</div>` : ''}
-      ${s.status === 'review' ? `<button class="btn small amber" style="margin-top:8px" data-act="open-review" data-id="${s.id}" data-i="0">Pick the spot${s.review.length > 1 ? ` (${s.review.length})` : ''}</button>` : ''}
-      ${s.status === 'failed' || s.status === 'notfood' || s.status === 'dismissed' ? `<div class="row" style="margin-top:8px"><button class="btn small" data-act="hint-source" data-id="${s.id}">Name the place</button>${s.status === 'failed' ? `<button class="btn small ghost" data-act="retry-source" data-id="${s.id}">Retry</button>` : ''}</div>` : ''}
+      ${places.length ? `<div class="placechips">${places.map((p) => `<button data-act="open-place" data-id="${esc(p.id)}">${esc(p.emoji)} ${esc(p.name)}</button>`).join('')}</div>` : ''}
+      ${s.status === 'review' ? `<button class="btn small amber" style="margin-top:8px" data-act="open-review" data-id="${esc(s.id)}" data-i="0">Pick the spot${s.review.length > 1 ? ` (${s.review.length})` : ''}</button>` : ''}
+      ${s.status === 'failed' || s.status === 'notfood' || s.status === 'dismissed' ? `<div class="row" style="margin-top:8px"><button class="btn small" data-act="hint-source" data-id="${esc(s.id)}">Name the place</button>${s.status === 'failed' ? `<button class="btn small ghost" data-act="retry-source" data-id="${esc(s.id)}">Retry</button>` : ''}</div>` : ''}
       ${s.status === 'failed' && s.error ? `<div class="why" style="margin-top:6px">${esc(s.error)}</div>` : ''}
       ${s.notes && s.notes.length && s.status !== 'pinned' ? `<div class="why" style="margin-top:6px">${esc(s.notes.slice(0, 2).join(' · '))}</div>` : ''}
     </div>
-    <button class="icon-btn" style="width:34px;height:34px;border:0;background:transparent" data-act="source-menu" data-id="${s.id}" aria-label="More">⋮</button>
+    <button class="icon-btn" style="width:34px;height:34px;border:0;background:transparent" data-act="source-menu" data-id="${esc(s.id)}" aria-label="More">⋮</button>
   </div>`;
 }
 
