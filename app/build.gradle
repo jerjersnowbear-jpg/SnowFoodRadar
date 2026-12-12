@@ -8,8 +8,8 @@ android {
         applicationId 'com.snowmastered.foodradar'
         minSdk 26
         targetSdk 36
-        versionCode 7
-        versionName '0.5.2'
+        versionCode 8
+        versionName '0.5.3'
     }
 
     // One fixed key for every build so each new APK installs over the last one.

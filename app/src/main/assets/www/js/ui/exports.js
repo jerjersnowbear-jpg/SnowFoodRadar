@@ -56,7 +56,7 @@ export function csv(db) {
 }
 
 export function directionsUrl(p) {
-  return `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${p.lat != null && p.lng != null ? p.lat + ',' + p.lng : encodeURIComponent(p.address || p.name)}`;
 }
 
 export function mapsSearchUrl(name, near) {

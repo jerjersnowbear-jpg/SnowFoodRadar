@@ -85,7 +85,7 @@ export function renderYou(ctx) {
       </div>
 
       <div class="card">
-        <div class="setting"><div class="grow"><b>Pin automatically</b><span>Pin right away when the match is clear. Otherwise every find waits for your OK.</span></div><label class="toggle"><input type="checkbox" data-act="set-bool" data-k="autoPin" ${s.autoPin ? 'checked' : ''}><span></span></label></div>
+        <div class="setting"><div class="grow"><b>Pin automatically</b><span>Save known addresses automatically. Ask only when there is no usable address or clear match.</span></div><label class="toggle"><input type="checkbox" data-act="set-bool" data-k="autoPin" ${s.autoPin ? 'checked' : ''}><span></span></label></div>
         <div class="setting"><div class="grow"><b>Map look</b></div><div class="seg" style="width:170px"><button class="${s.mapStyle !== 'day' ? 'on' : ''}" data-act="map-style" data-v="night">Night</button><button class="${s.mapStyle === 'day' ? 'on' : ''}" data-act="map-style" data-v="day">Day</button></div></div>
         <div class="setting"><div class="grow"><b>Distance</b></div><div class="seg" style="width:170px"><button class="${s.units !== 'km' ? 'on' : ''}" data-act="set-units" data-v="mi">Miles</button><button class="${s.units === 'km' ? 'on' : ''}" data-act="set-units" data-v="km">Km</button></div></div>
         <div class="setting"><div class="grow"><b>Place search</b><span>${s.placeSearch === 'off' ? 'Off: you place every pin yourself.' : s.photonUrl ? 'Your server: ' + esc(s.photonUrl) : 'Photon (OpenStreetMap), free public server'}</span></div><button class="btn small" data-act="place-search">Change</button></div>

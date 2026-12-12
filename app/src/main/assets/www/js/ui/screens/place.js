@@ -71,6 +71,7 @@ function html(ctx, p) {
     <button data-act="share-place">${icon('share')}Share</button>
     <button data-act="edit-place">${icon('edit')}Edit</button>
   </div>
+  ${p.lat == null ? '<div class="branch-note">Address saved. Map lookup will retry automatically. Go opens the address in Maps.</div>' : ''}
   ${p.branches && p.branches.length ? `<div class="branch-note">${icon('pin')}<span class="grow">One of ${p.branches.length + 1} locations with this name. Not the one from the video?</span><button class="btn small" data-act="change-branch">Change</button></div>` : ''}
 
   <div class="section">
@@ -121,7 +122,7 @@ function html(ctx, p) {
 }
 
 function matchLabel(m) {
-  const by = { osm: 'OpenStreetMap match', address: 'street address in the post', 'maps-link': 'your map link', picked: 'you picked it', dropped: 'you dropped the pin', sample: 'sample data', manual: 'added by hand' }[m.by] || m.by;
+  const by = { osm: 'OpenStreetMap match', address: 'street address in the post', 'address-pending': 'saved address, map lookup pending', 'maps-link': 'your map link', picked: 'you picked it', dropped: 'you dropped the pin', sample: 'sample data', manual: 'added by hand' }[m.by] || m.by;
   return m.score ? `${by} (${Math.round(m.score * 100)}%)` : by;
 }
 
@@ -146,7 +147,7 @@ export const placeActions = {
     const p = cur(ctx); if (!p) return;
     const srcs = p.sourceIds.map((id) => ctx.store.source(id)).filter((s) => s && s.url);
     const dishes = p.dishes.slice(0, 3).map((d) => d.name).join(', ');
-    const text = [`${p.emoji} ${p.name}`, p.address, dishes ? `Get the ${dishes}` : '', `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`, srcs[0] ? `Saw it here: ${srcs[0].url}` : ''].filter(Boolean).join('\n');
+    const text = [`${p.emoji} ${p.name}`, p.address, dishes ? `Get the ${dishes}` : '', `https://www.google.com/maps/search/?api=1&query=${p.lat != null && p.lng != null ? p.lat + ',' + p.lng : encodeURIComponent(p.address || p.name)}`, srcs[0] ? `Saw it here: ${srcs[0].url}` : ''].filter(Boolean).join('\n');
     ctx.native.share(text, p.name);
   },
   async 'edit-place'(ctx) {

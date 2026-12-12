@@ -267,7 +267,7 @@ ingest.on((e) => {
     if (e.status === 'pinned') {
       const names = (e.placeIds || s.placeIds).map((id) => store.place(id)?.name).filter(Boolean);
       const first = (e.placeIds || s.placeIds)[0];
-      pulse(`<div class="done-ico">📍</div><div class="grow"><div class="t1 ell">Pinned ${esc(names.join(', ') || 'it')}</div><div class="t2 ell">${esc(sourceLabel(s))}</div></div><button class="btn small primary" data-act="open-place" data-id="${first}">View</button>`, 6500);
+      pulse(`<div class="done-ico">📍</div><div class="grow"><div class="t1 ell">${(e.placeIds || s.placeIds).some(id => store.place(id)?.lat == null) ? 'Saved' : 'Added'} ${esc(names.join(', ') || 'it')}</div><div class="t2 ell">${esc(sourceLabel(s))}</div></div><button class="btn small primary" data-act="open-place" data-id="${first}">View</button>`, 6500);
       if (first && state.tab === 'map' && !sheetOpen()) { ctx.mapView?.select(first); }
     } else if (e.status === 'review') {
       pulse(`<div class="done-ico" style="background:rgba(255,181,71,.15)">👀</div><div class="grow"><div class="t1 ell">Help me pick the right spot</div><div class="t2 ell">${esc(sourceLabel(s))}</div></div><button class="btn small amber" data-act="open-review" data-id="${s.id}" data-i="0">Check</button>`, 9000);

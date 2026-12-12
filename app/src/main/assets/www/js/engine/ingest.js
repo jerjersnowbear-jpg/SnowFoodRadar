@@ -4,7 +4,7 @@
 import { findUrls, platformOf, contentKey, canonicalUrl, isShortLink, parseMapUrl, parseMapShareText } from './links.js';
 import { fetchPostMeta, BROWSER_UA, isWallText } from './meta.js';
 import { analyzeText, normalizeSpaces } from './extract.js';
-import { decide, findSamePlace, haversine } from './match.js';
+import { decide, findSamePlace, haversine, addressMatches, nameSimilarity, normName } from './match.js';
 import { CITIES, cityLabel } from '../data/cities.js';
 import { emojiFor } from '../data/food.js';
 
@@ -18,6 +18,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   // When the user taps "Find it in Google Maps" on a review, the next shared map
   // link fixes that review instead of creating a new pin.
   let mapFixTarget = null;
+  const recovered = new Set();
 
   const emit = (e) => { for (const l of listeners) { try { l(e); } catch (err) { console.error(err); } } };
 
@@ -95,7 +96,15 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   }
 
   function resumePending() {
-    for (const s of store.db.sources) if (s.status === 'queued' || s.status === 'working') enqueue(s.id);
+    for (const s of store.db.sources) {
+      if (s.status === 'queued' || s.status === 'working') enqueue(s.id);
+      else if (store.settings.autoPin && !s.analysis?.recipe && !recovered.has(s.id) &&
+        ((s.status === 'review' && s.review.some(r => r.want?.address)) ||
+         (s.status === 'pinned' && s.placeIds.some(id => store.place(id)?.match?.by === 'address-pending')))) {
+        recovered.add(s.id);
+        enqueue(s.id);
+      }
+    }
   }
 
   async function pump() {
@@ -106,7 +115,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
         const id = queue.shift();
         const s = store.source(id);
         if (!s) continue;
-        try { await process(s); } catch (e) {
+        try { if (s.status === 'review' || s.status === 'pinned') await recoverKnown(s); else await process(s); } catch (e) {
           console.error(e);
           store.updateSource(id, { status: 'failed', step: '', error: String(e && e.message || e) });
           emit({ type: 'done', id, status: 'failed' });
@@ -223,6 +232,16 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     if (fresh.mediaToken) { native.releaseMedia(fresh.mediaToken); store.updateSource(source.id, { mediaToken: null }); }
 
     const recipe = by === 'ai' ? !!analysis.recipe : !!free.recipe;
+    // A single explicit address is useful even when the name reader found no
+    // usable name. Do not turn recipes or unrelated text into restaurant pins.
+    const addresses = [...new Set((free.addresses || []).map(a => a.trim()).filter(Boolean))];
+    if (!recipe && addresses.length === 1) {
+      if (!analysis.places.length && (free.isFood >= 0.15 || fresh.platform === 'manual' || fresh.hint)) {
+        analysis.places.push({ name: '', address: addresses[0], cityRef: free.city, confidence: 0.75 });
+      } else if (analysis.places.length === 1 && !analysis.places[0].address) {
+        analysis.places[0].address = addresses[0];
+      }
+    }
     const storedAnalysis = {
       by, summary: analysis.summary || '', isFood: analysis.isFood, recipe, cuisine: analysis.cuisine, dishes: analysis.dishes || [],
       city: analysis.city ? cityLabel(analysis.city) : '',
@@ -262,6 +281,9 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     // Low-confidence leftovers from the free reader are noise once something pinned, or once
     // another name from the same post found real matches.
     let keepReviews = pinned.length ? reviews.filter((r) => r.want.confidence >= 0.6 || by === 'ai') : reviews;
+    // A single address-backed venue beats unlocated, speculative name fragments.
+    if (pinned.some(id => ['address', 'address-pending'].includes(store.place(id)?.match?.by)) && !recipe && by === 'free')
+      keepReviews = keepReviews.filter(r => r.want.address || r.want.confidence >= 0.85);
     if (keepReviews.some((r) => r.options.length)) keepReviews = keepReviews.filter((r) => r.options.length || r.want.confidence >= 0.6 || by === 'ai');
     // A recipe that names several things asks once, with every option together.
     if (recipe && keepReviews.length > 1) {
@@ -274,14 +296,68 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     if (pinned.length) native.haptic('success');
   }
 
+  // Retry previously saved addresses and old address-backed reviews without
+  // making the user re-share the post or re-enter the address.
+  async function recoverKnown(source) {
+    if (!store.settings.autoPin || source.analysis?.recipe) return;
+    const ctx = { userLoc: userLoc(), recipe: false, text: source.caption || '' };
+    for (const id of source.placeIds.slice()) {
+      const p = store.place(id);
+      if (!p || p.match?.by !== 'address-pending') continue;
+      try {
+        const a = await geo.findAddress(p.address, ctx);
+        if (a) store.updatePlace(id, { lat: a.lat, lng: a.lng, address: a.address || p.address, match: { by: 'address', why: 'street address from the post' } });
+      } catch { /* keep the saved address; retry next session */ }
+    }
+    if (source.status !== 'review') return;
+    const remaining = [], ids = [];
+    for (const r of source.review) {
+      if (!r.want?.address) { remaining.push(r); continue; }
+      try {
+        const res = await locate(r.want, ctx, source);
+        if (res.placeId) ids.push(res.placeId); else remaining.push(res.review);
+      } catch { remaining.push(r); }
+    }
+    const status = remaining.length ? 'review' : 'pinned';
+    store.updateSource(source.id, { review: remaining, status, step: '' });
+    if (ids.length) emit({ type: 'done', id: source.id, status, placeIds: ids });
+  }
+
   async function locate(want, ctx, source) {
-    // Never auto-pin a home recipe: it names a restaurant without being a visit there.
     const auto = store.settings.autoPin && !ctx.recipe;
+    // Address is stronger evidence than the spelling of a restaurant name.
+    // Retain the post address even if a map provider cannot locate it today.
+    if (auto && want.address && /^\s*\d{1,6}\s+\S/.test(want.address)) {
+      let addr = null;
+      try { addr = await geo.findAddress(want.address, ctx); } catch { /* save anyway */ }
+      if (addr) {
+        const name = want.name || (addr.isFood ? addr.name : '') || 'Restaurant at ' + want.address;
+        const p = pin({ ...addr, name, osm: '', kind: 'address' }, { ...want, name }, source.id,
+          { by: 'address', why: 'street address from the post', sourceAddress: want.address });
+        return { placeId: p.id };
+      }
+      // A provider may index a business but not its street address. Accept a
+      // unique same-street result (small adjacent number differences only).
+      let scored = [];
+      if (want.name) try { scored = await geo.findRestaurant(want, ctx); } catch { /* save anyway */ }
+      const near = scored.filter(o => o.place.isFood && o.sim >= 0.68 && addressMatches(want.address, o.place, 2));
+      if (near.length && near.every(o => haversine(near[0].place, o.place) < 120)) {
+        const best = near[0];
+        const p = pin(best.place, want, source.id, { by: 'address', why: 'restaurant on the street from the post', sourceAddress: want.address });
+        return { placeId: p.id };
+      }
+      const name = want.name || 'Restaurant at ' + want.address;
+      const address = want.address;
+      const p = pin({ name, address, lat: null, lng: null, kind: 'address' }, { ...want, name }, source.id,
+        { by: 'address-pending', why: 'address saved; map coordinates not available yet', sourceAddress: address });
+      recovered.add(source.id);
+      return { placeId: p.id };
+    }
+
     const scored = await geo.findRestaurant(want, ctx);
     const d = decide(scored);
     if (ctx.recipe) d.why = 'This looks like a home recipe, not a visit. Pin it anyway?';
     if (d.auto && auto) {
-      // A chain already on the map (maybe switched to another branch): add this video to that pin.
       if (d.branchGuess) {
         const found = [d.best, ...d.branches].map((b) => findSamePlace(store.db.places, b.place)).filter(Boolean);
         const known = found.find((x) => !(x.match && x.match.branchGuess)) || found[0];
@@ -291,18 +367,6 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       if (d.branchGuess && !p.branches) store.updatePlace(p.id, { branches: d.branches.map((b) => slimBranch(b.place)) });
       return { placeId: p.id };
     }
-    if (want.address && (!d.best || !d.best.place.isFood || d.best.sim < 0.68)) {
-      const addr = await geo.findAddress(want.address, ctx);
-      if (addr) {
-        const option = { place: { ...addr, name: want.name, isFood: true, kind: 'address' }, score: 0.75, sim: 1, reasons: ['street address from the post'] };
-        if (auto && want.confidence >= 0.6) {
-          const p = pin(option.place, want, source.id, { by: 'address', score: 0.75, why: 'street address from the post' });
-          return { placeId: p.id };
-        }
-        d.list.unshift(option);
-      }
-    }
-    // Schools, offices and streets that share a word with the name are noise in the picker.
     const options = d.list.filter((o) => o.place.isFood || o.sim >= 0.8 || o.place.kind === 'address');
     return { review: { want: stripRefs(want), options: options.slice(0, 6).map(slimOption), why: d.why } };
   }
@@ -312,8 +376,15 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
   }
 
   function pin(place, want, sourceId, match) {
-    const existing = findSamePlace(store.db.places, place);
+    const addrKey = normName(match.sourceAddress || place.address);
+    const existing = findSamePlace(store.db.places, place) || (addrKey && store.db.places.find(p =>
+      (p.lat == null || place.lat == null) &&
+      normName(p.match?.sourceAddress || p.address) === addrKey &&
+      (nameSimilarity(p.name, want.name || place.name) >= 0.75 || p.name.startsWith('Restaurant at '))));
     if (existing) {
+      if (existing.lat == null && place.lat != null) {
+        store.updatePlace(existing.id, { lat: place.lat, lng: place.lng, address: place.address || existing.address, match });
+      }
       store.link(existing.id, sourceId, want.dishes || []);
       if (!existing.cuisine && want.cuisine) store.updatePlace(existing.id, { cuisine: want.cuisine });
       return existing;

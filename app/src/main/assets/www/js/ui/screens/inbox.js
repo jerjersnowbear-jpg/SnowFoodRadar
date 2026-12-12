@@ -12,7 +12,7 @@ function item(ctx, s) {
   const status = {
     queued: ['queued', '⏳ Waiting its turn'],
     working: ['working', `📡 ${s.step || 'Working'}…`],
-    pinned: ['pinned', places.length ? '📍 On your map' : '📍 Pinned'],
+    pinned: ['pinned', places.some(p => p.lat == null) ? '✓ Saved • map lookup pending' : '📍 On your map'],
     review: ['review', '👀 Needs a quick check'],
     notfood: ['notfood', '🤔 Didn\'t look like food'],
     failed: ['failed', '⚠️ Couldn\'t read it'],

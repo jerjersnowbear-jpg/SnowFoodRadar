@@ -3,7 +3,7 @@
 // least one second apart to stay well inside the public server's fair-use terms.
 
 import { APP_UA } from './meta.js';
-import { featureToPlace, scoreCandidate } from './match.js';
+import { featureToPlace, scoreCandidate, addressMatches, haversine } from './match.js';
 import { lookupCity } from '../data/cities.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -48,9 +48,9 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
     const city = ctx.cityRef || (want.city ? lookupCity(want.city, want.region) : null);
     const bias = city || ctx.userLoc || null;
     const queries = [];
+    if (want.address) queries.push([`${want.name} ${want.address}`, city, 13]);
     if (city) queries.push([`${want.name} ${city.name}`, city, 11]);
     queries.push([want.name, bias, city ? 11 : 13]);
-    if (want.address) queries.push([`${want.name} ${want.address}`, bias, 13]);
     const seen = new Map();
     let lastErr = null;
     for (const [q, b, zoom] of queries) {
@@ -63,7 +63,7 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
       } catch (e) { lastErr = e; }
       // Good enough already? Skip extra queries to save requests.
       const scoredSoFar = [...seen.values()].map((p) => scoreCandidate(want, p, { ...ctx, cityRef: city }));
-      if (scoredSoFar.some((s) => s.score >= 0.85 && s.sim >= 0.85)) break;
+      if (scoredSoFar.some((s) => s.score >= 0.85 && s.sim >= 0.85 && (!want.address || addressMatches(want.address, s.place)))) break;
     }
     if (!seen.size && lastErr) throw lastErr;
     return [...seen.values()].map((place) => ({ place, ...scoreCandidate(want, place, { ...ctx, cityRef: city }) }))
@@ -74,9 +74,14 @@ export function createGeo({ http, settings, spacingMs = 1100 }) {
   // isn't in OpenStreetMap yet).
   async function findAddress(address, ctx = {}) {
     const city = ctx.cityRef;
-    const res = await search(address, { lat: city ? city.lat : ctx.userLoc?.lat, lng: city ? city.lng : ctx.userLoc?.lng, limit: 5, zoom: 12 });
-    const n = (address.match(/^\s*(\d{1,6})/) || [])[1];
-    return res.find((p) => n && p.housenumber === n) || null;
+    const q = city && !address.toLowerCase().includes(city.name.toLowerCase())
+      ? [address, city.name, city.region].filter(Boolean).join(', ') : address;
+    // No current-location bias for an address from a travel video.
+    const res = await search(q, { lat: city?.lat, lng: city?.lng, limit: 10, zoom: 12 });
+    const matches = res.filter(p => addressMatches(address, p) &&
+      (!city || haversine(city, p) < 60000));
+    if (!matches.length || matches.some(p => haversine(matches[0], p) > 120)) return null;
+    return matches.find(p => p.isFood) || matches[0];
   }
 
   // Free-form search for the review screen and road trips (towns, addresses, places).

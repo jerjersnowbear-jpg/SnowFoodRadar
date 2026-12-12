@@ -135,6 +135,30 @@ export function streetMentioned(street, text) {
   return re.test(String(text || ''));
 }
 
+// Match the street and house number, not just a coincidentally equal number.
+export function addressMatches(address, place, tolerance = 0) {
+  const simplify = (value) => normName(value)
+    .replace(/\b(northwest|northeast|southwest|southeast)\b/g, w => ({northwest:'nw',northeast:'ne',southwest:'sw',southeast:'se'}[w]))
+    .replace(/\b(street|avenue|road|boulevard|drive|lane|court|place|parkway|highway|terrace|circle|square|trail)\b/g, w => ({street:'st',avenue:'ave',road:'rd',boulevard:'blvd',drive:'dr',lane:'ln',court:'ct',place:'pl',parkway:'pkwy',highway:'hwy',terrace:'ter',circle:'cir',square:'sq',trail:'trl'}[w]));
+  const input = String(address || '').trim();
+  const num = input.match(/^(\d{1,6})\b/);
+  const house = String(place.housenumber || '').match(/^(\d{1,6})\b/);
+  if (!num || !house || Math.abs(+num[1] - +house[1]) > tolerance || !place.street) return false;
+  const street = simplify(place.street).replace(/^\d+\s+/, '');
+  const given = simplify(input.slice(num[0].length));
+  if (!street || !(given === street || given.startsWith(street + ' '))) return false;
+  // Prevent matching H St NE to H St NW, or a directional street to a bare one.
+  const rest = given.slice(street.length).trim();
+  if (/^(?:n|s|e|w|ne|nw|se|sw)\b/.test(rest)) return false;
+  const parts = input.split(',').map(x => x.trim());
+  if (parts.length >= 3 && place.city && place.region) {
+    const city = parts[1];
+    const region = parts[2].replace(/\s+\d{5}(?:-\d{4})?$/, '');
+    if (norm(city) !== norm(place.city) || norm(stateAbbr(region)) !== norm(stateAbbr(place.region))) return false;
+  }
+  return true;
+}
+
 // Score one map result against what the video told us. ctx: { cityRef, userLoc, address }
 export function scoreCandidate(want, place, ctx = {}) {
   const reasons = [];
@@ -158,7 +182,7 @@ export function scoreCandidate(want, place, ctx = {}) {
   if (addr && place.street) {
     const n = (addr.match(/^\s*(\d{1,6})/) || [])[1];
     const sameStreet = streetMentioned(place.street, addr);
-    if (n && n === place.housenumber) { score += 0.16; reasons.push('address matches'); }
+    if (addressMatches(addr, place)) { score += 0.16; reasons.push('address matches'); }
     else if (sameStreet) { score += 0.12; reasons.push('street named in the post'); }
     else if (n && place.housenumber && n !== place.housenumber) score -= 0.12;
   }

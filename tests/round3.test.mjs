@@ -163,3 +163,30 @@ test('a cover title card ("Bens Chili Bowl" over "Washington DC") names the rest
   assert.deepEqual(analyzeText({ caption: 'Best tacos', ocr: 'Must Try\nWashington DC\nHalf Smoke' }).places, []);
   assert.deepEqual(analyzeText({ caption: 'x', ocr: 'This Is A Must Have\n"DC" Half Smoke' }).places, []);
 });
+
+test('address-first: different map name does not require a confirmation', async () => {
+  const { store, ingest, idle } = setup({ routes: {
+    'https://photon.test/api/': () => ({ ok: true, status: 200, body: JSON.stringify({ features: [
+      feat('Unrelated place', 38.9, -77.01, { street: 'Other Street', housenumber: '1213' }),
+      feat('Address record', 38.91696, -77.02874, { street: 'U Street Northwest', housenumber: '1213', osm_key: 'place', osm_value: 'house' }),
+    ] }) }),
+  } });
+  await ingest.handleShare({ text: "Restaurant: Ben's Chili Bowl\nAddress: 1213 U St NW, Washington, DC" });
+  await idle();
+  assert.equal(store.db.sources[0].status, 'pinned', JSON.stringify(store.db.sources[0].review));
+  assert.equal(store.db.places[0].name, "Ben's Chili Bowl");
+  assert.equal(store.db.places[0].lat, 38.91696);
+});
+
+test('known address is saved without confirmation even when geocoder is unavailable', async () => {
+  const { store, ingest, idle } = setup({ routes: {
+    'https://photon.test/api/': () => ({ ok: false, status: 503, body: '' }),
+  } });
+  await ingest.handleShare({ text: "Restaurant: Ben's Chili Bowl\nAddress: 1213 U St NW, Washington, DC" });
+  await idle();
+  assert.equal(store.db.sources[0].status, 'pinned');
+  assert.equal(store.db.sources[0].review.length, 0);
+  assert.equal(store.db.places[0].lat, null);
+  assert.equal(store.db.places[0].match.by, 'address-pending');
+  assert.match(store.db.places[0].address, /1213 U St NW/);
+});
