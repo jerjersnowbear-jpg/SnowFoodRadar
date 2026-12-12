@@ -5,6 +5,7 @@ import { filterTours, stopKey, tourDirections, safeEvidence, findTourPlace, save
 import { stopAssessment, catalogReviewStats } from '../../engine/tour-audit.js';
 import { CATEGORIES, REGIONS, buildDiscovery, discover } from '../../engine/tour-discovery.js';
 import { US_STATES } from '../../data/cities.js';
+import { routeStops, weekendPlan } from '../../engine/travel.js';
 import { cleanCustomTours, catalogRefs, addCustomRef, materializeCustom, visitKey, mapTourResults, recommendTours } from '../../engine/custom-tours.js';
 const model = { audit:null, index:null, catalog:null, mode:'tours', category:'', region:'', sort:'default', radius:50, unvisited:false, reviewed:false, focusStop:null, cache:new Map(), loading:false, error:'', query:'', state:'', limit:30, selected:null, detail:null, opening:false, retries:new Set(), optimized:false, resolving:false, routeError:'' };
 const dataUrl = file => new URL('../../../data/tours/'+file, import.meta.url);
@@ -31,9 +32,10 @@ async function loadIndex(ctx) {
   finally {model.loading=false;redraw(ctx);}
 }
 function progress(n,total) {return '<div class="tour-progress"><div style="width:'+Math.min(100,100*n/Math.max(1,total))+'%"></div></div>';}
-let lastDiscovery=null;
+let lastDiscovery=null, lastWeekend=null;
+export function openRouteTours(ctx){model.mode='route';model.query='';model.state='';model.region='';model.category='';model.limit=30;ctx.go('tours');}
 const favorite=(ctx,id)=>!!ctx.store.settings.tourFavorites?.[id];
-const modes=[['tours','All tours'],['nearby','Near me'],['stops','All stops'],['favorites','Favorites'],['progress','In progress'],['recommended','For you'],['custom','My tours']];
+const modes=[['tours','All tours'],['nearby','Near me'],['stops','All stops'],['favorites','Favorites'],['progress','In progress'],['recommended','For you'],['custom','My tours'],['weekend','Build my weekend']];
 function changeMode(ctx,mode){model.mode=mode;model.limit=30;model.sort=mode==='nearby'?'nearest':'default';if(mode==='nearby'){model.state='';model.region='';}redraw(ctx);}
 const customs=ctx=>cleanCustomTours(ctx.store.settings.customTours);
 function saveCustoms(ctx,items){ctx.store.setSetting('customTours',items);ctx.store.flush();}
@@ -44,8 +46,12 @@ function renderList(ctx) {
   const result=discover(model.catalog,{query:model.query,state:model.state,region:model.region,category:model.category,mode:model.mode,sort:model.mode==='recommended'?'nearest':model.sort,includeStops:true,radius:model.radius,origin:ctx.state.loc,pointFor:s=>cachedTourPoint(ctx.store,s),visited:visited(ctx),favorites:ctx.store.settings.tourFavorites||{},audit:model.audit?.records||{},unvisited:model.unvisited,reviewed:model.reviewed});
   if(model.mode==='recommended')result.tours=recommendTours(result.tours,ctx.store.db.places,ctx.store.settings.tourFavorites||{});
   lastDiscovery=result;
-  const isStops=model.mode==='nearby'||model.mode==='stops',list=isStops?result.stops:result.tours;
+  if(model.mode==='route'){result.stops=routeStops(result.stops,ctx.state.nearby.route,s=>cachedTourPoint(ctx.store,s),ctx.state.nearby.corridor*(ctx.store.settings.units==='km'?1000:1609.344));}
+  if(model.mode==='weekend'){lastWeekend=weekendPlan(result.stops,ctx.state.loc,s=>cachedTourPoint(ctx.store,s),{hours:model.weekendHours||4,radius:model.radius});result.stops=lastWeekend.stops;}
+  const isStops=['nearby','stops','route','weekend'].includes(model.mode),list=isStops?result.stops:result.tours;
   let html='<div class="small muted" style="margin:10px 0">'+list.length+(isStops?' distinct stops found':' tours found')+'</div>';
+  if(model.mode==='weekend'){html+='<div class="card"><h3>Build my weekend</h3><label>Available time <select id="weekend-hours" class="field">'+[2,4,6,8,12].map(n=>'<option value="'+n+'" '+(n===(model.weekendHours||4)?'selected':'')+'>'+n+' hours</option>').join('')+'</select></label><p class="small muted">'+(ctx.state.loc?'Radius '+model.radius+' mi · '+lastWeekend.minutes+' estimated minutes · '+Math.round(lastWeekend.miles)+' estimated round-trip miles. Includes 45 minutes per stop. Only known coordinates; hours and budget are not verified.':'Enable location to build an itinerary.')+'</p>'+(ctx.state.loc?'':'<button class="btn" data-act="tour-location">Use my location</button>')+(list.length?'<button class="btn primary block" data-act="tour-save-weekend">Save this itinerary</button>':'')+'</div>';}
+  if(model.mode==='route')html+='<p class="small muted">'+(ctx.state.nearby.route?.road?'Stops near sampled road geometry, in travel order.':'Stops near a straight-line corridor, not a road route.')+' Only known coordinates; unresolved stops are excluded.</p>';
   if(model.mode==='recommended')html+='<p class="small muted">Based on your saved foods, favorite tours and nearby known locations. Recommendations stay on your phone.</p>';
   if(isStops||model.mode==='tours')html+='<button class="btn block" data-act="tour-map-results">View matching stops on map</button>';
   if(model.mode==='nearby'){
@@ -64,6 +70,7 @@ function renderList(ctx) {
   if(list.length>model.limit)html+='<button class="btn block" data-act="tour-more">Show more '+(isStops?'stops':'tours')+'</button>';
   if(!list.length)html+='<p class="muted">'+(model.mode==='recommended'?'Save restaurants, favorite tours or enable location to get recommendations.':'No matches. Try another category, state, radius or search.')+'</p>';
   node.innerHTML=html;
+  $('#weekend-hours')?.addEventListener('change',e=>{model.weekendHours=Number(e.target.value);renderList(ctx);});
 }
 function listScreen(ctx) {
   const states=[...new Set(model.index.flatMap(t=>t.states))].sort();const stats=catalogReviewStats(model.audit);
@@ -110,6 +117,7 @@ export const tourActions = {
   'tour-custom-add-more'(ctx){closeTourDetail(ctx);changeMode(ctx,'stops');},
   'tour-custom-remove'(ctx,el){const s=getStop(el),id=model.detail?.id;if(!s?.originalTour)return;saveCustoms(ctx,customs(ctx).map(t=>t.id===id?{...t,refs:t.refs.filter(k=>k!==visitKey(model.detail,s))}:t));openCustom(ctx,id);},
   'tour-custom-move'(ctx,el){const s=getStop(el),id=model.detail?.id,t=customs(ctx).find(x=>x.id===id);if(!s||!t)return;const refs=[...t.refs],i=refs.indexOf(visitKey(model.detail,s)),j=i+Number(el.dataset.dir);if(i<0||j<0||j>=refs.length)return;[refs[i],refs[j]]=[refs[j],refs[i]];saveCustoms(ctx,customs(ctx).map(x=>x.id===id?{...x,refs}:x));openCustom(ctx,id);},
+  async 'tour-save-weekend'(ctx){if(!lastWeekend?.stops.length)return;const title=await promptDialog('Name your itinerary',{value:'Weekend food tour',okLabel:'Save'});if(!title?.trim())return;const ts=customs(ctx);if(ts.length>=100){toast('Maximum 100 custom tours');return;}let t={id:'custom-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),title:title.trim().slice(0,80),refs:[]};for(const r of lastWeekend.stops){const m=r.members[0];t=addCustomRef(t,m.tourId+':'+m.number,model.refs);}saveCustoms(ctx,[...ts,t]);model.mode='custom';openCustom(ctx,t.id);},
   'tour-map-results'(ctx){showResultsMap(ctx,lastDiscovery?.stops||[]);},
   'tour-map-detail'(ctx){const t=model.detail;if(t)showResultsMap(ctx,t.stops.map(s=>({stop:s,members:[{tourId:s.originalTour||t.id,number:s.originalNumber||s.number}]})));},
   'tour-retry'(ctx){model.error='';void loadIndex(ctx);redraw(ctx);},

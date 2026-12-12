@@ -7,6 +7,7 @@ import { backupJson, parseBackup, kml, csv } from '../exports.js';
 import { loadSamples, clearSamples } from '../sample.js';
 import { FEATURES } from '../../config.js';
 import { matchMode, MATCH_MODES } from '../../engine/policy.js';
+import { routingBase } from '../../engine/travel.js';
 
 function hashDeg(id) { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return (Math.abs(h) % 17) - 8; }
 
@@ -91,6 +92,7 @@ export function renderYou(ctx) {
         <div class="setting"><div class="grow"><b>Map look</b></div><div class="seg" style="width:170px"><button class="${s.mapStyle !== 'day' ? 'on' : ''}" data-act="map-style" data-v="night">Night</button><button class="${s.mapStyle === 'day' ? 'on' : ''}" data-act="map-style" data-v="day">Day</button></div></div>
         <div class="setting"><div class="grow"><b>Distance</b></div><div class="seg" style="width:170px"><button class="${s.units !== 'km' ? 'on' : ''}" data-act="set-units" data-v="mi">Miles</button><button class="${s.units === 'km' ? 'on' : ''}" data-act="set-units" data-v="km">Km</button></div></div>
         <div class="setting"><div class="grow"><b>Offline search cache</b><span>Previously found map results can be reused for 90 days if the network fails.</span></div><button class="btn small" data-act="clear-search-cache">Clear</button></div>
+        <div class="setting"><div class="grow"><b>Road routing server</b><span>${s.routingUrl?esc(s.routingUrl):"Optional self-hosted OSRM server; off by default."}</span></div><button class="btn small" data-act="road-routing-settings">Change</button></div>
         <div class="setting"><div class="grow"><b>Place search</b><span>${s.placeSearch === 'off' ? 'Off: you place every pin yourself.' : s.photonUrl ? 'Your server: ' + esc(s.photonUrl) : 'Photon (OpenStreetMap), with local search cache'}</span></div><button class="btn small" data-act="place-search">Change</button></div>
       </div>
 
@@ -127,6 +129,7 @@ async function saveExport(ctx, name, mime, text) {
 const stamp = () => new Date().toISOString().slice(0, 10);
 
 export const youActions = {
+  async 'road-routing-settings'(ctx){const v=await promptDialog('Road routing server',{body:'Optional HTTPS OSRM-compatible server you control or have permission to use. Route requests send your approximate start and destination coordinates. Leave blank to turn off.',value:ctx.store.settings.routingUrl||'',placeholder:'https://routing.example.com'});if(v==null)return;const base=routingBase(v.trim());if(v.trim()&&!base){toast('Enter a valid HTTPS base URL');return;}ctx.store.setSetting('routingUrl',base);ctx.store.flush();renderYou(ctx);},
   'clear-search-cache'(ctx){ctx.geo.clearCache();ctx.store.setSetting('placeSearchCache',{});ctx.store.flush();renderYou(ctx);toast('Saved search cache cleared');},
   'match-mode'(ctx,el) { const v=el.dataset.v; if(!MATCH_MODES.includes(v))return; ctx.store.setSetting('matchMode',v); ctx.store.setSetting('autoPin',v!=='verify');ctx.store.setSetting('askLess',v==='best');ctx.store.flush();renderYou(ctx);toast('Matching preference saved'); },
   'show-list'(ctx, el) { ctx.state.filter = { status: 'all', cuisine: null, list: el.dataset.v }; ctx.go('map'); ctx.refreshMap(); setTimeout(() => ctx.mapView?.fit(ctx.visiblePlaces()), 200); },

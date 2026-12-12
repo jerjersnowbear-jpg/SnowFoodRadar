@@ -4,6 +4,9 @@ import { $, esc, icon, toast, safeImg } from '../dom.js';
 import { cuisineById } from '../../data/food.js';
 import { fmtDist, radiusToMeters, corridor, detourMinutes, arc, surprisePick, haversine } from '../spatial.js';
 
+import { roadRoute } from '../../engine/travel.js';
+import { openRouteTours } from './tours.js';
+
 const RADII = [1, 5, 10, 25, 50, 100];
 const CORRIDORS = [2, 5, 10, 25];
 
@@ -95,6 +98,7 @@ function routeHtml(ctx) {
       <div class="add-bar"><input id="route-to" class="field selectable" placeholder="City or address" value="${esc(r?.toName || '')}" enterkeyhint="search"><button class="btn primary" data-act="route-search">${icon('route')}</button></div>
       <div id="route-results"></div>
     </div>
+    ${r?`<div class="card"><h3>Explore the full food catalog</h3><p class="small muted">${r.road?`Road route: ${fmtDist(r.road.distance,units)} · ${Math.round(r.road.duration/60)} min (not live traffic).`:"Straight-line corridor only; configure a routing server in Settings for road geometry."}</p><button class="btn primary block" data-act="route-catalog">Find tour stops along this drive</button></div>`:""}
     ${list}`;
 }
 
@@ -169,14 +173,17 @@ export const nearbyActions = {
     const from = ctx.state.loc || await ctx.getLoc({ prompt: true });
     if (!from) { toast('Need your location for the start of the drive'); return; }
     ctx.state.nearby.route = { from: { lat: from.lat, lng: from.lng }, to: { lat: r.lat, lng: r.lng }, fromName: 'My location', toName: r.name };
+    const route=ctx.state.nearby.route;
+    if(ctx.store.settings.routingUrl){try{route.road=await roadRoute(ctx.native.http,ctx.store.settings.routingUrl,route.from,route.to);}catch{toast('Road routing unavailable; using straight-line corridor');}}
     renderNearby(ctx);
   },
+  'route-catalog'(ctx){openRouteTours(ctx);},
   'route-corridor'(ctx, el) { ctx.state.nearby.corridor = +el.dataset.v; renderNearby(ctx); },
   'route-map'(ctx) {
     const r = ctx.state.nearby.route;
     if (!r) return;
     ctx.go('map');
-    ctx.mapView?.setRoute(arc(r.from, r.to));
+    ctx.mapView?.setRoute(r.road?.coords||arc(r.from, r.to));
     ctx.mapView?.fit([r.from, r.to]);
     toast('Route shown. Tap a pin for details.');
   },

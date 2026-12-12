@@ -1,3 +1,8 @@
+## 1.5.0
+
+- Weekend itinerary generator based on known coordinates, estimated driving time, meal duration and return trip; save into custom tours.
+- Full-catalog road-trip corridor discovery, with optional user-configured HTTPS OSRM routing and explicitly labeled straight-line fallback.
+
 ## 1.4.0
 
 - Combined map for matching tour stops with exact cached coordinates only; return to the original tour stop without saving it to your personal map.
