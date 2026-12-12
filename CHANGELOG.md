@@ -1,6 +1,12 @@
+## 1.6.0
+
+- Review and merge exact duplicate restaurant records while preserving links and history.
+- Export/import catalog tours as portable files, separate from private maps and visit data.
+- Reject contradictory ZIP codes and known-city coordinates, including old cached tour points.
+- Locate filtered catalog addresses in limited user-triggered batches; unresolved venues retain their addresses.
+
 ## 1.5.0
 
-- Review and merge strong duplicate restaurant matches with linked videos, dishes, notes and visit status preserved; never silently merge different branches.
 
 - Weekend itinerary generator based on known coordinates, estimated driving time, meal duration and return trip; save into custom tours.
 - Full-catalog road-trip corridor discovery, with optional user-configured HTTPS OSRM routing and explicitly labeled straight-line fallback.

@@ -112,6 +112,7 @@ export function featureToPlace(f) {
     kind: `${p.osm_key || ''}:${p.osm_value || ''}`,
     isFood: isFoodFeature(p),
     housenumber: p.housenumber || '',
+    postcode: p.postcode || '',
   };
 }
 

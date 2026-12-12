@@ -1,4 +1,6 @@
-import {US_STATES} from '../data/cities.js';
+import {US_STATES,CITIES} from '../data/cities.js';
+const knownCities=new Map(CITIES.filter(c=>c.country==='US').map(c=>[c.name.toLowerCase()+'|'+c.region,c]));
+const zip=a=>String(a||'').match(/\b(\d{5})(?:-\d{4})?(?:,?\s*(?:USA|US|United States(?: of America)?))?\s*$/i)?.[1]||'';
 const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const state=s=>Object.keys(US_STATES).find(k=>norm(k)===norm(s)||norm(US_STATES[k])===norm(s))||'';
 const statePattern=[...Object.keys(US_STATES),...Object.values(US_STATES)].sort((a,b)=>b.length-a.length).join('|');
@@ -19,6 +21,13 @@ export function geographicConflict(want,place,ctx={}) {
   if(er&&place.region&&!pr&&country(pc)!=='us'&&country(pc)!=='')return true;
   if(a&&actual&&(actual.region!==a.region||norm(actual.city)!==norm(a.city)))return true;
   if(a&&place.city&&norm(a.city)!==norm(place.city))return true;
+  const z=a&&zip(want.address),pz=place.postcode||zip(place.address);
+  if(z&&pz&&/^\d{5}/.test(pz)&&z!==String(pz).slice(0,5))return true;
+  const city=a&&knownCities.get(a.city.toLowerCase()+'|'+a.region);
+  if(city&&Number.isFinite(place.lat)&&Number.isFinite(place.lng)){
+    const r=Math.PI/180,d=Math.sin((place.lat-city.lat)*r/2)**2+Math.cos(place.lat*r)*Math.cos(city.lat*r)*Math.sin((place.lng-city.lng)*r/2)**2;
+    if(12742*Math.asin(Math.sqrt(Math.min(1,d)))>100)return true;
+  }
   // A city from the post is evidence; current phone location is NOT.
   if(!a&&ctx.cityRef&&Number.isFinite(ctx.cityRef.lat)&&Number.isFinite(place.lat)){
     const r=Math.PI/180,d=Math.sin((place.lat-ctx.cityRef.lat)*r/2)**2+Math.cos(place.lat*r)*Math.cos(ctx.cityRef.lat*r)*Math.sin((place.lng-ctx.cityRef.lng)*r/2)**2;

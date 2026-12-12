@@ -1,4 +1,4 @@
-# SnowFood Radar 1.4.0
+# SnowFood Radar 1.6.0
 
 Share a food video from TikTok, Instagram, Facebook or YouTube to SnowFood Radar. It reads the post, works out which restaurant it is, and pins it on your own food map, with the dishes worth ordering.
 
@@ -76,3 +76,6 @@ Browse food categories, regions and states; search names, dishes and addresses a
 
 ### Custom tours, map and recommendations
 Create a tour under My tours, add stops from the catalog, reorder or remove them, and share the itinerary. Visit history follows the original catalog stop. Combined map uses only real cached coordinates, and never saves catalog pins to your personal map automatically. For you uses local saved food interests, favorites and known/estimated nearby distances; no external AI service is required.
+
+### Portable tours and map cleanup
+Export a tour from its detail page and import it under My tours on another device. Only catalog references and the tour title are exchanged; this is not live synchronization. Under You, review exact duplicate restaurants before merging. Unresolved coordinates remain unpinned.
