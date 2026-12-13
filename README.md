@@ -1,6 +1,8 @@
-# SnowFood Radar 1.9.0
+# Crave Radar
 
-Share a food video from TikTok, Instagram, Facebook or YouTube to SnowFood Radar. It reads the post, works out which restaurant it is, and pins it on your own food map, with the dishes worth ordering.
+Formerly SnowFood Radar. The Android package `com.snowmastered.foodradar`, existing signing identity, and saved-map formats are unchanged. This is not the separate legacy `com.craveradar.app` application.
+
+Share a food video from TikTok, Instagram, Facebook or YouTube to Crave Radar. It reads the post, works out which restaurant it is, and pins it on your own food map, with the dishes worth ordering.
 
 ## Install on your phone
 
@@ -12,9 +14,9 @@ Android 8.0 or newer. No account, no ads, no paid API.
 
 ## How it works
 
-| You do | SnowFood Radar does |
+| You do | Crave Radar does |
 | --- | --- |
-| Tap **Share → SnowFood Radar** on a TikTok, Reel, Facebook video or YouTube Short | Opens the link, reads the public caption, creator and cover image |
+| Tap **Share → Crave Radar** on a TikTok, Reel, Facebook video or YouTube Short | Opens the link, reads the public caption, creator and cover image |
 | (nothing) | Finds restaurant names: 📍 location tags, "we ate at …", business @handles, signs on the cover, city hashtags like #dmvfood |
 | (nothing) | Searches OpenStreetMap for that name near that city and scores each result (name match, food place, right city, street number) |
 | (nothing) | Clear match: pins it. A local chain with several branches: pins the best-known one, with a Change button on the spot. A weak match or branches far apart: asks you to pick, with every option ranked |
@@ -34,7 +36,7 @@ Android 8.0 or newer. No account, no ads, no paid API.
 - Plain fetch first: Instagram's public embed and page tags, Facebook's page tags.
 - If the caption is hidden, the app opens the post in a hidden, sandboxed browser view on your phone (no images, no autoplay, no access to the app's data) and reads the caption, the **tagged location** and the visible text, like your browser would.
 - For Facebook it also tries Facebook's public embed, which shows the post text for public videos without a login.
-- Optional: **You → Settings → Sign in to Instagram / Facebook** opens their own login page inside the app, so posts that need a login can be read. Your password goes to them, never to SnowFood Radar. Sign out any time.
+- Optional: **You → Settings → Sign in to Instagram / Facebook** opens their own login page inside the app, so posts that need a login can be read. Your password goes to them, never to Crave Radar. Sign out any time.
 - On any check, **Read it from the post** opens the post in the app; tap **Use this page** and it re-reads with whatever is on screen.
 
 ### Optional AI

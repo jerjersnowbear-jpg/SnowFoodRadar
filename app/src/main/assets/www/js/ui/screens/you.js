@@ -73,7 +73,7 @@ export function renderYou(ctx) {
     <div class="section" id="settings"><div class="kicker">Settings</div>
       <div class="card" style="margin-top:10px">
         <h3>✨ AI that watches your videos</h3>
-        <p class="small muted" style="margin:6px 0 10px">Optional. With a free Google Gemini key, SnowFood Radar reads captions and cover images with AI, and for videos you share as files it watches the clip and listens to the voiceover. Without a key, the free reader uses captions and on-screen text on your phone.</p>
+        <p class="small muted" style="margin:6px 0 10px">Optional. With a free Google Gemini key, Crave Radar reads captions and cover images with AI, and for videos you share as files it watches the clip and listens to the voiceover. Without a key, the free reader uses captions and on-screen text on your phone.</p>
         <div class="row wrap">${key ? `<span class="chip on">Key saved ••••${esc(key.slice(-4))}</span><button class="btn small" data-act="ai-test">Test</button><button class="btn small danger" data-act="ai-remove">Remove</button>` : `<button class="btn small primary" data-act="ai-key">Add Gemini key</button><button class="btn small ghost" data-act="ai-help">How to get one</button>`}</div>
         ${key ? `<div class="setting"><div class="grow"><b>Use AI</b><span>Turn off to use only the free reader.</span></div><label class="toggle"><input type="checkbox" data-act="set-bool" data-k="useAi" ${s.useAi ? 'checked' : ''}><span></span></label></div>
         <div class="setting"><div class="grow"><b>Model</b><span>${esc(s.aiModel || 'Automatic (latest Flash)')}</span></div><button class="btn small" data-act="ai-model">Change</button></div>` : ''}
@@ -81,7 +81,7 @@ export function renderYou(ctx) {
 
       ${FEATURES.metaSignIn || signins.instagram || signins.facebook ? `<div class="card">
         <h3>📸 Instagram and Facebook (optional)</h3>
-        <p class="small muted" style="margin:6px 0 10px">Some posts only show their caption to signed-in people. Sign in here once and SnowFood Radar reads those posts the way your browser would. You type your password into Instagram or Facebook's own page; SnowFood Radar never sees it.</p>
+        <p class="small muted" style="margin:6px 0 10px">Some posts only show their caption to signed-in people. Sign in here once and Crave Radar reads those posts the way your browser would. You type your password into Instagram or Facebook's own page; Crave Radar never sees it.</p>
         <div class="row wrap">
           <button class="btn small ${signins.instagram ? '' : 'primary'}" data-act="signin" data-v="instagram">${signins.instagram ? '✓ Instagram' : 'Sign in to Instagram'}</button>
           <button class="btn small ${signins.facebook ? '' : 'primary'}" data-act="signin" data-v="facebook">${signins.facebook ? '✓ Facebook' : 'Sign in to Facebook'}</button>
@@ -115,8 +115,8 @@ export function renderYou(ctx) {
       </div>
 
       <div class="card credits">
-        <b style="color:var(--text)">SnowFood Radar ${esc(info.version || '')}</b><br>
-        Map data © <a href="#" data-act="open-url" data-url="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Map tiles by <a href="#" data-act="open-url" data-url="https://openfreemap.org">OpenFreeMap</a>. Place search by <a href="#" data-act="open-url" data-url="https://photon.komoot.io">Photon (komoot)</a>. Map engine <a href="#" data-act="open-url" data-url="https://maplibre.org">MapLibre GL JS</a>. On-device text reading by Google ML Kit. Optional AI by Google Gemini with your own key. Fonts: Bricolage Grotesque and DM Sans (SIL OFL).<br><br>
+        <b style="color:var(--text)">Crave Radar ${esc(info.version || '')}</b><br>
+        <a href="#" data-act="open-url" data-url="https://jerjersnowbear-jpg.github.io/SnowFoodRadar/">Privacy policy</a><br><br>Map data © <a href="#" data-act="open-url" data-url="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Map tiles by <a href="#" data-act="open-url" data-url="https://openfreemap.org">OpenFreeMap</a>. Place search by <a href="#" data-act="open-url" data-url="https://photon.komoot.io">Photon (komoot)</a>. Map engine <a href="#" data-act="open-url" data-url="https://maplibre.org">MapLibre GL JS</a>. On-device text reading by Google ML Kit. Optional AI by Google Gemini with your own key. Fonts: Bricolage Grotesque and DM Sans (SIL OFL).<br><br>
         Privacy: your map, notes and videos stay on this phone. To read a post, the phone opens the public link you shared. Restaurant names go to the place-search server, with your rough area (about 1 km) to rank nearby results; your exact position never leaves the phone. With a Gemini key, the post's text, cover image and any video you share go to Google to be read. On Google's free tier Google may use that content to improve its products; a key with billing turned on keeps it out of that. Your Gemini key is encrypted on this phone.
       </div>
     </div>`;
@@ -153,14 +153,14 @@ export const youActions = {
       <li><i>1</i><span>Open <b>aistudio.google.com</b> and sign in with a Google account.</span></li>
       <li><i>2</i><span>Tap <b>Get API key</b>, then <b>Create API key</b>.</span></li>
       <li><i>3</i><span>Copy it and paste it here.</span></li></ol>
-      <p class="small muted">Google's free tier has daily limits. If you hit them, SnowFood Radar falls back to the free reader until the limit resets.</p>`, { actions: [{ label: 'Got it', value: true, kind: 'primary' }] });
+      <p class="small muted">Google's free tier has daily limits. If you hit them, Crave Radar falls back to the free reader until the limit resets.</p>`, { actions: [{ label: 'Got it', value: true, kind: 'primary' }] });
   },
   async 'ai-test'(ctx) {
     toast('Checking the key…');
     try { const m = await ctx.ai.test(); toast(`AI ready (${m})`); } catch (e) { toast(String(e.message || e), 4000); }
   },
   async 'ai-remove'(ctx) {
-    if (!(await confirmDialog('Remove the Gemini key?', 'SnowFood Radar will use the free reader.', 'Remove', 'danger'))) return;
+    if (!(await confirmDialog('Remove the Gemini key?', 'Crave Radar will use the free reader.', 'Remove', 'danger'))) return;
     ctx.native.setSecret('gemini', '');
     renderYou(ctx);
   },
@@ -177,7 +177,7 @@ export const youActions = {
     toast(st[el.dataset.v] ? 'Signed in' : 'Not signed in');
   },
   async signout(ctx) {
-    if (!(await confirmDialog('Sign out of Instagram and Facebook?', 'This only affects SnowFood Radar, not the Instagram or Facebook apps.', 'Sign out', 'danger'))) return;
+    if (!(await confirmDialog('Sign out of Instagram and Facebook?', 'This only affects Crave Radar, not the Instagram or Facebook apps.', 'Sign out', 'danger'))) return;
     await ctx.native.clearSignins();
     renderYou(ctx);
     toast('Signed out');
@@ -187,7 +187,7 @@ export const youActions = {
   'set-units'(ctx, el) { ctx.store.setSetting('units', el.dataset.v); },
   async 'place-search'(ctx) {
     const s = ctx.store.settings;
-    const v = await dialog(`<h2>Place search</h2><p class="small muted">SnowFood Radar finds restaurants on OpenStreetMap through a Photon server. The free public server asks for fair use, which a personal app easily meets. You can point to your own Photon server instead, or turn search off and place pins yourself.</p>
+    const v = await dialog(`<h2>Place search</h2><p class="small muted">Crave Radar finds restaurants on OpenStreetMap through a Photon server. The free public server asks for fair use, which a personal app easily meets. You can point to your own Photon server instead, or turn search off and place pins yourself.</p>
       <label class="lbl">Custom Photon server (optional)</label><input class="field selectable" id="ps-url" placeholder="https://photon.example.com" value="${esc(s.photonUrl || '')}">`,
     { actions: [{ label: 'Turn off', value: 'off', kind: 'danger' }, { label: 'Save', kind: 'primary', value: (d) => ({ url: d.querySelector('#ps-url').value.trim() }) }] });
     if (!v) return;

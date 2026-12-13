@@ -1,5 +1,5 @@
 import { exclusion, registrar } from './engine/radar.js';
-// SnowFood Radar: app start-up, tabs, live progress, search and map filters.
+// Crave Radar: app start-up, tabs, live progress, search and map filters.
 
 import { native } from './bridge.js';
 import { createStore } from './store.js';
@@ -149,7 +149,7 @@ function renderMapOverlay() {
       <p>${working ? 'Hang tight. Pins land here as soon as the restaurant is found.' : 'Send it the food videos you save, and it builds your personal map of places to eat.'}</p>
       <ol class="steps">
         <li><i>1</i><span>In TikTok, Instagram or Facebook, tap <b>Share</b> on a food video.</span></li>
-        <li><i>2</i><span>Pick <b>SnowFood Radar</b>. The first time it may be under <b>More</b>: press and hold it and choose <b>Pin</b> so it is always first.</span></li>
+        <li><i>2</i><span>Pick <b>Crave Radar</b>. The first time it may be under <b>More</b>: press and hold it and choose <b>Pin</b> so it is always first.</span></li>
         <li><i>3</i><span>It reads the post, finds the restaurant and pins it here.</span></li>
       </ol>
       <div class="row"><button class="btn primary" data-act="go-inbox">Paste a link</button><button class="btn" data-act="load-samples">Try sample spots</button></div>`;
@@ -190,7 +190,7 @@ async function getLoc({ prompt = true, center = false } = {}) {
   }
   state.loc = null;
   if (prompt && r && r.error && r.error !== 'permission') toast(r.error);
-  if (prompt && r && r.error === 'permission') toast('Location is off for SnowFood Radar');
+  if (prompt && r && r.error === 'permission') toast('Location is off for Crave Radar');
   return null;
 }
 

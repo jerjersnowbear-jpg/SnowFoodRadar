@@ -196,7 +196,7 @@ export const placeActions = {
     const here = { name: p.name, address: p.address, lat: p.lat, lng: p.lng, osm: p.osm || '', city: p.city || '', region: p.region || '' };
     const guess = !!p.match?.guess;
     const pick = await dialog(`<h2>${guess ? 'Which place is it?' : `Which ${esc(p.name)}?`}</h2>
-      <div class="muted small" style="margin-bottom:10px">${guess ? 'SnowFood Radar picked the closest match. Tap the right one.' : 'The post did not say which location. Pick the one from the video.'}</div>
+      <div class="muted small" style="margin-bottom:10px">${guess ? 'Crave Radar picked the closest match. Tap the right one.' : 'The post did not say which location. Pick the one from the video.'}</div>
       ${[here, ...p.branches].map((b, i) => `<button class="option" style="margin-top:8px" data-pick="${i}"><span style="font-size:20px">${i === 0 ? '✅' : '📍'}</span><div class="grow"><b class="ell" style="display:block">${esc(b.address || b.name)}</b><div class="small muted ell">${i === 0 ? 'On your map now' : 'Move the pin here'}</div></div></button>`).join('')}`,
     { actions: [{ label: 'Cancel', value: null, kind: 'ghost' }] });
     if (pick == null || +pick === 0) return;
