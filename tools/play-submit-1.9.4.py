@@ -67,8 +67,13 @@ def main():
         release={'name':'1.9.4','versionCodes':[VERSION],'status':('draft' if first_release else 'completed'),'releaseNotes':[{'language':'en-US','text':'Improved location matching, nearby radar diagnostics, map recovery, offline saved locations, and family map imports.'}]}
         call('PUT',endpoint+'/tracks/'+quote(name,safe=''),json={'track':name,'releases':[release]})
         call('POST',endpoint+':validate')
-        # Stage only. Avoid automatically sending unrelated pending Console changes for review.
-        call('POST',endpoint+':commit?changesNotSentForReview=true&changesInReviewBehavior=ERROR_IF_IN_REVIEW')
+        # Keep the first release in draft status; never target production.
+        # A draft on an empty track is not rolled out. This app requires the
+        # default review behavior; do not set changesNotSentForReview for drafts.
+        if first_release:
+            call('POST',endpoint+':commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW')
+        else:
+            call('POST',endpoint+':commit?changesNotSentForReview=true&changesInReviewBehavior=ERROR_IF_IN_REVIEW')
         committed=True
         print('PLAY_STAGED: version 1.9.4 (1059), closed track '+name+(' (draft)' if first_release else '')+'. Review and publishing status must be checked in Play Console.',flush=True)
     finally:
