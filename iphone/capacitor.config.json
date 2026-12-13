@@ -1,0 +1,17 @@
+{
+  "appId": "com.snowmastered.craveradar",
+  "appName": "Crave Radar",
+  "webDir": "www",
+  "server": {
+    "iosScheme": "capacitor",
+    "hostname": "localhost"
+  },
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": false
+    }
+  }
+}
