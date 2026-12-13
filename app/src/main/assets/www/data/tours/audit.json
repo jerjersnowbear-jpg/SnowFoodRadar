@@ -1107,6 +1107,459 @@
       "findings": "Bakery address confirmed. Usually closed Mon; Sun 9am-5pm, Tue-Sat 9am-7pm. Special opening Dec 21; holiday orders finalized by Dec 20. Ice cream parlor separately closed.",
       "source": "https://www.bredenbecks.com/",
       "second": ""
+    },
+    "T073:11": {
+      "status": "Active",
+      "checked": "2026-12-13",
+      "findings": "Operator lists both exact Richmond and Petersburg addresses. Sun-Thu 11am-9pm; Fri 11am-10pm; Sat noon-10pm.",
+      "source": "https://www.croakersspot.com/locations",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Mon": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Tue": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Wed": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Thu": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Fri": [
+          [
+            660,
+            1320
+          ]
+        ],
+        "Sat": [
+          [
+            720,
+            1320
+          ]
+        ]
+      }
+    },
+    "T074:5": {
+      "status": "Active",
+      "checked": "2026-12-13",
+      "findings": "Operator lists both exact Richmond and Petersburg addresses. Sun-Thu 11am-9pm; Fri 11am-10pm; Sat noon-10pm.",
+      "source": "https://www.croakersspot.com/locations",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Mon": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Tue": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Wed": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Thu": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Fri": [
+          [
+            660,
+            1320
+          ]
+        ],
+        "Sat": [
+          [
+            720,
+            1320
+          ]
+        ]
+      }
+    },
+    "T087:25": {
+      "status": "Active",
+      "checked": "2026-12-13",
+      "findings": "Operator lists both exact Richmond and Petersburg addresses. Sun-Thu 11am-9pm; Fri 11am-10pm; Sat noon-10pm.",
+      "source": "https://www.croakersspot.com/locations",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Mon": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Tue": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Wed": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Thu": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Fri": [
+          [
+            660,
+            1320
+          ]
+        ],
+        "Sat": [
+          [
+            720,
+            1320
+          ]
+        ]
+      }
+    },
+    "T087:26": {
+      "status": "Active",
+      "checked": "2026-12-13",
+      "findings": "Operator lists both exact Richmond and Petersburg addresses. Sun-Thu 11am-9pm; Fri 11am-10pm; Sat noon-10pm.",
+      "source": "https://www.croakersspot.com/locations",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Mon": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Tue": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Wed": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Thu": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Fri": [
+          [
+            660,
+            1320
+          ]
+        ],
+        "Sat": [
+          [
+            720,
+            1320
+          ]
+        ]
+      }
+    },
+    "T073:1": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Operator lists 119 N Robinson St; closed Sun-Mon, Tue-Fri 7am-1pm, Sat 7am-noon.",
+      "source": "https://earlybirdbiscuit.com/",
+      "second": "",
+      "weekly": {
+        "Sun": [],
+        "Mon": [],
+        "Tue": [
+          [
+            420,
+            780
+          ]
+        ],
+        "Wed": [
+          [
+            420,
+            780
+          ]
+        ],
+        "Thu": [
+          [
+            420,
+            780
+          ]
+        ],
+        "Fri": [
+          [
+            420,
+            780
+          ]
+        ],
+        "Sat": [
+          [
+            420,
+            720
+          ]
+        ]
+      }
+    },
+    "T073:2": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Operator lists 1831 W Cary St; closed Mon, Tue-Fri 8am-3pm, weekend 8am-4pm.",
+      "source": "https://thefancybiscuit.com/",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            480,
+            960
+          ]
+        ],
+        "Mon": [],
+        "Tue": [
+          [
+            480,
+            900
+          ]
+        ],
+        "Wed": [
+          [
+            480,
+            900
+          ]
+        ],
+        "Thu": [
+          [
+            480,
+            900
+          ]
+        ],
+        "Fri": [
+          [
+            480,
+            900
+          ]
+        ],
+        "Sat": [
+          [
+            480,
+            960
+          ]
+        ]
+      }
+    },
+    "T156:21": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Operator confirms 3201 W Moore St. Closed Mon-Tue; Wed-Sat 11am-6pm unless sold out. Sunday hours conflict between homepage and visit page (5pm vs 6pm); confirm before travel.",
+      "source": "https://www.zzqrva.com/contact",
+      "second": "https://www.zzqrva.com/"
+    },
+    "T177:5": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Operator confirms 3201 W Moore St. Closed Mon-Tue; Wed-Sat 11am-6pm unless sold out. Sunday hours conflict between homepage and visit page (5pm vs 6pm); confirm before travel.",
+      "source": "https://www.zzqrva.com/contact",
+      "second": "https://www.zzqrva.com/"
+    },
+    "T074:2": {
+      "status": "Active",
+      "checked": "2026-12-13",
+      "findings": "Operator lists 623 N 25th St; dinner Mon-Sat 5-10pm; Sun 5-9pm.",
+      "source": "https://rooseveltrva.com/",
+      "second": "https://rooseveltrva.com/contact.php",
+      "weekly": {
+        "Sun": [
+          [
+            1020,
+            1260
+          ]
+        ],
+        "Mon": [
+          [
+            1020,
+            1320
+          ]
+        ],
+        "Tue": [
+          [
+            1020,
+            1320
+          ]
+        ],
+        "Wed": [
+          [
+            1020,
+            1320
+          ]
+        ],
+        "Thu": [
+          [
+            1020,
+            1320
+          ]
+        ],
+        "Fri": [
+          [
+            1020,
+            1320
+          ]
+        ],
+        "Sat": [
+          [
+            1020,
+            1320
+          ]
+        ]
+      }
+    },
+    "T197:18": {
+      "status": "Active",
+      "checked": "2026-12-13",
+      "findings": "Operator lists 1700 Dock St; Sun 11am-9pm, Mon-Thu 11am-10pm, Fri-Sat 11am-11pm.",
+      "source": "https://bottomsuppizza.com/",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Mon": [
+          [
+            660,
+            1320
+          ]
+        ],
+        "Tue": [
+          [
+            660,
+            1320
+          ]
+        ],
+        "Wed": [
+          [
+            660,
+            1320
+          ]
+        ],
+        "Thu": [
+          [
+            660,
+            1320
+          ]
+        ],
+        "Fri": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Sat": [
+          [
+            660,
+            1380
+          ]
+        ]
+      }
+    },
+    "T146:21": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Sister-business operator page lists Shyndigz Market at 1912 W Cary St, Tue-Sun 9am-9:30pm; closed Mon.",
+      "source": "https://thefancybiscuit.com/",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            540,
+            1290
+          ]
+        ],
+        "Mon": [],
+        "Tue": [
+          [
+            540,
+            1290
+          ]
+        ],
+        "Wed": [
+          [
+            540,
+            1290
+          ]
+        ],
+        "Thu": [
+          [
+            540,
+            1290
+          ]
+        ],
+        "Fri": [
+          [
+            540,
+            1290
+          ]
+        ],
+        "Sat": [
+          [
+            540,
+            1290
+          ]
+        ]
+      }
     }
   },
   "hoursNote": "Transcribed from existing dated findings; regular weekly schedule only, not live status. Conflicting, seasonal, access-restricted or incomplete schedules omitted."
