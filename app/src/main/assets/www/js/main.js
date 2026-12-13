@@ -1,3 +1,4 @@
+import { exclusion, registrar } from './engine/radar.js';
 // SnowFood Radar: app start-up, tabs, live progress, search and map filters.
 
 import { native } from './bridge.js';
@@ -290,18 +291,23 @@ ingest.on((e) => {
 // ---------- alerts ----------
 
 let alertTimer = null;
-function syncAlerts(force = false) {
-  clearTimeout(alertTimer);
-  alertTimer = setTimeout(async () => {
-    if (!store.settings.alertsOn || !native.available) return;
-    const want = store.db.places.filter((p) => (p.status === 'want'||(store.settings.alertLiked!==false&&p.status==='been'&&p.verdict==='yes')) && Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&!p.match?.guess&&!p.match?.branchGuess&&!p.sample);
+const registerAlerts = registrar(async () => {
+    if (!native.available) return;
+    if (!store.settings.alertsOn) return native.setAlerts([], 1600);
+    const want = store.db.places.filter(p => !exclusion(p, store.settings));
     const ref = state.loc && Date.now()-state.loc.ts<=30000 ? state.loc : null;
     const ranked = ref ? want.map((p) => ({ p, d: haversine(ref, p) })).sort((a, b) => a.d - b.d).map((x) => x.p) : want;
     const list = ranked.map((p) => ({ id: p.id, name: p.name, emoji: p.emoji, lat: p.lat, lng: p.lng, videos: p.sourceIds.length, dish: p.dishes.find((d) => !d.tried)?.name || '' }));
-    const r = await native.setAlerts(list, store.settings.alertRadiusM || 1600);
-    state.alertStatus=r; if (force && (!r?.ok||!r.notifications||!r.fine||!r.background||!r.channel)) toast(r?.error || 'Check radar permissions in Nearby');
-    if(state.tab==='nearby')render();
-  }, force ? 0 : 1500);
+    return native.setAlerts(list, store.settings.alertRadiusM || 1600);
+}, r => {
+    state.alertStatus = r;
+    if (state.tab === 'nearby') render();
+});
+
+function syncAlerts(force = false) {
+  clearTimeout(alertTimer);
+  if (force) return registerAlerts();
+  if (store.settings.alertsOn) alertTimer = setTimeout(registerAlerts, 1500);
 }
 
 // ---------- events ----------
@@ -350,7 +356,7 @@ $('#search').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const
 $('#search').addEventListener('focus', renderSearch);
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.search-wrap')) $('#search-results').classList.add('hidden'); });
 
-store.subscribe(what => {render();if(what==='places'||what==='all')syncAlerts();});
+store.subscribe(what => {render();if(what==='all'&&!store.settings.alertsOn)syncAlerts(true);else if(what==='places'||what==='all')syncAlerts();});
 
 // ---------- native hooks ----------
 

@@ -14,7 +14,7 @@ import org.json.JSONObject;
 
 /**
  * "Nearby" alerts: Android's built-in proximity alerts for the saved restaurants
- * closest to you (up to 40). Android decides how often to check location in the
+ * closest to you (up to 100). Android decides how often to check location in the
  * background, so alerts are best-effort and battery friendly rather than instant.
  */
 final class Alerts {
@@ -38,10 +38,26 @@ final class Alerts {
     /** Replace all alerts with this list: [{id,name,emoji,dish,lat,lng}]. Empty list turns alerts off. */
     static synchronized int register(Context c, JSONArray places, int radiusM) {
         clear(c);
+        if (places.length()==0) {
+            prefs(c).edit().clear().apply();
+            c.stopService(new Intent(c, DriveRadarService.class));
+            return 0;
+        }
         SharedPreferences.Editor e = prefs(c).edit();
         e.putString("places", places.toString()).putInt("radius", Math.max(100,Math.min(radiusM,16000))).apply();
         if (places.length() == 0 || !canUse(c) || !background(c)) { e.putInt("count", 0).apply(); return 0; }
         LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
+        if (places.length()>MAX) {
+            try {
+                lm.requestLocationUpdates(LocationManager.PASSIVE_PROVIDER, 60000L, 500f, movement(c));
+            } catch (RuntimeException ex) {
+                android.util.Log.w("FoodRadar","Passive refresh unavailable",ex);
+            }
+        }
+        return arm(c, lm, places, radiusM);
+    }
+
+    private static int arm(Context c, LocationManager lm, JSONArray places, int radiusM) {
         int n = 0;
         for (int i = 0; i < places.length() && n < MAX; i++) {
             JSONObject p = places.optJSONObject(i);
@@ -56,11 +72,17 @@ final class Alerts {
                 break;
             }
         }
-        e.putInt("count", n).apply();
+        prefs(c).edit().putInt("count", n).putString("zones",zoneKey(places)).apply();
         return n;
     }
 
     static synchronized void clear(Context c) {
+        try { c.getSystemService(LocationManager.class).removeUpdates(movement(c)); }
+        catch (RuntimeException ignored) { }
+        removeZones(c);
+    }
+
+    private static void removeZones(Context c) {
         int count = prefs(c).getInt("count", 0);
         if (count == 0) return;
         LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
@@ -68,6 +90,54 @@ final class Alerts {
             try { lm.removeProximityAlert(pending(c, i, null)); } catch (Exception ignored) { }
         }
         prefs(c).edit().putInt("count", 0).apply();
+    }
+
+    static final String MOVE = "com.snowmastered.foodradar.REFRESH_ZONES";
+    private static PendingIntent movement(Context c) {
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
+        return PendingIntent.getBroadcast(c, 8100, new Intent(c, AlertReceiver.class).setAction(MOVE), flags);
+    }
+
+    // Use fixes already produced by other apps. Never persist the phone's position.
+    static synchronized void refresh(Context c, android.location.Location fix) {
+        if (fix==null || !canUse(c) || !background(c) || !fix.hasAccuracy() ||
+            fix.getAccuracy()>250 || Math.abs(System.currentTimeMillis()-fix.getTime())>30000) return;
+        try {
+            SharedPreferences data = prefs(c);
+            JSONArray all = new JSONArray(data.getString("places","[]"));
+            if (all.length()<=MAX) return;
+            java.util.List<JSONObject> ranked = new java.util.ArrayList<>();
+            java.util.Map<JSONObject,Float> distances = new java.util.IdentityHashMap<>();
+            float[] out = new float[1];
+            for (int i=0;i<all.length();i++) {
+                JSONObject point = all.optJSONObject(i);
+                if (point==null) continue;
+                double lat=point.optDouble("lat"), lng=point.optDouble("lng");
+                if (!(Math.abs(lat)<=90 && Math.abs(lng)<=180)) continue;
+                android.location.Location.distanceBetween(fix.getLatitude(),fix.getLongitude(),lat,lng,out);
+                distances.put(point,out[0]);
+                ranked.add(point);
+            }
+            ranked.sort(java.util.Comparator.comparingDouble(p -> distances.get(p)));
+            JSONArray nearest = new JSONArray();
+            for (int i=0;i<Math.min(MAX,ranked.size());i++) nearest.put(ranked.get(i));
+            if (nearest.length()==0) return;
+            String key=zoneKey(nearest);
+            if (data.getInt("count",0)==nearest.length() && key.equals(data.getString("zones",""))) return;
+            removeZones(c);
+            arm(c,c.getSystemService(LocationManager.class),nearest,data.getInt("radius",1600));
+        } catch(Exception ex) { android.util.Log.w("FoodRadar","Zone refresh failed",ex); }
+    }
+
+    private static String zoneKey(JSONArray places) {
+        java.util.List<String> ids=new java.util.ArrayList<>();
+        for(int i=0;i<Math.min(MAX,places.length());i++){
+            JSONObject p=places.optJSONObject(i);
+            if(p!=null) ids.add(p.optString("id"));
+        }
+        java.util.Collections.sort(ids);
+        return new JSONArray(ids).toString();
     }
 
     /** Re-arm after a reboot or app update. */
@@ -109,6 +179,7 @@ final class Alerts {
             o.put("coolingPins",DriveRadarService.coolingPins);
             o.put("lastAccuracy",DriveRadarService.lastAccuracy);
             o.put("scanStatus",DriveRadarService.scanStatus);
+            o.put("history",new JSONArray(prefs(c).getString("history","[]")));
             o.put("lastDelivered",prefs(c).getLong("lastDelivered",0));
             o.put("lastDeliveredName",prefs(c).getString("lastDeliveredName",""));
             o.put("eligible",new JSONArray(prefs(c).getString("places","[]")).length());

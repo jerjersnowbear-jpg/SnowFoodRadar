@@ -212,7 +212,14 @@ export const youActions = {
   'clear-samples'(ctx) { toast(`Removed ${clearSamples(ctx.store)} sample spots`); },
   async 'erase-all'(ctx) {
     if (!(await confirmDialog('Erase everything?', 'Every spot, video and note on this phone is deleted. Save a backup first if you might want it back.', 'Erase', 'danger'))) return;
+    ctx.store.setSetting('alertsOn',false);
     ctx.store.clearAll();
+    if (ctx.native.available) {
+      await ctx.native.driveRadar(false);
+      const cleared = await ctx.syncAlerts(true);
+      if (!cleared?.ok) { toast('Map erased. Check radar settings to finish clearing alerts.'); return; }
+      ctx.state.alertStatus = cleared;
+    }
     toast('Erased');
   },
 };

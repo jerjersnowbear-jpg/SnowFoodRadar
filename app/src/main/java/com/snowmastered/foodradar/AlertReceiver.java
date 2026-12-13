@@ -18,10 +18,18 @@ public class AlertReceiver extends BroadcastReceiver {
     static final String ACTION = "com.snowmastered.foodradar.NEAR.";
     static final String EXTRA_PLACE = "snowfood.place";
     static final String CHANNEL = "nearby";
-    private static final long COOLDOWN_MS = 8L * 60 * 60 * 1000;
+    private static final java.util.concurrent.ExecutorService WORK = java.util.concurrent.Executors.newSingleThreadExecutor();
 
     @Override
     public void onReceive(Context c, Intent intent) {
+        if (Alerts.MOVE.equals(intent.getAction())) {
+            android.location.Location fix = intent.getParcelableExtra(LocationManager.KEY_LOCATION_CHANGED);
+            PendingResult pending = goAsync();
+            WORK.execute(() -> {
+                try { Alerts.refresh(c,fix); } finally { pending.finish(); }
+            });
+            return;
+        }
         if (!intent.getBooleanExtra(LocationManager.KEY_PROXIMITY_ENTERING, false)) return;
         String id = intent.getStringExtra(EXTRA_PLACE);
         if (id == null) return;
@@ -58,6 +66,13 @@ public class AlertReceiver extends BroadcastReceiver {
                 .setAutoCancel(true)
                 .setCategory(Notification.CATEGORY_RECOMMENDATION)
                 .build();
-        try{nm.notify(id.hashCode(), n);Alerts.prefs(c).edit().putLong("last."+id,now).putLong("lastDelivered",now).putString("lastDeliveredName",name==null?"":name).apply();return true;}catch(Exception e){return false;}
+        try{
+            nm.notify(id.hashCode(), n);
+            org.json.JSONArray old = new org.json.JSONArray(Alerts.prefs(c).getString("history","[]"));
+            org.json.JSONArray history = new org.json.JSONArray();
+            history.put(new org.json.JSONObject().put("name",name).put("time",now)
+                .put("mode",distance>=0?"Driving":"Passive"));
+            for(int i=0;i<Math.min(9,old.length());i++) history.put(old.get(i));
+            Alerts.prefs(c).edit().putString("history",history.toString()).putLong("last."+id,now).putLong("lastDelivered",now).putString("lastDeliveredName",name==null?"":name).apply();return true;}catch(Exception e){return false;}
     }
 }

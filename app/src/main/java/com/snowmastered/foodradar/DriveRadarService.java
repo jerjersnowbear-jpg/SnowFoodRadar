@@ -21,6 +21,15 @@ public class DriveRadarService extends Service implements LocationListener {
     private static final long SCAN_INTERVAL_MS=4000, ALERT_INTERVAL_MS=15000;
     static final String STOP="com.snowmastered.foodradar.STOP_RADAR";
     private LocationManager lm;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private Location latest;
+    private final Runnable retry = () -> {
+        if (running && latest != null) onLocationChanged(latest);
+    };
+    private void retryAfter(long delay) {
+        handler.removeCallbacks(retry);
+        handler.postDelayed(retry, Math.max(1L,delay));
+    }
     private long lastScan=0;
     private long lastPing=0;
     @Override public IBinder onBind(Intent i){return null;}
@@ -38,7 +47,7 @@ public class DriveRadarService extends Service implements LocationListener {
             lm=getSystemService(LocationManager.class);
             int providers=0;
             for(String provider:new String[]{LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER}){
-                try{if(lm.isProviderEnabled(provider)){lm.requestLocationUpdates(provider,5000,25,this,Looper.getMainLooper());providers++;}}catch(Exception e){Log.w("FoodRadar","Provider unavailable",e);}
+                try{if(lm.isProviderEnabled(provider)){lm.requestLocationUpdates(provider,5000,0f,this,Looper.getMainLooper());providers++;}}catch(Exception e){Log.w("FoodRadar","Provider unavailable",e);}
             }
             if(providers==0){scanStatus="No enabled location provider";stopSelf();return START_NOT_STICKY;}
             running=true;
@@ -53,8 +62,14 @@ public class DriveRadarService extends Service implements LocationListener {
         long now=System.currentTimeMillis(), tick=SystemClock.elapsedRealtime();
         if(!running||!Alerts.canUse(this)||!Alerts.notifications(this)){scanStatus="Location or notification permission lost";stopSelf();return;}
         if(loc==null||Math.abs(now-loc.getTime())>30000||!loc.hasAccuracy()||loc.getAccuracy()>250){scanStatus="Waiting for fresh accurate GPS";return;}
-        lastFix=now;lastAccuracy=loc.getAccuracy();
-        if(lastScan!=0&&tick-lastScan<SCAN_INTERVAL_MS)return;
+        if(latest!=null && loc.getElapsedRealtimeNanos()<latest.getElapsedRealtimeNanos()) return;
+        latest=new Location(loc);
+        handler.removeCallbacks(retry);
+        lastFix=loc.getTime();lastAccuracy=loc.getAccuracy();
+        if(lastScan!=0&&tick-lastScan<SCAN_INTERVAL_MS){
+            retryAfter(SCAN_INTERVAL_MS-(tick-lastScan));
+            return;
+        }
         lastScan=tick;lastScanAt=now;
         try{
             android.content.SharedPreferences prefs=Alerts.prefs(this);
@@ -79,7 +94,7 @@ public class DriveRadarService extends Service implements LocationListener {
             scannedPins=checked;nearbyPins=inRange;coolingPins=cooling;
             if(checked==0){scanStatus="No eligible mapped restaurants";return;}
             if(best==null){scanStatus=inRange==0?"No saved restaurants inside radius":"Nearby restaurants already alerted";return;}
-            if(lastPing!=0&&tick-lastPing<ALERT_INTERVAL_MS){scanStatus="Nearby restaurant waiting for alert interval";return;}
+            if(lastPing!=0&&tick-lastPing<ALERT_INTERVAL_MS){scanStatus="Nearby restaurant waiting for alert interval";retryAfter(ALERT_INTERVAL_MS-(tick-lastPing));return;}
             if(AlertReceiver.post(this,best.optString("id"),best.optString("name"),best.optString("emoji"),best.optString("dish"),best.optInt("videos",0),nearest)){
                 lastPing=tick;scanStatus="Nearby alert posted to Android";
             }else scanStatus="Android notification blocked or restaurant cooling down";
@@ -88,5 +103,5 @@ public class DriveRadarService extends Service implements LocationListener {
     @Override public void onProviderEnabled(String p){}
     @Override public void onProviderDisabled(String p){}
     @Override public void onStatusChanged(String p,int s,Bundle b){}
-    @Override public void onDestroy(){running=false;lastFix=0;lastAccuracy=-1;lastScanAt=0;scannedPins=0;nearbyPins=0;coolingPins=0;scanStatus="Radar stopped";if(lm!=null)try{lm.removeUpdates(this);}catch(Exception ignored){}stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+    @Override public void onDestroy(){handler.removeCallbacks(retry);latest=null;running=false;lastFix=0;lastAccuracy=-1;lastScanAt=0;scannedPins=0;nearbyPins=0;coolingPins=0;scanStatus="Radar stopped";if(lm!=null)try{lm.removeUpdates(this);}catch(Exception ignored){}stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
 }

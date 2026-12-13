@@ -1,3 +1,4 @@
+import { exclusion } from '../../engine/radar.js';
 // Nearby: what's close, Surprise Me, food along a road trip, and nearby alerts.
 
 import { $, esc, icon, toast, safeImg } from '../dom.js';
@@ -109,7 +110,11 @@ function alertsHtml(ctx) {
   const a=ctx.state.alertStatus;
   const lastFix=a?.lastFix?Math.max(0,Math.round((Date.now()-a.lastFix)/1000)):null;
   const lastAlert=a?.lastDelivered?new Date(a.lastDelivered).toLocaleString():'';
-  const eligible=ctx.store.db.places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&!p.sample&&!p.match?.guess&&!p.match?.branchGuess&&(p.status==='want'||(s.alertLiked!==false&&p.status==='been'&&p.verdict==='yes'))).length;
+  const excluded = ctx.store.db.places.map(p => ({name:p.name, reason:exclusion(p,s)})).filter(x => x.reason);
+  const eligible = ctx.store.db.places.length - excluded.length;
+  const reasons = excluded.length ? `<details><summary>${excluded.length} excluded places</summary><div style="max-height:14rem;overflow:auto">${excluded.map(x=>`<p>${esc(x.name)} · ${esc(x.reason)}</p>`).join('')}</div></details>` : '';
+  const history = (a?.history || []).map(h=>`<p>${esc(h.name)} · ${esc(new Date(h.time).toLocaleString())} · ${esc(h.mode)}</p>`).join('');
+
   return `
   <div class="section card">
     <div class="setting" style="padding-top:0">
@@ -117,7 +122,7 @@ function alertsHtml(ctx) {
       <label class="toggle"><input type="checkbox" data-act="toggle-alerts" ${s.alertsOn ? 'checked' : ''}><span></span></label>
     </div>
     ${s.alertsOn ? `<div class="chips">${radii.map((m) => `<button class="chip ${s.alertRadiusM === m ? 'on' : ''}" data-act="alert-radius" data-v="${m}">${fmtDist(m, units)}</button>`).join('')}</div>
-    <label class="small"><input type="checkbox" data-act="alert-liked" ${s.alertLiked!==false?'checked':''}> Include places I liked</label><div class="small muted" style="margin-top:8px">${eligible} eligible saved pins. ${a?`Precise location: ${a.fine?'allowed':'missing'} · Notifications: ${a.notifications&&a.channel?'allowed':'blocked'} · Background: ${a.background?'allowed':'missing'} · Passive zones: ${a.registered??a.count??0}`:'Check permissions to see alert status.'}</div><div class="small muted" style="margin-top:6px">${a?.driving?(lastFix===null||lastFix>60?'Driving radar: waiting for a reliable GPS fix':'Driving radar: GPS fix '+lastFix+'s ago'):'Driving radar is not running.'}${lastAlert?' · Last alert: '+esc(a.lastDeliveredName||'Saved spot')+' ('+esc(lastAlert)+')':''}</div><details class="tour-evidence"><summary>Radar diagnostics</summary><div class="small muted">${a?.driving?esc(a.scanStatus||'Starting'):'Radar inactive'} · ${a?.scannedPins??0} scanned · ${a?.nearbyPins??0} in range · ${a?.coolingPins??0} recently alerted${a?.lastAccuracy>=0?' · GPS ±'+Math.round(a.lastAccuracy)+' m':''}</div><button class="btn small" data-act="alert-refresh">Refresh status</button><p class="tiny muted">An alert posted to Android may still be silenced by Do Not Disturb. Unmapped restaurants cannot trigger alerts.</p></details><div class="tour-actions"><button class="btn small" data-act="alert-check">Check / enable permissions</button><button class="btn small" data-act="alert-settings">Phone settings</button><button class="btn small primary" data-act="alert-drive">${a?.driving?'Stop driving radar':'Start driving radar'}</button></div><p class="tiny muted">Driving radar watches all eligible saved pins while active with a persistent Android notification. Passive alerts cover up to 100 nearby pins and can be delayed by Android. Unlocated or guessed pins are excluded. Distances are straight-line, not road detours. Set up before driving.</p>` : ''}
+    <label class="small"><input type="checkbox" data-act="alert-liked" ${s.alertLiked!==false?'checked':''}> Include places I liked</label><div class="small muted" style="margin-top:8px">${eligible} eligible saved pins. ${a?`Precise location: ${a.fine?'allowed':'missing'} · Notifications: ${a.notifications&&a.channel?'allowed':'blocked'} · Background: ${a.background?'allowed':'missing'} · Passive zones: ${a.registered??a.count??0}`:'Check permissions to see alert status.'}</div><div class="small muted" style="margin-top:6px">${a?.driving?(lastFix===null||lastFix>60?'Driving radar: waiting for a reliable GPS fix':'Driving radar: GPS fix '+lastFix+'s ago'):'Driving radar is not running.'}${lastAlert?' · Last alert: '+esc(a.lastDeliveredName||'Saved spot')+' ('+esc(lastAlert)+')':''}</div><details class="tour-evidence"><summary>Radar diagnostics</summary>${reasons}${history ? `<details><summary>Recent notifications posted</summary>${history}</details>` : ''}<div class="small muted">${a?.driving?esc(a.scanStatus||'Starting'):'Radar inactive'} · ${a?.scannedPins??0} scanned · ${a?.nearbyPins??0} in range · ${a?.coolingPins??0} recently alerted${a?.lastAccuracy>=0?' · GPS ±'+Math.round(a.lastAccuracy)+' m':''}</div><button class="btn small" data-act="alert-refresh">Refresh status</button><p class="tiny muted">An alert posted to Android may still be silenced by Do Not Disturb. Unmapped restaurants cannot trigger alerts.</p></details><div class="tour-actions"><button class="btn small" data-act="alert-check">Check / enable permissions</button><button class="btn small" data-act="alert-settings">Phone settings</button><button class="btn small primary" data-act="alert-drive">${a?.driving?'Stop driving radar':'Start driving radar'}</button></div><p class="tiny muted">Driving radar watches all eligible saved pins while active with a persistent Android notification. Passive alerts cover up to 100 zones. With background permission, location updates from other apps can refresh coverage. Alerts can be delayed by Android. Unlocated or guessed pins are excluded. Distances are straight-line, not road detours. Set up before driving.</p>` : ''}
   </div>`;
 }
 
@@ -197,17 +202,25 @@ export const nearbyActions = {
     if (!ctx.native.available) { toast('Alerts work in the Android app'); return; }
     if (on) {
       if (!ctx.state.loc) await ctx.getLoc({ prompt: true });
-      ctx.syncAlerts(true);
-      toast('Check radar status and allow the required permissions');
+      await checkRadar(ctx);
     } else {
-      await ctx.native.driveRadar(false);await ctx.native.setAlerts([], 1600);ctx.state.alertStatus=await ctx.native.alertsStatus();renderNearby(ctx);
+      await ctx.native.driveRadar(false);await ctx.syncAlerts(true);ctx.state.alertStatus=await ctx.native.alertsStatus();renderNearby(ctx);
       toast('Nearby pings off');
     }
   },
   'alert-liked'(ctx,el){ctx.store.setSetting('alertLiked',el.checked);ctx.syncAlerts(true);},
   'alert-settings'(ctx){ctx.native.alertSettings();},
   async 'alert-refresh'(ctx){ctx.state.alertStatus=await ctx.native.alertsStatus();renderNearby(ctx);},
-  async 'alert-check'(ctx){if(!ctx.state.loc)await ctx.getLoc({prompt:true});ctx.syncAlerts(true);ctx.state.alertStatus=await ctx.native.alertsStatus();renderNearby(ctx);},
-  async 'alert-drive'(ctx){const a=await ctx.native.alertsStatus();if(a.driving){await ctx.native.driveRadar(false);ctx.state.alertStatus={...a,driving:false};renderNearby(ctx);return;}if(!a.fine||!a.notifications||!a.channel){toast('Enable precise location and notifications first');ctx.native.alertSettings();return;}if(!a.eligible){toast('No eligible saved pins. Check your saved locations first.');return;}const r=await ctx.native.driveRadar(true);toast(r?.ok?'Driving radar requested. Check the persistent notification.':r?.error||'Could not start radar');setTimeout(async()=>{ctx.state.alertStatus=await ctx.native.alertsStatus();if(ctx.state.tab==='nearby')renderNearby(ctx);},1000);},
+  async 'alert-check'(ctx){await ctx.getLoc({prompt:true});await checkRadar(ctx);},
+  async 'alert-drive'(ctx){const a=await ctx.native.alertsStatus();if(a.driving){await ctx.native.driveRadar(false);ctx.state.alertStatus={...a,driving:false};renderNearby(ctx);return;}const fresh=await ctx.syncAlerts(true);if(!fresh?.ok||!ctx.store.settings.alertsOn){toast(fresh?.error||'Check radar setup');return;}Object.assign(a,fresh);if(!a.fine||!a.notifications||!a.channel){toast('Enable precise location and notifications first');ctx.native.alertSettings();return;}if(!a.eligible){toast('No eligible saved pins. Check your saved locations first.');return;}const r=await ctx.native.driveRadar(true);toast(r?.ok?'Driving radar requested. Check the persistent notification.':r?.error||'Could not start radar');setTimeout(async()=>{ctx.state.alertStatus=await ctx.native.alertsStatus();if(ctx.state.tab==='nearby')renderNearby(ctx);},1000);},
   'alert-radius'(ctx, el) { ctx.store.setSetting('alertRadiusM', +el.dataset.v); ctx.syncAlerts(true); },
 };
+
+async function checkRadar(ctx) {
+  const result = await ctx.syncAlerts(true);
+  if (!result?.ok) { toast(result?.error || 'Check radar setup'); return; }
+  toast(!result.eligible ? 'No eligible pins. See Radar diagnostics.' :
+    !result.fine || !result.notifications || !result.channel ? 'Check precise location and notifications in phone settings' :
+    !result.background ? 'Allow location all the time for passive alerts' :
+    result.count ? result.count + ' passive zones registered' : 'No passive zones registered. Try Driving Radar.');
+}

@@ -1,3 +1,8 @@
+## 1.9.4
+
+- Retry delayed driving scans on the latest fresh fix, including when stopped at a second destination. Refresh larger passive zone sets from Android passive fixes.
+- Serialize radar setup, explain exclusions, and show up to ten recent posts. Disabling alerts clears local radar history and cooldowns.
+
 ## 1.9.1
 
 - User-started foreground driving radar scans all eligible saved pins, with wider alert ranges, liked destinations, permission diagnostics and shorter successful-notification cooldown. Passive geofences cover up to 100 nearby pins. Location remains local; stop via persistent notification.
