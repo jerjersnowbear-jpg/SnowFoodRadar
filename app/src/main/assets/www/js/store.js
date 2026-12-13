@@ -41,6 +41,7 @@ export function createStore(native) {
   let db = blank();
   const listeners = new Set();
   let saveTimer = null;
+  let saveError = false;
 
   function load() {
     try {
@@ -77,7 +78,15 @@ export function createStore(native) {
   function flush() {
     clearTimeout(saveTimer);
     saveTimer = null;
-    try { native.saveData(JSON.stringify(db)); } catch (e) { console.warn('save failed', e); }
+    try {
+      if (native.saveData(JSON.stringify(db)) === false) throw Error('Device storage rejected the saved map');
+      saveError = false;
+      return true;
+    } catch (e) {
+      saveError = true;
+      console.warn('save failed', e);
+      return false;
+    }
   }
 
   function changed(what) {
@@ -88,6 +97,7 @@ export function createStore(native) {
   const api = {
     load, flush,
     get db() { return db; },
+    get saveError() { return saveError; },
     get settings() { return db.settings; },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     changed,

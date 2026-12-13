@@ -1,13 +1,13 @@
 package com.snowmastered.foodradar;
 
 import android.content.Context;
-
+import android.util.AtomicFile;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 
-/** The saved map, written atomically, with three rolling backups for recovery. */
+/** Atomic saved map plus three independently validated rolling backups. */
 final class DataFile {
     private static final long BACKUP_EVERY_MS = 30L * 60 * 1000;
     private DataFile() { }
@@ -16,55 +16,63 @@ final class DataFile {
     private static File main(Context c) { return new File(dir(c), "snowfood.json"); }
     private static File backup(Context c, int n) { return new File(dir(c), "snowfood.bak" + n + ".json"); }
 
+    private static boolean valid(String json) {
+        try {
+            org.json.JSONObject d = new org.json.JSONObject(json);
+            return d.optJSONArray("places") != null && d.optJSONArray("sources") != null
+                && (d.isNull("settings") || d.optJSONObject("settings") != null)
+                && (d.isNull("lists") || d.optJSONArray("lists") != null);
+        } catch (Exception e) { return false; }
+    }
+
     static synchronized String load(Context c) {
         File[] order = { main(c), backup(c, 1), backup(c, 2), backup(c, 3) };
         for (File f : order) {
-            try {
-                if (!f.isFile() || f.length() == 0) continue;
-                String s = read(f);
-                new org.json.JSONObject(s); // must parse; otherwise fall back to the next copy
-                return s;
-            } catch (Exception ignored) { }
+            String s = readValid(f);
+            if (s != null) return s;
         }
         return "";
     }
 
     static synchronized boolean save(Context c, String json) {
+        if (!valid(json)) return false;
         try {
-            File m = main(c);
-            File b1 = backup(c, 1);
-            if (m.isFile() && m.length() > 2 && (!b1.isFile() || System.currentTimeMillis() - b1.lastModified() > BACKUP_EVERY_MS)) {
-                File b3 = backup(c, 3), b2 = backup(c, 2);
-                if (b2.isFile()) { b3.delete(); b2.renameTo(b3); }
-                if (b1.isFile()) b1.renameTo(b2);
-                copy(m, b1);
+            File m = main(c), b1 = backup(c, 1);
+            String old = readValid(m);
+            // Never rotate a corrupt primary into the recovery copies.
+            if (old != null && (!b1.isFile() || System.currentTimeMillis() - b1.lastModified() > BACKUP_EVERY_MS)) {
+                String second = readValid(backup(c, 2));
+                String first = readValid(b1);
+                if (second != null) write(backup(c, 3), second);
+                if (first != null) write(backup(c, 2), first);
+                write(b1, old);
             }
-            File tmp = new File(dir(c), "snowfood.tmp");
-            try (FileOutputStream os = new FileOutputStream(tmp)) {
-                os.write(json.getBytes(StandardCharsets.UTF_8));
-                os.getFD().sync();
-            }
-            if (!tmp.renameTo(m)) {
-                m.delete();
-                return tmp.renameTo(m);
-            }
+            write(m, json);
             return true;
         } catch (Exception e) {
+            android.util.Log.e("FoodRadar", "Saved map write failed", e);
             return false;
         }
     }
 
-    private static String read(File f) throws Exception {
-        try (FileInputStream in = new FileInputStream(f)) {
-            return new String(Net.readCapped(in, 200_000_000L), StandardCharsets.UTF_8);
-        }
+    private static String readValid(File f) {
+        try (FileInputStream in = new AtomicFile(f).openRead()) {
+            String s = new String(Net.readCapped(in, 200_000_000L), StandardCharsets.UTF_8);
+            return valid(s) ? s : null;
+        } catch (Exception e) { return null; }
     }
 
-    private static void copy(File from, File to) throws Exception {
-        try (FileInputStream in = new FileInputStream(from); FileOutputStream os = new FileOutputStream(to)) {
-            byte[] buf = new byte[65536];
-            int n;
-            while ((n = in.read(buf)) != -1) os.write(buf, 0, n);
+    private static void write(File f, String json) throws Exception {
+        AtomicFile atomic = new AtomicFile(f);
+        FileOutputStream os = null;
+        try {
+            os = atomic.startWrite();
+            os.write(json.getBytes(StandardCharsets.UTF_8));
+            os.getFD().sync();
+            atomic.finishWrite(os);
+        } catch (Exception e) {
+            if (os != null) atomic.failWrite(os);
+            throw e;
         }
     }
 }

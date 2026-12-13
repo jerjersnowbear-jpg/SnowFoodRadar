@@ -104,7 +104,26 @@ echo "RADAR_NOTIFY PASS" | tee "$OUT/radar-test.txt"
 ui "SnowNative.driveRadar(false,98767);SnowNative.setAlerts('[]',1600,98768)" 5
 adb emu geo fix -77.0364 38.8951 || true
 
+# Recovery test on the disposable DEBUG emulator only: preserve the real test
+# map, corrupt the primary with valid JSON of the wrong shape, and require fallback.
+adb shell am force-stop "$PKG" || exit 1
+adb shell run-as "$PKG" cp files/data/snowfood.json files/data/snowfood.bak1.json || exit 1
+data > "$OUT/before-recovery.json"
+adb shell "run-as $PKG sh -c 'echo {} > files/data/snowfood.json'" || exit 1
+adb shell am start -W -n "$PKG/.MainActivity" || exit 1
+sleep 8
+ui "SnowApp.onPause()" 3
 data > "$OUT/data.json"
+python3 - "$OUT/before-recovery.json" "$OUT/data.json" <<'PY'
+import json,sys
+before,after=[json.load(open(p)) for p in sys.argv[1:]]
+for key in ('places','sources','lists'):
+    assert sorted(x['id'] for x in before[key]) == sorted(x['id'] for x in after[key]), 'Recovery lost '+key
+for key in ('tourVisited','tourFavorites','customTours','matchMode'):
+    assert before['settings'].get(key)==after['settings'].get(key), 'Recovery lost '+key
+print('MAP_RECOVERY PASS')
+PY
+[ "$?" -eq 0 ] || exit 1
 adb logcat -d > "$OUT/logcat-full.txt"
 grep -E "SnowFoodRadar|AndroidRuntime|FATAL|chromium" "$OUT/logcat-full.txt" > "$OUT/logcat.txt" || true
 grep -oE "SECRET_SELFTEST [A-Z]+" "$OUT/logcat-full.txt" | tail -1 | tee -a "$OUT/secret.txt" || true

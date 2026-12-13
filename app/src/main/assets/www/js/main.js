@@ -396,7 +396,7 @@ window.SnowApp = {
     fitAll: () => ctx.mapView?.fit(store.db.places),
     summary: () => JSON.stringify(store.db.sources.map((s) => ({ url: s.url, status: s.status, caption: (s.caption || '').slice(0, 80), places: s.placeIds.map((id) => store.place(id)?.name) }))),
   },
-  onResume() { getLoc({ prompt: false }).then(()=>syncAlerts()); ingest.resumePending(); native.alertsStatus().then(r=>{state.alertStatus=r;if(state.tab==='nearby')render();}); },
+  onResume() { if(store.saveError && !store.flush())toast('Map not saved: check device storage and export a backup'); getLoc({ prompt: false }).then(()=>syncAlerts()); ingest.resumePending(); native.alertsStatus().then(r=>{state.alertStatus=r;if(state.tab==='nearby')render();}); },
 };
 
 // ---------- start ----------
