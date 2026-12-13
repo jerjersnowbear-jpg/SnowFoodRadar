@@ -1560,6 +1560,315 @@
           ]
         ]
       }
+    },
+    "T073:7": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Exact address confirmed by operator. Weekday lunch only, 10am-2pm; closed weekends.",
+      "source": "https://www.sallybellskitchen.com/visit-us",
+      "second": "",
+      "weekly": {
+        "Sun": [],
+        "Mon": [
+          [
+            600,
+            840
+          ]
+        ],
+        "Tue": [
+          [
+            600,
+            840
+          ]
+        ],
+        "Wed": [
+          [
+            600,
+            840
+          ]
+        ],
+        "Thu": [
+          [
+            600,
+            840
+          ]
+        ],
+        "Fri": [
+          [
+            600,
+            840
+          ]
+        ],
+        "Sat": []
+      }
+    },
+    "T073:8": {
+      "status": "Active",
+      "checked": "2026-12-13",
+      "findings": "Operator confirms 3414 Semmes Ave, with daily bakery hours; Sunday closes earlier.",
+      "source": "https://wpasouthside.com/contact",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            420,
+            960
+          ]
+        ],
+        "Mon": [
+          [
+            420,
+            1080
+          ]
+        ],
+        "Tue": [
+          [
+            420,
+            1080
+          ]
+        ],
+        "Wed": [
+          [
+            420,
+            1080
+          ]
+        ],
+        "Thu": [
+          [
+            420,
+            1080
+          ]
+        ],
+        "Fri": [
+          [
+            420,
+            1080
+          ]
+        ],
+        "Sat": [
+          [
+            420,
+            1080
+          ]
+        ]
+      }
+    },
+    "T073:13": {
+      "status": "Active",
+      "checked": "2026-12-13",
+      "findings": "Operator confirms 4030 MacArthur Ave; Sunday brunch only.",
+      "source": "https://www.dotsbackrichmond.com/",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            540,
+            900
+          ]
+        ],
+        "Mon": [
+          [
+            600,
+            1320
+          ]
+        ],
+        "Tue": [
+          [
+            600,
+            1320
+          ]
+        ],
+        "Wed": [
+          [
+            600,
+            1320
+          ]
+        ],
+        "Thu": [
+          [
+            600,
+            1380
+          ]
+        ],
+        "Fri": [
+          [
+            600,
+            1380
+          ]
+        ],
+        "Sat": [
+          [
+            540,
+            1380
+          ]
+        ]
+      }
+    },
+    "T073:15": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Operator confirms 2800 E Broad St; Sunday has a closure between brunch and dinner.",
+      "source": "https://thehillcafe.com/",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            630,
+            900
+          ],
+          [
+            960,
+            1260
+          ]
+        ],
+        "Mon": [
+          [
+            690,
+            1320
+          ]
+        ],
+        "Tue": [
+          [
+            690,
+            1320
+          ]
+        ],
+        "Wed": [
+          [
+            690,
+            1320
+          ]
+        ],
+        "Thu": [
+          [
+            690,
+            1320
+          ]
+        ],
+        "Fri": [
+          [
+            690,
+            1320
+          ]
+        ],
+        "Sat": [
+          [
+            690,
+            1320
+          ]
+        ]
+      }
+    },
+    "T073:18": {
+      "status": "Active",
+      "checked": "2026-12-13",
+      "findings": "Operator confirms 1814 E Main St and lists 11am-11pm daily.",
+      "source": "https://www.oakandapplerichmond.com/",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Mon": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Tue": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Wed": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Thu": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Fri": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Sat": [
+          [
+            660,
+            1380
+          ]
+        ]
+      }
+    },
+    "T074:17": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Operator confirms 2904 W Moore St. Closed Tuesday; weekday service 6am-2:30pm on other weekdays; weekend breakfast 8am-2pm, last seating 1:45pm.",
+      "source": "https://www.moorestreetcafe.com/",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            480,
+            840
+          ]
+        ],
+        "Mon": [
+          [
+            360,
+            870
+          ]
+        ],
+        "Tue": [],
+        "Wed": [
+          [
+            360,
+            870
+          ]
+        ],
+        "Thu": [
+          [
+            360,
+            870
+          ]
+        ],
+        "Fri": [
+          [
+            360,
+            870
+          ]
+        ],
+        "Sat": [
+          [
+            480,
+            840
+          ]
+        ]
+      }
+    },
+    "T074:18": {
+      "status": "Active",
+      "checked": "2026-12-13",
+      "findings": "Operator confirms 3120 E Marshall St and offers reservations. Regular hours not established from reviewed page.",
+      "source": "https://www.alewiferva.com/",
+      "second": ""
+    },
+    "T145:22": {
+      "status": "Active",
+      "checked": "2026-12-13",
+      "findings": "Operator confirms 1309 W Main St and states open year-round. Daily hours not established from reviewed page.",
+      "source": "https://www.citydogsrva.com/",
+      "second": ""
     }
   },
   "hoursNote": "Transcribed from existing dated findings; regular weekly schedule only, not live status. Conflicting, seasonal, access-restricted or incomplete schedules omitted."
