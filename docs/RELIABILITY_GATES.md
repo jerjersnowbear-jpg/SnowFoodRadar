@@ -1,0 +1,6 @@
+# Reliability gates (1.9.2)
+The automated suite is not field certification. The catalog has 6,000 stop rows and 43 independent operating-status rechecks as of the prior audit. Do not label remaining rows independently verified. No sourced rooftop/entrance coordinates are bundled yet. Import documented point evidence with tools/import-catalog-points.mjs; never populate guessed coordinates or run bulk queries against a public geocoder.
+
+Release gate: engine tests, Android emulator, 6,000-pin active radar simulation, signed upgrade compatibility. Social-media positive fixtures must validate the expected restaurant name and DC-area coordinates; review outcomes are reported separately. This sample still covers only one positive restaurant and does not establish general accuracy or branch correctness.
+
+Outstanding acceptance: diverse labeled real posts (1,000), all catalog venues independently sourced and checked, 500-mile drive, Samsung screen-off and battery tests, 24-hour service endurance, data preservation across upgrades, bulk import and family sharing. Android force-stop and revoked permissions can stop radar; users must explicitly restart it. Sticky restart is best-effort for system process eviction, not guaranteed across reboot. Keep explicit user control and notification visibility.

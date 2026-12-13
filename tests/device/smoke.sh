@@ -83,14 +83,14 @@ ui "SnowNative.setSecret('selftest','')" 2
 shot 09-after-restart
 
 # Exercise foreground radar with the app in the background. The target is
-# deliberately beyond the 100 passive geofence slots; only active radar can find it.
+# deliberately the 6000th pin, beyond the 100 passive geofence slots.
 # These are emulator-only test pins, never added to the user's saved food map.
 adb shell pm grant "$PKG" android.permission.ACCESS_FINE_LOCATION || exit 1
 adb shell pm grant "$PKG" android.permission.ACCESS_COARSE_LOCATION || exit 1
 adb shell pm grant "$PKG" android.permission.ACCESS_BACKGROUND_LOCATION || exit 1
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || exit 1
 adb emu geo fix -77.0364 38.8951 || exit 1
-ui "const pins=Array.from({length:100},(_,i)=>({id:'radar-away-'+i,name:'Remote test pin',lat:35,lng:-120,emoji:'',dish:'',videos:0}));pins.push({id:'radar-101',name:'Radar Test Destination',lat:38.90,lng:-77.10,emoji:'',dish:'Test pie',videos:0});SnowNative.setAlerts(JSON.stringify(pins),1600,98765)" 12
+ui "const pins=Array.from({length:5999},(_,i)=>({id:'radar-away-'+i,name:'Remote test pin',lat:35,lng:-120,emoji:'',dish:'',videos:0}));pins.push({id:'radar-6000',name:'Radar Test Destination',lat:38.90,lng:-77.10,emoji:'',dish:'Test pie',videos:0});SnowNative.setAlerts(JSON.stringify(pins),1600,98765)" 12
 ui "SnowNative.driveRadar(true,98766)" 6
 adb shell input keyevent KEYCODE_HOME
 for n in $(seq 1 6); do

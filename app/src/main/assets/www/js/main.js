@@ -182,11 +182,12 @@ function initMap() {
 async function getLoc({ prompt = true, center = false } = {}) {
   const r = await native.location({ prompt });
   if (r && r.ok) {
-    state.loc = { lat: r.lat, lng: r.lng, ts: Date.now() };
+    state.loc = { lat: r.lat, lng: r.lng, ts: r.time || Date.now(), accuracy: r.accuracy };
     ctx.mapView?.setMe(state.loc);
     if (center) ctx.mapView?.flyTo(r.lat, r.lng, 12.5);
     return state.loc;
   }
+  state.loc = null;
   if (prompt && r && r.error && r.error !== 'permission') toast(r.error);
   if (prompt && r && r.error === 'permission') toast('Location is off for SnowFood Radar');
   return null;
@@ -294,7 +295,7 @@ function syncAlerts(force = false) {
   alertTimer = setTimeout(async () => {
     if (!store.settings.alertsOn || !native.available) return;
     const want = store.db.places.filter((p) => (p.status === 'want'||(store.settings.alertLiked!==false&&p.status==='been'&&p.verdict==='yes')) && Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&!p.match?.guess&&!p.match?.branchGuess&&!p.sample);
-    const ref = state.loc;
+    const ref = state.loc && Date.now()-state.loc.ts<=30000 ? state.loc : null;
     const ranked = ref ? want.map((p) => ({ p, d: haversine(ref, p) })).sort((a, b) => a.d - b.d).map((x) => x.p) : want;
     const list = ranked.map((p) => ({ id: p.id, name: p.name, emoji: p.emoji, lat: p.lat, lng: p.lng, videos: p.sourceIds.length, dish: p.dishes.find((d) => !d.tried)?.name || '' }));
     const r = await native.setAlerts(list, store.settings.alertRadiusM || 1600);

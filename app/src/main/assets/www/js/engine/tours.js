@@ -34,8 +34,8 @@ export function saveTourStop(store, tour, stop) {
 export async function locateTourPlace(store, geo, place) {
   if (!place || place.lat != null) return place;
   try {
-    const a=await geo.findAddress(place.address,{});
-    if (a && Number.isFinite(a.lat) && Number.isFinite(a.lng)) {
+    const a=await geo.findAddress(place.address,{},{loose:false});
+    if (validPoint(a) && !a.guess && !a.branchGuess && !geographicConflict({address:place.address},a)) {
       const current=store.place(place.id);
       if (current && current.lat==null && current.address===place.address) return store.updatePlace(place.id,{lat:a.lat,lng:a.lng,city:a.city||'',region:a.region||'',country:a.country||'',match:{by:'address',why:'food tour street address',sourceAddress:place.address}});
     }

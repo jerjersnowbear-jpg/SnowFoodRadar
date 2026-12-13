@@ -107,6 +107,8 @@ function alertsHtml(ctx) {
   const units = s.units;
   const radii = [400,800,1600,3200,8000,16000];
   const a=ctx.state.alertStatus;
+  const lastFix=a?.lastFix?Math.max(0,Math.round((Date.now()-a.lastFix)/1000)):null;
+  const lastAlert=a?.lastDelivered?new Date(a.lastDelivered).toLocaleString():'';
   const eligible=ctx.store.db.places.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&!p.sample&&!p.match?.guess&&!p.match?.branchGuess&&(p.status==='want'||(s.alertLiked!==false&&p.status==='been'&&p.verdict==='yes'))).length;
   return `
   <div class="section card">
@@ -115,7 +117,7 @@ function alertsHtml(ctx) {
       <label class="toggle"><input type="checkbox" data-act="toggle-alerts" ${s.alertsOn ? 'checked' : ''}><span></span></label>
     </div>
     ${s.alertsOn ? `<div class="chips">${radii.map((m) => `<button class="chip ${s.alertRadiusM === m ? 'on' : ''}" data-act="alert-radius" data-v="${m}">${fmtDist(m, units)}</button>`).join('')}</div>
-    <label class="small"><input type="checkbox" data-act="alert-liked" ${s.alertLiked!==false?'checked':''}> Include places I liked</label><div class="small muted" style="margin-top:8px">${eligible} eligible saved pins. ${a?`Precise location: ${a.fine?'allowed':'missing'} · Notifications: ${a.notifications&&a.channel?'allowed':'blocked'} · Background: ${a.background?'allowed':'missing'} · Passive zones: ${a.registered??a.count??0}`:'Check permissions to see alert status.'}</div><div class="tour-actions"><button class="btn small" data-act="alert-check">Check / enable permissions</button><button class="btn small" data-act="alert-settings">Phone settings</button><button class="btn small primary" data-act="alert-drive">${a?.driving?'Stop driving radar':'Start driving radar'}</button></div><p class="tiny muted">Driving radar watches all eligible saved pins while active with a persistent Android notification. Passive alerts cover up to 100 nearby pins and can be delayed by Android. Unlocated or guessed pins are excluded. Distances are straight-line, not road detours. Set up before driving.</p>` : ''}
+    <label class="small"><input type="checkbox" data-act="alert-liked" ${s.alertLiked!==false?'checked':''}> Include places I liked</label><div class="small muted" style="margin-top:8px">${eligible} eligible saved pins. ${a?`Precise location: ${a.fine?'allowed':'missing'} · Notifications: ${a.notifications&&a.channel?'allowed':'blocked'} · Background: ${a.background?'allowed':'missing'} · Passive zones: ${a.registered??a.count??0}`:'Check permissions to see alert status.'}</div><div class="small muted" style="margin-top:6px">${a?.driving?(lastFix===null||lastFix>60?'Driving radar: waiting for a reliable GPS fix':'Driving radar: GPS fix '+lastFix+'s ago'):'Driving radar is not running.'}${lastAlert?' · Last alert: '+esc(a.lastDeliveredName||'Saved spot')+' ('+esc(lastAlert)+')':''}</div><div class="tour-actions"><button class="btn small" data-act="alert-check">Check / enable permissions</button><button class="btn small" data-act="alert-settings">Phone settings</button><button class="btn small primary" data-act="alert-drive">${a?.driving?'Stop driving radar':'Start driving radar'}</button></div><p class="tiny muted">Driving radar watches all eligible saved pins while active with a persistent Android notification. Passive alerts cover up to 100 nearby pins and can be delayed by Android. Unlocated or guessed pins are excluded. Distances are straight-line, not road detours. Set up before driving.</p>` : ''}
   </div>`;
 }
 
