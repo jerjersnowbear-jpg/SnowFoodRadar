@@ -1,0 +1,32 @@
+name: Submit SnowFood Radar 1.9.4 to existing closed test
+on:
+  push:
+    branches: [play-submit-1.9.4]
+permissions:
+  contents: read
+concurrency:
+  group: snowfood-google-play-edit
+  cancel-in-progress: false
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download exact tested signed AAB
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.9.4-build.59 --repo "$GITHUB_REPOSITORY" --pattern 'SnowFoodRadar-1.9.4.aab'
+          echo '463d7567c4240fa6dc2d1cc27ef033a4e4fc8f3918c16781d52d20a962be4ae2  SnowFoodRadar-1.9.4.aab' | sha256sum -c -
+      - name: Install authentication client
+        run: python -m pip install 'google-auth[requests]>=2.35,<3'
+      - name: Authenticate, locate existing closed test and stage release
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: python tools/play-submit-1.9.4.py
