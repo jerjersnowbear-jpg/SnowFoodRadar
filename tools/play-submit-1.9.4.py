@@ -40,10 +40,12 @@ def main():
         for track in tracks:
             print('Track:',track.get('track'),'versions:',[(r.get('versionCodes',[]),r.get('status')) for r in track.get('releases',[])],flush=True)
         # Never touch production, open testing, internal testing or form-factor tracks.
-        closed=[t for t in tracks if t.get('track') and t['track'] not in {'production','beta','internal'} and ':' not in t['track'] and t.get('releases')]
+        # Explicit default closed testing track; an empty track is valid for a first release.
+        closed=[t for t in tracks if t.get('track')=='alpha']
         if len(closed)!=1:
-            raise RuntimeError('Expected exactly one existing closed test with releases; no track changed.')
-        t=closed[0]; name=t['track']; releases=t['releases']
+            raise RuntimeError('Default alpha closed testing track not found; no track changed.')
+        t=closed[0]; name=t['track']; releases=t.get('releases',[])
+        first_release=not releases
         if any(r.get('status')!='completed' for r in releases):
             raise RuntimeError('Existing closed test has an unfinished release; no track changed.')
         all_versions=[int(v) for t0 in tracks for r in t0.get('releases',[]) for v in r.get('versionCodes',[])]
@@ -62,13 +64,13 @@ def main():
                 uploaded=call('POST',UPLOAD+'/edits/'+quote(edit,safe='')+'/bundles?uploadType=media',data=f,headers={'Content-Type':'application/octet-stream'})
             if str(uploaded.get('versionCode'))!=VERSION:
                 raise RuntimeError('Unexpected uploaded version code.')
-        release={'name':'1.9.4','versionCodes':[VERSION],'status':'completed','releaseNotes':[{'language':'en-US','text':'Improved location matching, nearby radar diagnostics, map recovery, offline saved locations, and family map imports.'}]}
+        release={'name':'1.9.4','versionCodes':[VERSION],'status':('draft' if first_release else 'completed'),'releaseNotes':[{'language':'en-US','text':'Improved location matching, nearby radar diagnostics, map recovery, offline saved locations, and family map imports.'}]}
         call('PUT',endpoint+'/tracks/'+quote(name,safe=''),json={'track':name,'releases':[release]})
         call('POST',endpoint+':validate')
         # Stage only. Avoid automatically sending unrelated pending Console changes for review.
-        call('POST',endpoint+':commit?changesNotSentForReview=true')
+        call('POST',endpoint+':commit?changesNotSentForReview=true&changesInReviewBehavior=ERROR_IF_IN_REVIEW')
         committed=True
-        print('PLAY_STAGED: version 1.9.4 (1059), existing closed track '+name+'. Review and publishing status must be checked in Play Console.',flush=True)
+        print('PLAY_STAGED: version 1.9.4 (1059), closed track '+name+(' (draft)' if first_release else '')+'. Review and publishing status must be checked in Play Console.',flush=True)
     finally:
         if not committed:
             try: call('DELETE',endpoint)
