@@ -27,9 +27,11 @@ export function saveTourStop(store, tour, stop) {
   if (!dishes.some(d => d.name.toLowerCase() === stop.dish.toLowerCase())) dishes.push({name:stop.dish,tried:false,sourceIds:[]});
   const refs = p ? [...(p.tourRefs || [])] : [];
   if (!refs.some(r => r.tourId===tour.id && r.number===stop.number)) refs.push(ref);
-  if(p) return store.updatePlace(p.id,{dishes,tourRefs:refs});
+  const point=cachedTourPoint(store,stop);
+  const located=point?{lat:point.lat,lng:point.lng,match:{by:'address',why:point.precision?'bundled sourced tour coordinates':'cached tour street address',sourceAddress:stop.address}}:{};
+  if(p) return store.updatePlace(p.id,{dishes,tourRefs:refs,...(p.lat==null?located:{})});
   return store.addPlace({name:stop.name,address:stop.address,lat:null,lng:null,kind:'address',status:'want',dishes,tourRefs:refs,
-    match:{by:'address-pending',why:'food tour address saved',sourceAddress:stop.address}});
+    match:{by:'address-pending',why:'food tour address saved',sourceAddress:stop.address},...located});
 }
 export async function locateTourPlace(store, geo, place) {
   if (!place || place.lat != null) return place;
@@ -55,9 +57,11 @@ export function validPoint(p) {return !!p&&Number.isFinite(p.lat)&&Number.isFini
 export async function resolveTourPoint(store,geo,stop) {
   const hit=cachedTourPoint(store,stop);if(hit)return hit;
   const p=await geo.findAddress(stop.address,{},{loose:false});
-  if(!validPoint(p)||p.guess||geographicConflict({address:stop.address},p))return null;
+  if(!validPoint(p)||p.guess||p.branchGuess||geographicConflict({address:stop.address},p))return null;
   const point={lat:p.lat,lng:p.lng};
   store.setSetting('tourPoints',{...(store.settings.tourPoints||{}),[locationKey(stop.name,stop.address)]:point});
+  const existing=findTourPlace(store.db.places,stop);
+  if(existing&&existing.lat==null&&locationKey(existing.name,existing.address)===locationKey(stop.name,stop.address))store.updatePlace(existing.id,{...point,match:{by:'address',why:'strict tour address resolution',sourceAddress:stop.address}});
   store.flush();return point;
 }
 function meters(a,b) {

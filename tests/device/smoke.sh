@@ -90,7 +90,7 @@ adb shell pm grant "$PKG" android.permission.ACCESS_COARSE_LOCATION || exit 1
 adb shell pm grant "$PKG" android.permission.ACCESS_BACKGROUND_LOCATION || exit 1
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || exit 1
 adb emu geo fix -77.0364 38.8951 || exit 1
-ui "const pins=Array.from({length:5999},(_,i)=>({id:'radar-away-'+i,name:'Remote test pin',lat:35,lng:-120,emoji:'',dish:'',videos:0}));pins.push({id:'radar-6000',name:'Radar Test Destination',lat:38.90,lng:-77.10,emoji:'',dish:'Test pie',videos:0});SnowNative.setAlerts(JSON.stringify(pins),1600,98765)" 12
+ui "const pins=Array.from({length:5998},(_,i)=>({id:'radar-away-'+i,name:'Remote test pin',lat:35,lng:-120,emoji:'',dish:'',videos:0}));pins.push({id:'radar-5999',name:'Radar Second Destination',lat:38.95,lng:-77.15,emoji:'',dish:'Test sandwich',videos:0});pins.push({id:'radar-6000',name:'Radar Test Destination',lat:38.90,lng:-77.10,emoji:'',dish:'Test pie',videos:0});SnowNative.setAlerts(JSON.stringify(pins),1600,98765)" 12
 ui "SnowNative.driveRadar(true,98766)" 6
 adb shell input keyevent KEYCODE_HOME
 for n in $(seq 1 6); do
@@ -101,6 +101,15 @@ for n in $(seq 1 6); do
 done
 grep -Fq 'Radar Test Destination is nearby' "$OUT/radar-notifications.txt" || { echo "RADAR_NOTIFY FAIL"; exit 1; }
 echo "RADAR_NOTIFY PASS" | tee "$OUT/radar-test.txt"
+# A second destination on the same simulated drive must alert independently.
+for n in $(seq 1 10); do
+  adb emu geo fix -77.15 38.95 || exit 1
+  sleep 5
+  adb shell dumpsys notification --noredact > "$OUT/radar-second-notifications.txt"
+  if grep -Fq 'Radar Second Destination is nearby' "$OUT/radar-second-notifications.txt"; then break; fi
+done
+grep -Fq 'Radar Second Destination is nearby' "$OUT/radar-second-notifications.txt" || { echo "RADAR_SECOND FAIL"; exit 1; }
+echo "RADAR_SECOND PASS" | tee -a "$OUT/radar-test.txt"
 ui "SnowNative.driveRadar(false,98767);SnowNative.setAlerts('[]',1600,98768)" 5
 adb emu geo fix -77.0364 38.8951 || true
 

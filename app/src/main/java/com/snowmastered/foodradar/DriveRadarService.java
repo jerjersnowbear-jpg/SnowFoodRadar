@@ -12,6 +12,13 @@ public class DriveRadarService extends Service implements LocationListener {
     static final int NOTIFICATION=7920;
     static volatile boolean running=false;
     static volatile long lastFix=0;
+    static volatile long lastScanAt=0;
+    static volatile int scannedPins=0, nearbyPins=0, coolingPins=0;
+    static volatile float lastAccuracy=-1;
+    static volatile String scanStatus="Radar stopped";
+    private String cachedRaw;
+    private JSONArray cachedPoints=new JSONArray();
+    private static final long SCAN_INTERVAL_MS=4000, ALERT_INTERVAL_MS=15000;
     static final String STOP="com.snowmastered.foodradar.STOP_RADAR";
     private LocationManager lm;
     private long lastScan=0;
@@ -19,7 +26,7 @@ public class DriveRadarService extends Service implements LocationListener {
     @Override public IBinder onBind(Intent i){return null;}
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         if(intent!=null&&STOP.equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
-        if(!Alerts.canUse(this)||!Alerts.notifications(this)){stopSelf();return START_NOT_STICKY;}
+        if(!Alerts.canUse(this)||!Alerts.notifications(this)){scanStatus="Precise location or notifications unavailable";stopSelf();return START_NOT_STICKY;}
         try{
             NotificationManager nm=getSystemService(NotificationManager.class);
             nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Driving food radar",NotificationManager.IMPORTANCE_LOW));
@@ -33,8 +40,9 @@ public class DriveRadarService extends Service implements LocationListener {
             for(String provider:new String[]{LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER}){
                 try{if(lm.isProviderEnabled(provider)){lm.requestLocationUpdates(provider,5000,25,this,Looper.getMainLooper());providers++;}}catch(Exception e){Log.w("FoodRadar","Provider unavailable",e);}
             }
-            if(providers==0){stopSelf();return START_NOT_STICKY;}
+            if(providers==0){scanStatus="No enabled location provider";stopSelf();return START_NOT_STICKY;}
             running=true;
+            scanStatus="Waiting for GPS";
             for(String provider:new String[]{LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER}){
                 try{Location fix=lm.getLastKnownLocation(provider);if(fix!=null)onLocationChanged(fix);}catch(Exception ignored){}
             }
@@ -42,28 +50,43 @@ public class DriveRadarService extends Service implements LocationListener {
         return running?START_STICKY:START_NOT_STICKY;
     }
     @Override public void onLocationChanged(Location loc){
-        long now=System.currentTimeMillis();
-        if(!running||!Alerts.canUse(this)||!Alerts.notifications(this)){stopSelf();return;}
-        if(loc==null||Math.abs(now-loc.getTime())>30000||!loc.hasAccuracy()||loc.getAccuracy()>250)return;
-        lastFix=now;
-        if(now-lastScan<4000)return;lastScan=now;
-        if(now-lastPing<45000)return;
+        long now=System.currentTimeMillis(), tick=SystemClock.elapsedRealtime();
+        if(!running||!Alerts.canUse(this)||!Alerts.notifications(this)){scanStatus="Location or notification permission lost";stopSelf();return;}
+        if(loc==null||Math.abs(now-loc.getTime())>30000||!loc.hasAccuracy()||loc.getAccuracy()>250){scanStatus="Waiting for fresh accurate GPS";return;}
+        lastFix=now;lastAccuracy=loc.getAccuracy();
+        if(lastScan!=0&&tick-lastScan<SCAN_INTERVAL_MS)return;
+        lastScan=tick;lastScanAt=now;
         try{
-            JSONArray points=new JSONArray(Alerts.prefs(this).getString("places","[]"));
-            int radius=Alerts.prefs(this).getInt("radius",1600);
+            android.content.SharedPreferences prefs=Alerts.prefs(this);
+            String raw=prefs.getString("places","[]");
+            if(!raw.equals(cachedRaw)){cachedPoints=new JSONArray(raw);cachedRaw=raw;}
+            JSONArray points=cachedPoints;
+            int radius=prefs.getInt("radius",1600);
             JSONObject best=null;float nearest=Float.MAX_VALUE;
+            int checked=0,inRange=0,cooling=0;
+            float[] out=new float[1];
             for(int i=0;i<points.length();i++){
                 JSONObject p=points.optJSONObject(i);if(p==null)continue;
                 double lat=p.optDouble("lat",Double.NaN),lng=p.optDouble("lng",Double.NaN);
                 if(!Double.isFinite(lat)||!Double.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)continue;
-                float[] out=new float[1];Location.distanceBetween(loc.getLatitude(),loc.getLongitude(),lat,lng,out);
-                if(out[0]<=radius&&out[0]<nearest&&Alerts.eligible(this,p.optString("id"),now)){nearest=out[0];best=p;}
+                checked++;
+                Location.distanceBetween(loc.getLatitude(),loc.getLongitude(),lat,lng,out);
+                if(out[0]>radius)continue;
+                inRange++;
+                if(!Alerts.eligible(this,p.optString("id"),now)){cooling++;continue;}
+                if(out[0]<nearest){nearest=out[0];best=p;}
             }
-            if(best!=null&&AlertReceiver.post(this,best.optString("id"),best.optString("name"),best.optString("emoji"),best.optString("dish"),best.optInt("videos",0),nearest))lastPing=now;
-        }catch(Exception e){Log.w("FoodRadar","Nearby scan failed",e);}
+            scannedPins=checked;nearbyPins=inRange;coolingPins=cooling;
+            if(checked==0){scanStatus="No eligible mapped restaurants";return;}
+            if(best==null){scanStatus=inRange==0?"No saved restaurants inside radius":"Nearby restaurants already alerted";return;}
+            if(lastPing!=0&&tick-lastPing<ALERT_INTERVAL_MS){scanStatus="Nearby restaurant waiting for alert interval";return;}
+            if(AlertReceiver.post(this,best.optString("id"),best.optString("name"),best.optString("emoji"),best.optString("dish"),best.optInt("videos",0),nearest)){
+                lastPing=tick;scanStatus="Nearby alert posted to Android";
+            }else scanStatus="Android notification blocked or restaurant cooling down";
+        }catch(Exception e){scanStatus="Scan failed; retrying on next GPS fix";Log.w("FoodRadar","Nearby scan failed",e);}
     }
     @Override public void onProviderEnabled(String p){}
     @Override public void onProviderDisabled(String p){}
     @Override public void onStatusChanged(String p,int s,Bundle b){}
-    @Override public void onDestroy(){running=false;lastFix=0;if(lm!=null)try{lm.removeUpdates(this);}catch(Exception ignored){}stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+    @Override public void onDestroy(){running=false;lastFix=0;lastAccuracy=-1;lastScanAt=0;scannedPins=0;nearbyPins=0;coolingPins=0;scanStatus="Radar stopped";if(lm!=null)try{lm.removeUpdates(this);}catch(Exception ignored){}stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
 }

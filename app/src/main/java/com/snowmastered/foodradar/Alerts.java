@@ -103,6 +103,12 @@ final class Alerts {
             o.put("notifications", notifications(c));
             o.put("driving",DriveRadarService.running);
             o.put("lastFix",DriveRadarService.lastFix);
+            o.put("lastScanAt",DriveRadarService.lastScanAt);
+            o.put("scannedPins",DriveRadarService.scannedPins);
+            o.put("nearbyPins",DriveRadarService.nearbyPins);
+            o.put("coolingPins",DriveRadarService.coolingPins);
+            o.put("lastAccuracy",DriveRadarService.lastAccuracy);
+            o.put("scanStatus",DriveRadarService.scanStatus);
             o.put("lastDelivered",prefs(c).getLong("lastDelivered",0));
             o.put("lastDeliveredName",prefs(c).getString("lastDeliveredName",""));
             o.put("eligible",new JSONArray(prefs(c).getString("places","[]")).length());
