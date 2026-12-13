@@ -1,0 +1,84 @@
+name: Crave Radar 1.9.5 Play Store rebrand
+on:
+  push:
+    branches: [play-crave-1.9.5]
+permissions:
+  contents: write
+concurrency:
+  group: snowfood-google-play-edit
+  cancel-in-progress: false
+jobs:
+  prepare-and-stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Install SDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
+      - name: Build exact tested application source
+        env:
+          KS_B64: ${{ secrets.SFR_KEYSTORE_B64 }}
+          SFR_KEYSTORE_PASSWORD: ${{ secrets.SFR_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          git diff --exit-code d26a43dab7f009b2e039df794da83dfda4d66f23 HEAD -- app build.gradle settings.gradle gradle.properties
+          test -n "$KS_B64" && test -n "$SFR_KEYSTORE_PASSWORD"
+          umask 077
+          export SFR_KEYSTORE="$RUNNER_TEMP/crave-signing.jks"
+          trap 'rm -f "$SFR_KEYSTORE"' EXIT
+          printf '%s' "$KS_B64" | base64 -d > "$SFR_KEYSTORE"
+          GITHUB_RUN_NUMBER=60 gradle --no-daemon :app:bundleRelease
+          cp app/build/outputs/bundle/release/app-release.aab CraveRadar-1.9.5.aab
+          jarsigner -verify CraveRadar-1.9.5.aab
+          keytool -printcert -jarfile CraveRadar-1.9.5.aab > bundle-cert.txt
+          python3 - <<'PY'
+          import re
+          s=open('bundle-cert.txt').read()
+          assert any(h.replace(':','').lower()=='6fefc6aa8b578da6c47c92a40ab250688537437517e691183720dc23715022d2' for h in re.findall(r'SHA256:\s*([0-9A-Fa-f:]+)',s)), 'Signing identity mismatch'
+          PY
+          sha256sum CraveRadar-1.9.5.aab > CraveRadar-1.9.5.aab.sha256
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate branded store graphics
+        run: |
+          python -m pip install 'google-auth[requests]>=2.35,<3' cairosvg pillow
+          python tools/crave-store-assets.py
+          mkdir -p store-assets/screenshots
+          for f in 07-nearby.png 10-tour.png; do
+            git show 03a5a464465fe3612aee8e8f92ff0edde76503d6:"$f" > "store-assets/screenshots/$f"
+          done
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          for p in Path('store-assets/screenshots').glob('*.png'):
+              with Image.open(p) as im:
+                  w,h=im.size
+                  assert min(w,h)>=320 and max(w,h)<=3840 and max(w,h)<=2.3*min(w,h)
+                  im.convert('RGB').save(p)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Crave-Radar-1.9.5-Play-assets
+          path: |
+            CraveRadar-1.9.5.aab
+            CraveRadar-1.9.5.aab.sha256
+            store-assets/
+      - name: Attach AAB and marketing graphics to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v1.9.5-build.60 CraveRadar-1.9.5.aab CraveRadar-1.9.5.aab.sha256 store-assets/CraveRadar-icon-512.png store-assets/CraveRadar-feature-1024x500.png --repo "$GITHUB_REPOSITORY"
+      - name: Stage rebranded bundle and store listing on existing alpha track
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: python tools/crave-play-stage.py
