@@ -42,3 +42,14 @@ snapshot modern-after
 python3 tests/device/upgrade_identity.py compare upgrade-results/modern-before.json upgrade-results/modern-after.json 1000
 launch
 echo "PASS: signed 1.0.0 -> 1.2.0 -> candidate installed in place."
+
+# Exercise the exact public release users can install today, not just historical APKs.
+adb uninstall "$PKG"
+adb install -g baseline/SnowFoodRadar-1.9.2.apk
+launch
+snapshot current-before
+adb install -r "$CANDIDATE"
+snapshot current-after
+python3 tests/device/upgrade_identity.py compare upgrade-results/current-before.json upgrade-results/current-after.json 1
+launch
+echo "PASS: current public 1.9.2 -> candidate signed in-place update."
