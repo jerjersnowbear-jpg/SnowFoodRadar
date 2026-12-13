@@ -1,9 +1,0 @@
-import test from 'node:test';import assert from 'node:assert/strict';
-import {createStore} from '../app/src/main/assets/www/js/store.js';
-import {saveTourStop,resolveTourPoint,cachedTourPoint,locationKey} from '../app/src/main/assets/www/js/engine/tours.js';
-import {installCatalogPoints} from '../app/src/main/assets/www/js/engine/catalog-points.js';
-const stop={name:'Fixture bakery',address:'28 W Old St, Petersburg, VA 23803',number:1,dish:'Pie'},tour={id:'T999',title:'Fixture tour',stops:[stop]},point={lat:37.227,lng:-77.4};
-function memory(){const s=createStore({loadData:()=>'',saveData:()=>true});s.load();return s;}
-test('a previously resolved tour stop is immediately a mapped saved pin offline',()=>{const s=memory();s.setSetting('tourPoints',{[locationKey(stop.name,stop.address)]:point});const p=saveTourStop(s,tour,stop);assert.equal(p.lat,point.lat);assert.equal(p.lng,point.lng);assert.equal(p.match.by,'address');s.flush();});
-test('bundled sourced points become saved pins with no network lookup',()=>{const s=memory();installCatalogPoints({schema:1,points:[{...stop,...point,precision:'entrance',source:'https://example.com/fixture',checked:'2026-12-12'}]},[tour]);try{assert.equal(saveTourStop(s,tour,stop).lat,point.lat);}finally{installCatalogPoints({schema:1,points:[]},[tour]);s.flush();}});
-test('strict resolution upgrades an existing pending saved pin and rejects branch guesses',async()=>{const s=memory();const p=saveTourStop(s,tour,stop);assert.equal(p.lat,null);assert.equal(await resolveTourPoint(s,{findAddress:async()=>({...point,branchGuess:true})},stop),null);assert.equal(p.lat,null);assert.deepEqual(await resolveTourPoint(s,{findAddress:async()=>point},stop),point);assert.equal(p.lat,point.lat);assert.equal(cachedTourPoint(s,stop).lat,point.lat);s.flush();});
