@@ -202,30 +202,31 @@ export function createStore(native) {
       if (other.tourFavorites) db.settings.tourFavorites = { ...(db.settings.tourFavorites||{}), ...other.tourFavorites };
       if (other.tourVisited) db.settings.tourVisited = { ...(db.settings.tourVisited || {}), ...other.tourVisited };
       const listIds = new Set(db.lists.map((l) => l.id));
-      for (const l of other.lists || []) if (l && l.id && !listIds.has(l.id)) db.lists.push(l);
-      const sourceIds = new Set(db.sources.map((s) => s.id));
-      const placeIds = new Set(db.places.map((p) => p.id));
+      for (const l of other.lists || []) if (l && l.id && !listIds.has(l.id)) {db.lists.push(l);listIds.add(l.id);}
+      const sourcesById = new Map(db.sources.map(s=>[s.id,s]));
+      const sourcesByKey = new Map(db.sources.filter(s=>s.key).map(s=>[s.key,s]));
+      const placesById = new Map(db.places.map(p=>[p.id,p]));
       let added = 0;
       // Remap duplicate source IDs from the imported backup to the existing
       // local source, retaining all references in newly restored places.
       const sourceMap=new Map();
       for(const s of m.sources){
-        const existing=api.source(s.id)||(s.key&&api.sourceByKey(s.key));
+        const existing=sourcesById.get(s.id)||(s.key&&sourcesByKey.get(s.key));
         if(existing){sourceMap.set(s.id,existing.id);existing.placeIds=[...new Set([...(existing.placeIds||[]),...(s.placeIds||[])])];}
-        else{db.sources.push(s);sourceMap.set(s.id,s.id);added++;}
+        else{db.sources.push(s);sourcesById.set(s.id,s);if(s.key)sourcesByKey.set(s.key,s);sourceMap.set(s.id,s.id);added++;}
       }
       for(const p of m.places){
         const mapIds=ids=>[...new Set((ids||[]).map(id=>sourceMap.get(id)||id))];
         p.sourceIds=mapIds(p.sourceIds);
         p.dishes=(p.dishes||[]).map(d=>({...d,sourceIds:mapIds(d.sourceIds)}));
-        if(!placeIds.has(p.id)){db.places.push(p);added++;}
-        else{const old=api.place(p.id);old.sourceIds=[...new Set([...(old.sourceIds||[]),...p.sourceIds])];for(const d of p.dishes){const hit=old.dishes.find(x=>x.name.toLowerCase()===d.name.toLowerCase());if(hit){hit.sourceIds=[...new Set([...(hit.sourceIds||[]),...d.sourceIds])];hit.tried=!!(hit.tried||d.tried);}else if(old.dishes.length<60)old.dishes.push(d);}}
+        if(!placesById.has(p.id)){db.places.push(p);placesById.set(p.id,p);added++;}
+        else{const old=placesById.get(p.id);old.sourceIds=[...new Set([...(old.sourceIds||[]),...p.sourceIds])];for(const d of p.dishes){const hit=old.dishes.find(x=>x.name.toLowerCase()===d.name.toLowerCase());if(hit){hit.sourceIds=[...new Set([...(hit.sourceIds||[]),...d.sourceIds])];hit.tried=!!(hit.tried||d.tried);}else if(old.dishes.length<60)old.dishes.push(d);}}
       }
       // Rebuild bidirectional relationships; dangling references are not useful.
       const pids=new Set(db.places.map(p=>p.id)),sids=new Set(db.sources.map(s=>s.id));
       for(const p of db.places){p.sourceIds=(p.sourceIds||[]).filter(id=>sids.has(id));for(const d of p.dishes||[])d.sourceIds=(d.sourceIds||[]).filter(id=>sids.has(id));}
-      for(const s of db.sources){s.placeIds=[...new Set((s.placeIds||[]).filter(id=>pids.has(id)))];for(const id of s.placeIds){const p=api.place(id);if(!p.sourceIds.includes(s.id))p.sourceIds.push(s.id);}}
-      for(const p of db.places)for(const id of p.sourceIds){const s=api.source(id);if(!s.placeIds.includes(p.id))s.placeIds.push(p.id);}
+      for(const s of db.sources){s.placeIds=[...new Set((s.placeIds||[]).filter(id=>pids.has(id)))];for(const id of s.placeIds){const p=placesById.get(id);if(!p.sourceIds.includes(s.id))p.sourceIds.push(s.id);}}
+      for(const p of db.places)for(const id of p.sourceIds){const s=sourcesById.get(id);if(!s.placeIds.includes(p.id))s.placeIds.push(p.id);}
       changed('all');
       flush();
       return added;
