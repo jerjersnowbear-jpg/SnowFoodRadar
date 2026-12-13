@@ -1869,6 +1869,1349 @@
       "findings": "Operator confirms 1309 W Main St and states open year-round. Daily hours not established from reviewed page.",
       "source": "https://www.citydogsrva.com/",
       "second": ""
+    },
+    "T003:1": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Lunch starts at 11 am Tuesday through Sunday. Service ends at sellout. No fixed closing time.",
+      "source": "https://franklinbbq.com/menu/",
+      "second": ""
+    },
+    "T027:1": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Lunch starts at 11 am Tuesday through Sunday. Service ends at sellout. No fixed closing time.",
+      "source": "https://franklinbbq.com/menu/",
+      "second": ""
+    },
+    "T177:22": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Lunch starts at 11 am Tuesday through Sunday. Service ends at sellout. No fixed closing time.",
+      "source": "https://franklinbbq.com/menu/",
+      "second": ""
+    },
+    "T190:7": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Lunch starts at 11 am Tuesday through Sunday. Service ends at sellout. No fixed closing time.",
+      "source": "https://franklinbbq.com/menu/",
+      "second": ""
+    },
+    "T016:1": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Tuesday through Saturday from 10 am to 5 pm. Check the homepage for exceptions.",
+      "source": "https://johnsroastpork.com/contact-us/",
+      "second": "https://johnsroastpork.com/johns-roast-pork-hours-of-operation/",
+      "weekly": {
+        "Sun": [],
+        "Mon": [],
+        "Tue": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Wed": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Thu": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Fri": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Sat": [
+          [
+            600,
+            1020
+          ]
+        ]
+      }
+    },
+    "T144:13": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Tuesday through Saturday from 10 am to 5 pm. Check the homepage for exceptions.",
+      "source": "https://johnsroastpork.com/contact-us/",
+      "second": "https://johnsroastpork.com/johns-roast-pork-hours-of-operation/",
+      "weekly": {
+        "Sun": [],
+        "Mon": [],
+        "Tue": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Wed": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Thu": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Fri": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Sat": [
+          [
+            600,
+            1020
+          ]
+        ]
+      }
+    },
+    "T155:15": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Tuesday through Saturday from 10 am to 5 pm. Check the homepage for exceptions.",
+      "source": "https://johnsroastpork.com/contact-us/",
+      "second": "https://johnsroastpork.com/johns-roast-pork-hours-of-operation/",
+      "weekly": {
+        "Sun": [],
+        "Mon": [],
+        "Tue": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Wed": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Thu": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Fri": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Sat": [
+          [
+            600,
+            1020
+          ]
+        ]
+      }
+    },
+    "T190:23": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Tuesday through Saturday from 10 am to 5 pm. Check the homepage for exceptions.",
+      "source": "https://johnsroastpork.com/contact-us/",
+      "second": "https://johnsroastpork.com/johns-roast-pork-hours-of-operation/",
+      "weekly": {
+        "Sun": [],
+        "Mon": [],
+        "Tue": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Wed": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Thu": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Fri": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Sat": [
+          [
+            600,
+            1020
+          ]
+        ]
+      }
+    },
+    "T067:15": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Lunch Tuesday through Friday from 11 am to 2:30 pm.",
+      "source": "https://cafereconcile.org/visit-the-cafe",
+      "second": "",
+      "weekly": {
+        "Sun": [],
+        "Mon": [],
+        "Tue": [
+          [
+            660,
+            870
+          ]
+        ],
+        "Wed": [
+          [
+            660,
+            870
+          ]
+        ],
+        "Thu": [
+          [
+            660,
+            870
+          ]
+        ],
+        "Fri": [
+          [
+            660,
+            870
+          ]
+        ],
+        "Sat": []
+      }
+    },
+    "T068:15": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Lunch Tuesday through Friday from 11 am to 2:30 pm.",
+      "source": "https://cafereconcile.org/visit-the-cafe",
+      "second": "",
+      "weekly": {
+        "Sun": [],
+        "Mon": [],
+        "Tue": [
+          [
+            660,
+            870
+          ]
+        ],
+        "Wed": [
+          [
+            660,
+            870
+          ]
+        ],
+        "Thu": [
+          [
+            660,
+            870
+          ]
+        ],
+        "Fri": [
+          [
+            660,
+            870
+          ]
+        ],
+        "Sat": []
+      }
+    },
+    "T128:28": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Lunch Tuesday through Friday from 11 am to 2:30 pm.",
+      "source": "https://cafereconcile.org/visit-the-cafe",
+      "second": "",
+      "weekly": {
+        "Sun": [],
+        "Mon": [],
+        "Tue": [
+          [
+            660,
+            870
+          ]
+        ],
+        "Wed": [
+          [
+            660,
+            870
+          ]
+        ],
+        "Thu": [
+          [
+            660,
+            870
+          ]
+        ],
+        "Fri": [
+          [
+            660,
+            870
+          ]
+        ],
+        "Sat": []
+      }
+    },
+    "T061:8": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Diner hours differ across sections of the operator website. Call before making an evening trip.",
+      "source": "https://duransrx.com/diner",
+      "second": ""
+    },
+    "T104:14": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Diner hours differ across sections of the operator website. Call before making an evening trip.",
+      "source": "https://duransrx.com/diner",
+      "second": ""
+    },
+    "T105:12": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Diner hours differ across sections of the operator website. Call before making an evening trip.",
+      "source": "https://duransrx.com/diner",
+      "second": ""
+    },
+    "T123:3": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "The restaurant lists daily opening at 7 am. Closing time unconfirmed.",
+      "source": "https://www.farmhouserestaurantbranson.com/contact/",
+      "second": ""
+    },
+    "T124:5": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "The restaurant lists daily opening at 7 am. Closing time unconfirmed.",
+      "source": "https://www.farmhouserestaurantbranson.com/contact/",
+      "second": ""
+    },
+    "T125:26": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "The restaurant lists daily opening at 7 am. Closing time unconfirmed.",
+      "source": "https://www.farmhouserestaurantbranson.com/contact/",
+      "second": ""
+    },
+    "T067:10": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Daily from 11 am. Sunday ends at 8 pm, other days at 9 pm.",
+      "source": "https://www.frankieandjohnnys.com/contact-1",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            660,
+            1200
+          ]
+        ],
+        "Mon": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Tue": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Wed": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Thu": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Fri": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Sat": [
+          [
+            660,
+            1260
+          ]
+        ]
+      }
+    },
+    "T068:22": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Daily from 11 am. Sunday ends at 8 pm, other days at 9 pm.",
+      "source": "https://www.frankieandjohnnys.com/contact-1",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            660,
+            1200
+          ]
+        ],
+        "Mon": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Tue": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Wed": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Thu": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Fri": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Sat": [
+          [
+            660,
+            1260
+          ]
+        ]
+      }
+    },
+    "T127:25": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Daily from 11 am. Sunday ends at 8 pm, other days at 9 pm.",
+      "source": "https://www.frankieandjohnnys.com/contact-1",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            660,
+            1200
+          ]
+        ],
+        "Mon": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Tue": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Wed": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Thu": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Fri": [
+          [
+            660,
+            1260
+          ]
+        ],
+        "Sat": [
+          [
+            660,
+            1260
+          ]
+        ]
+      }
+    },
+    "T034:13": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "North Market location. Shorter hours Sunday and Monday.",
+      "source": "https://jenis.com/blogs/scoop-shops/columbus-oh",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Mon": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Tue": [
+          [
+            600,
+            1140
+          ]
+        ],
+        "Wed": [
+          [
+            600,
+            1140
+          ]
+        ],
+        "Thu": [
+          [
+            600,
+            1140
+          ]
+        ],
+        "Fri": [
+          [
+            540,
+            1140
+          ]
+        ],
+        "Sat": [
+          [
+            540,
+            1140
+          ]
+        ]
+      }
+    },
+    "T196:21": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "North Market location. Shorter hours Sunday and Monday.",
+      "source": "https://jenis.com/blogs/scoop-shops/columbus-oh",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Mon": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Tue": [
+          [
+            600,
+            1140
+          ]
+        ],
+        "Wed": [
+          [
+            600,
+            1140
+          ]
+        ],
+        "Thu": [
+          [
+            600,
+            1140
+          ]
+        ],
+        "Fri": [
+          [
+            540,
+            1140
+          ]
+        ],
+        "Sat": [
+          [
+            540,
+            1140
+          ]
+        ]
+      }
+    },
+    "T197:24": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "North Market location. Shorter hours Sunday and Monday.",
+      "source": "https://jenis.com/blogs/scoop-shops/columbus-oh",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Mon": [
+          [
+            600,
+            1020
+          ]
+        ],
+        "Tue": [
+          [
+            600,
+            1140
+          ]
+        ],
+        "Wed": [
+          [
+            600,
+            1140
+          ]
+        ],
+        "Thu": [
+          [
+            600,
+            1140
+          ]
+        ],
+        "Fri": [
+          [
+            540,
+            1140
+          ]
+        ],
+        "Sat": [
+          [
+            540,
+            1140
+          ]
+        ]
+      }
+    },
+    "T097:4": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Restaurant hours vary by season. Fall and winter service starts at 11 am and ends at 8 pm, or 9 pm Friday and Saturday. Closed Thanksgiving and Christmas.",
+      "source": "https://www.localocean.net/restaurant",
+      "second": "https://www.localocean.net/"
+    },
+    "T158:16": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Restaurant hours vary by season. Fall and winter service starts at 11 am and ends at 8 pm, or 9 pm Friday and Saturday. Closed Thanksgiving and Christmas.",
+      "source": "https://www.localocean.net/restaurant",
+      "second": "https://www.localocean.net/"
+    },
+    "T159:17": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Restaurant hours vary by season. Fall and winter service starts at 11 am and ends at 8 pm, or 9 pm Friday and Saturday. Closed Thanksgiving and Christmas.",
+      "source": "https://www.localocean.net/restaurant",
+      "second": "https://www.localocean.net/"
+    },
+    "T077:25": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Monday through Saturday from 11 am to 11 pm. Closed Sunday.",
+      "source": "https://www.167rawoysterbar.com/",
+      "second": "",
+      "weekly": {
+        "Sun": [],
+        "Mon": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Tue": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Wed": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Thu": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Fri": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Sat": [
+          [
+            660,
+            1380
+          ]
+        ]
+      }
+    },
+    "T148:25": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Monday through Saturday from 11 am to 11 pm. Closed Sunday.",
+      "source": "https://www.167rawoysterbar.com/",
+      "second": "",
+      "weekly": {
+        "Sun": [],
+        "Mon": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Tue": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Wed": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Thu": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Fri": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Sat": [
+          [
+            660,
+            1380
+          ]
+        ]
+      }
+    },
+    "T156:20": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Main restaurant opens at 11 am Wednesday through Monday and closes by 7 pm or when sold out. The night trailer has separate hours.",
+      "source": "https://www.2fiftybbq.com/riverdale-park",
+      "second": ""
+    },
+    "T177:4": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Main restaurant opens at 11 am Wednesday through Monday and closes by 7 pm or when sold out. The night trailer has separate hours.",
+      "source": "https://www.2fiftybbq.com/riverdale-park",
+      "second": ""
+    },
+    "T089:25": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Closed Wednesday. Sunday opening differs across the restaurant schedules. The seafood market has separate hours.",
+      "source": "https://anthonysseafood.net/hours/",
+      "second": ""
+    },
+    "T150:12": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Closed Wednesday. Sunday opening differs across the restaurant schedules. The seafood market has separate hours.",
+      "source": "https://anthonysseafood.net/hours/",
+      "second": ""
+    },
+    "T167:3": {
+      "status": "Listed; operating status not independently confirmed",
+      "checked": "2026-12-13",
+      "findings": "Operator lists the Seattle bakery at this address. Confirm service hours before visiting.",
+      "source": "https://askatubakery.com/",
+      "second": ""
+    },
+    "T182:20": {
+      "status": "Listed; operating status not independently confirmed",
+      "checked": "2026-12-13",
+      "findings": "Operator lists the Seattle bakery at this address. Confirm service hours before visiting.",
+      "source": "https://askatubakery.com/",
+      "second": ""
+    },
+    "T089:18": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Sunday closes at 7 pm. Holiday exceptions include no kitchen service December 24 and closure December 25.",
+      "source": "https://www.belleisleseafood.net/location-hours/",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            660,
+            1140
+          ]
+        ],
+        "Mon": [
+          [
+            660,
+            1200
+          ]
+        ],
+        "Tue": [
+          [
+            660,
+            1200
+          ]
+        ],
+        "Wed": [
+          [
+            660,
+            1200
+          ]
+        ],
+        "Thu": [
+          [
+            660,
+            1200
+          ]
+        ],
+        "Fri": [
+          [
+            660,
+            1200
+          ]
+        ],
+        "Sat": [
+          [
+            660,
+            1200
+          ]
+        ]
+      }
+    },
+    "T150:8": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Sunday closes at 7 pm. Holiday exceptions include no kitchen service December 24 and closure December 25.",
+      "source": "https://www.belleisleseafood.net/location-hours/",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            660,
+            1140
+          ]
+        ],
+        "Mon": [
+          [
+            660,
+            1200
+          ]
+        ],
+        "Tue": [
+          [
+            660,
+            1200
+          ]
+        ],
+        "Wed": [
+          [
+            660,
+            1200
+          ]
+        ],
+        "Thu": [
+          [
+            660,
+            1200
+          ]
+        ],
+        "Fri": [
+          [
+            660,
+            1200
+          ]
+        ],
+        "Sat": [
+          [
+            660,
+            1200
+          ]
+        ]
+      }
+    },
+    "T005:9": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "U Street serves until 11 pm Sunday through Thursday. Friday and Saturday service extends to 4 am the following day.",
+      "source": "https://www.benschilibowl.com/locations",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            0,
+            240
+          ],
+          [
+            660,
+            1380
+          ]
+        ],
+        "Mon": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Tue": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Wed": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Thu": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Fri": [
+          [
+            660,
+            1440
+          ]
+        ],
+        "Sat": [
+          [
+            0,
+            240
+          ],
+          [
+            660,
+            1440
+          ]
+        ]
+      }
+    },
+    "T197:22": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "U Street serves until 11 pm Sunday through Thursday. Friday and Saturday service extends to 4 am the following day.",
+      "source": "https://www.benschilibowl.com/locations",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            0,
+            240
+          ],
+          [
+            660,
+            1380
+          ]
+        ],
+        "Mon": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Tue": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Wed": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Thu": [
+          [
+            660,
+            1380
+          ]
+        ],
+        "Fri": [
+          [
+            660,
+            1440
+          ]
+        ],
+        "Sat": [
+          [
+            0,
+            240
+          ],
+          [
+            660,
+            1440
+          ]
+        ]
+      }
+    },
+    "T033:8": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Pizza starts at 2 pm Thursday through Sunday. Bakery hours start earlier.",
+      "source": "https://www.bernalbakery.com/locations",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            480,
+            1200
+          ]
+        ],
+        "Mon": [
+          [
+            420,
+            960
+          ]
+        ],
+        "Tue": [
+          [
+            420,
+            960
+          ]
+        ],
+        "Wed": [
+          [
+            420,
+            960
+          ]
+        ],
+        "Thu": [
+          [
+            420,
+            1200
+          ]
+        ],
+        "Fri": [
+          [
+            420,
+            1200
+          ]
+        ],
+        "Sat": [
+          [
+            480,
+            1200
+          ]
+        ]
+      }
+    },
+    "T162:27": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Pizza starts at 2 pm Thursday through Sunday. Bakery hours start earlier.",
+      "source": "https://www.bernalbakery.com/locations",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            480,
+            1200
+          ]
+        ],
+        "Mon": [
+          [
+            420,
+            960
+          ]
+        ],
+        "Tue": [
+          [
+            420,
+            960
+          ]
+        ],
+        "Wed": [
+          [
+            420,
+            960
+          ]
+        ],
+        "Thu": [
+          [
+            420,
+            1200
+          ]
+        ],
+        "Fri": [
+          [
+            420,
+            1200
+          ]
+        ],
+        "Sat": [
+          [
+            480,
+            1200
+          ]
+        ]
+      }
+    },
+    "T099:11": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Cafe operates daily from 8 am to 2 pm. Kitchen closes at noon Monday through Thursday.",
+      "source": "https://cambercoffee.com/flagship/",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            480,
+            840
+          ]
+        ],
+        "Mon": [
+          [
+            480,
+            840
+          ]
+        ],
+        "Tue": [
+          [
+            480,
+            840
+          ]
+        ],
+        "Wed": [
+          [
+            480,
+            840
+          ]
+        ],
+        "Thu": [
+          [
+            480,
+            840
+          ]
+        ],
+        "Fri": [
+          [
+            480,
+            840
+          ]
+        ],
+        "Sat": [
+          [
+            480,
+            840
+          ]
+        ]
+      }
+    },
+    "T169:7": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Cafe operates daily from 8 am to 2 pm. Kitchen closes at noon Monday through Thursday.",
+      "source": "https://cambercoffee.com/flagship/",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            480,
+            840
+          ]
+        ],
+        "Mon": [
+          [
+            480,
+            840
+          ]
+        ],
+        "Tue": [
+          [
+            480,
+            840
+          ]
+        ],
+        "Wed": [
+          [
+            480,
+            840
+          ]
+        ],
+        "Thu": [
+          [
+            480,
+            840
+          ]
+        ],
+        "Fri": [
+          [
+            480,
+            840
+          ]
+        ],
+        "Sat": [
+          [
+            480,
+            840
+          ]
+        ]
+      }
+    },
+    "T057:4": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Boston Street restaurant opens an hour earlier on weekends. Friday and Saturday service extends to 11 pm.",
+      "source": "https://www.captainjameslanding.com/location/captain-james-landing-restaurant/",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            540,
+            1320
+          ]
+        ],
+        "Mon": [
+          [
+            600,
+            1320
+          ]
+        ],
+        "Tue": [
+          [
+            600,
+            1320
+          ]
+        ],
+        "Wed": [
+          [
+            600,
+            1320
+          ]
+        ],
+        "Thu": [
+          [
+            600,
+            1320
+          ]
+        ],
+        "Fri": [
+          [
+            600,
+            1380
+          ]
+        ],
+        "Sat": [
+          [
+            540,
+            1380
+          ]
+        ]
+      }
+    },
+    "T085:5": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Boston Street restaurant opens an hour earlier on weekends. Friday and Saturday service extends to 11 pm.",
+      "source": "https://www.captainjameslanding.com/location/captain-james-landing-restaurant/",
+      "second": "",
+      "weekly": {
+        "Sun": [
+          [
+            540,
+            1320
+          ]
+        ],
+        "Mon": [
+          [
+            600,
+            1320
+          ]
+        ],
+        "Tue": [
+          [
+            600,
+            1320
+          ]
+        ],
+        "Wed": [
+          [
+            600,
+            1320
+          ]
+        ],
+        "Thu": [
+          [
+            600,
+            1320
+          ]
+        ],
+        "Fri": [
+          [
+            600,
+            1380
+          ]
+        ],
+        "Sat": [
+          [
+            540,
+            1380
+          ]
+        ]
+      }
+    },
+    "T094:10": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Regular service Thursday through Sunday. Closed June through August and on major holidays.",
+      "source": "https://casamentosrestaurant.com/",
+      "second": ""
+    },
+    "T095:7": {
+      "status": "Active with schedule restrictions",
+      "checked": "2026-12-13",
+      "findings": "Regular service Thursday through Sunday. Closed June through August and on major holidays.",
+      "source": "https://casamentosrestaurant.com/",
+      "second": ""
     }
   },
   "hoursNote": "Transcribed from existing dated findings; regular weekly schedule only, not live status. Conflicting, seasonal, access-restricted or incomplete schedules omitted."
