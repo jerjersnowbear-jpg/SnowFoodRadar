@@ -1,5 +1,7 @@
 """Summarize what the emulator run did with each shared link."""
 import json, sys
+from pathlib import Path
+from recognition_metrics import evaluate_pin
 
 data = json.load(open(sys.argv[1]))
 expect = {}
@@ -10,10 +12,17 @@ for line in open(sys.argv[2]):
     e, url = line.split(None, 1)
     expect[url] = e
 places = {p['id']: p for p in data.get('places', [])}
-# Positive ground truth for current fixtures; review is not recognition.
-expected_pin_name = "Ben's Chili Bowl"
+# Per-post labels; unlabelled observations never count as correct recognition.
+manifest = json.loads(Path(__file__).with_name('recognition-labels.json').read_text())
+labels = {case['url']:case for case in manifest['cases']}
+if len(labels) != len(manifest['cases']) or any(u not in expect for u in labels):
+    raise ValueError('Duplicate or unknown recognition fixture')
+if any(e == 'pin' and u not in labels for u,e in expect.items()):
+    raise ValueError('Every positive fixture needs a restaurant label')
 recognized = 0
+automatic = 0
 reviewed = 0
+labelled = 0
 
 def norm(u):
     return (u or '').split('?')[0].rstrip('/')
@@ -34,9 +43,12 @@ for s in reversed(data.get('sources', [])):
     good = (want == 'any' and got in ('pinned', 'review', 'notfood', 'dismissed')) or (want == 'pin' and got == 'pinned') or (want == 'review' and got == 'review') or (want == 'found' and found)
     pinned = [places[i] for i in s.get('placeIds', []) if i in places]
     names = [p['name'] for p in pinned]
-    if want == 'pin':
-        good = good and any(p.get('name') == expected_pin_name and isinstance(p.get('lat'), (int,float)) and isinstance(p.get('lng'), (int,float)) and 38.8 <= p['lat'] <= 39.1 and -77.2 <= p['lng'] <= -76.8 for p in pinned)
-    recognized += int(got == 'pinned' and good)
+    automatic += int(got == 'pinned')
+    if match in labels:
+        labelled += 1
+        correct = got == 'pinned' and evaluate_pin(labels[match], pinned)
+        good = good and correct
+        recognized += int(correct)
     reviewed += int(got == 'review')
     ok += 1 if good else 0
     rows.append('\n'.join([
@@ -51,7 +63,9 @@ for s in reversed(data.get('sources', [])):
 print('\n'.join(rows))
 print(f"\n{ok}/{len(rows)} links behaved as expected; {len(places)} places on the map")
 
-print(f'Automatic pins: {recognized}/{len(rows)}; review outcomes: {reviewed}/{len(rows)} (not automatic recognition)')
+print(f'Automatic pins: {automatic}/{len(rows)}; review outcomes: {reviewed}/{len(rows)} (not automatic recognition)')
+print(f'Correct labelled restaurant matches: {recognized}/{labelled}; unlabelled outcomes: {len(rows)-labelled}')
+print('Identity plus broad geographic bounds only; this is not exact branch accuracy.')
 missing = set(expect) - seen
 for url in sorted(missing):
     print(f'MISS missing expected share: {url}')
