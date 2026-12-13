@@ -1,0 +1,62 @@
+name: Prepare signed Google Play bundle 1.9.4
+on:
+  push:
+    branches: [play-bundle-1.9.4]
+permissions:
+  contents: write
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 318403d5460507779beb8619e786dbbdec64810e
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Build signed bundle from exact published source
+        env:
+          KS_B64: ${{ secrets.SFR_KEYSTORE_B64 }}
+          SFR_KEYSTORE_PASSWORD: ${{ secrets.SFR_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KS_B64" && test -n "$SFR_KEYSTORE_PASSWORD"
+          umask 077
+          export SFR_KEYSTORE="$RUNNER_TEMP/play-bundle.jks"
+          trap 'rm -f "$SFR_KEYSTORE"' EXIT
+          printf '%s' "$KS_B64" | base64 -d > "$SFR_KEYSTORE"
+          test "$(git rev-parse HEAD)" = 318403d5460507779beb8619e786dbbdec64810e
+          grep -Fq "versionName '1.9.4'" app/build.gradle
+          GITHUB_RUN_NUMBER=59 gradle --no-daemon :app:bundleRelease
+          cp app/build/outputs/bundle/release/app-release.aab SnowFoodRadar-1.9.4.aab
+          jarsigner -verify SnowFoodRadar-1.9.4.aab
+          keytool -printcert -jarfile SnowFoodRadar-1.9.4.aab > bundle-cert.txt
+          python3 - <<'PY'
+          import re
+          s=open('bundle-cert.txt').read()
+          hashes=re.findall(r'SHA256:\s*([0-9A-Fa-f:]+)',s)
+          assert any(h.replace(':','').lower()=='6fefc6aa8b578da6c47c92a40ab250688537437517e691183720dc23715022d2' for h in hashes), 'Unexpected signing certificate'
+          PY
+          sha256sum SnowFoodRadar-1.9.4.aab > SnowFoodRadar-1.9.4.aab.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SnowFoodRadar-1.9.4-Play-bundle
+          path: |
+            SnowFoodRadar-1.9.4.aab
+            SnowFoodRadar-1.9.4.aab.sha256
+            bundle-cert.txt
+      - name: Attach verified AAB to existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release upload v1.9.4-build.59 SnowFoodRadar-1.9.4.aab SnowFoodRadar-1.9.4.aab.sha256 --repo "$GH_REPO"
