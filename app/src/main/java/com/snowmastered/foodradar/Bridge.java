@@ -41,6 +41,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class Bridge {
     static final ExecutorService IO = Executors.newFixedThreadPool(3);
     private static final ExecutorService HEAVY = Executors.newSingleThreadExecutor();
+    private static final ExecutorService ALERT_IO = Executors.newSingleThreadExecutor();
     private static final int RC_SAVE = 41, RC_OPEN = 42, RC_PICK = 43, RC_VIEWER = 44;
     private static final int RC_LOC = 51, RC_ALERT_FINE = 52, RC_ALERT_BG = 53, RC_ALERT_NOTIF = 54;
 
@@ -418,22 +419,22 @@ public class Bridge {
                 if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
             }
         } catch (SecurityException e) { resolve(cb, err("permission")); return; }
-        if (best != null && System.currentTimeMillis() - best.getTime() < 3 * 60 * 1000) { resolve(cb, loc(best)); return; }
+        if (usableFix(best)) { resolve(cb, loc(best)); return; }
         String provider = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ? LocationManager.NETWORK_PROVIDER
                 : lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ? LocationManager.GPS_PROVIDER : null;
         if (Build.VERSION.SDK_INT >= 31 && lm.isProviderEnabled(LocationManager.FUSED_PROVIDER)) provider = LocationManager.FUSED_PROVIDER;
-        if (provider == null) { resolve(cb, best != null ? loc(best) : err("Location is turned off")); return; }
-        final Location fallback = best;
+        if (provider == null) { resolve(cb, err("Location is turned off")); return; }
+        final Location fallback = usableFix(best)?best:null;
         final AtomicBoolean done = new AtomicBoolean(false);
-        main.postDelayed(() -> { if (done.compareAndSet(false, true)) resolve(cb, fallback != null ? loc(fallback) : err("Could not get a location fix")); }, 12000);
+        main.postDelayed(() -> { if (done.compareAndSet(false, true)) resolve(cb, usableFix(fallback) ? loc(fallback) : err("Could not get a recent accurate location fix")); }, 12000);
         try {
             if (Build.VERSION.SDK_INT >= 30) {
                 lm.getCurrentLocation(provider, null, act.getMainExecutor(), l -> {
-                    if (done.compareAndSet(false, true)) resolve(cb, l != null ? loc(l) : fallback != null ? loc(fallback) : err("No location"));
+                    if (done.compareAndSet(false, true)) resolve(cb, usableFix(l) ? loc(l) : usableFix(fallback) ? loc(fallback) : err("No recent accurate location"));
                 });
             } else {
                 lm.requestSingleUpdate(provider, new LocationListener() {
-                    @Override public void onLocationChanged(Location l) { if (done.compareAndSet(false, true)) resolve(cb, loc(l)); }
+                    @Override public void onLocationChanged(Location l) { if (done.compareAndSet(false, true)) resolve(cb, usableFix(l)?loc(l):err("No recent accurate location")); }
                     @Override public void onStatusChanged(String p, int s, Bundle b) { }
                     @Override public void onProviderEnabled(String p) { }
                     @Override public void onProviderDisabled(String p) { }
@@ -442,6 +443,10 @@ public class Bridge {
         } catch (SecurityException e) {
             if (done.compareAndSet(false, true)) resolve(cb, err("permission"));
         }
+    }
+
+    private static boolean usableFix(Location l) {
+        return l!=null && l.hasAccuracy() && l.getAccuracy()<=1000 && Math.abs(System.currentTimeMillis()-l.getTime())<=30000;
     }
 
     private static JSONObject loc(Location l) {
@@ -489,7 +494,7 @@ public class Bridge {
         final int radius = alertRadius, cb = alertCb;
         alertPlaces = null;
         alertCb = -1;
-        IO.execute(() -> {
+        ALERT_IO.execute(() -> {
             try {
                 int n = Alerts.register(act, new JSONArray(places == null ? "[]" : places), radius);
                 JSONObject s = Alerts.status(act);

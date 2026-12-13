@@ -27,7 +27,7 @@ public class DriveRadarService extends Service implements LocationListener {
             PendingIntent stop=PendingIntent.getService(this,7921,new Intent(this,DriveRadarService.class).setAction(STOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
             Notification n=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_stat_radar).setContentTitle("Food Radar is watching nearby saved spots").setContentText("Location is checked on this phone while driving radar is active.").setContentIntent(open).setOngoing(true).addAction(new Notification.Action.Builder(null,"Stop radar",stop).build()).build();
             if(Build.VERSION.SDK_INT>=29)startForeground(NOTIFICATION,n,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);else startForeground(NOTIFICATION,n);
-            if(running)return START_NOT_STICKY;
+            if(running)return START_STICKY;
             lm=getSystemService(LocationManager.class);
             int providers=0;
             for(String provider:new String[]{LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER}){
@@ -35,8 +35,11 @@ public class DriveRadarService extends Service implements LocationListener {
             }
             if(providers==0){stopSelf();return START_NOT_STICKY;}
             running=true;
+            for(String provider:new String[]{LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER}){
+                try{Location fix=lm.getLastKnownLocation(provider);if(fix!=null)onLocationChanged(fix);}catch(Exception ignored){}
+            }
         }catch(Exception e){Log.e("FoodRadar","Driving radar could not start",e);stopSelf();}
-        return START_NOT_STICKY;
+        return running?START_STICKY:START_NOT_STICKY;
     }
     @Override public void onLocationChanged(Location loc){
         long now=System.currentTimeMillis();
@@ -50,11 +53,11 @@ public class DriveRadarService extends Service implements LocationListener {
             int radius=Alerts.prefs(this).getInt("radius",1600);
             JSONObject best=null;float nearest=Float.MAX_VALUE;
             for(int i=0;i<points.length();i++){
-                JSONObject p=points.optJSONObject(i);if(p==null||!Alerts.eligible(this,p.optString("id"),now))continue;
+                JSONObject p=points.optJSONObject(i);if(p==null)continue;
                 double lat=p.optDouble("lat",Double.NaN),lng=p.optDouble("lng",Double.NaN);
                 if(!Double.isFinite(lat)||!Double.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)continue;
                 float[] out=new float[1];Location.distanceBetween(loc.getLatitude(),loc.getLongitude(),lat,lng,out);
-                if(out[0]<=radius&&out[0]<nearest){nearest=out[0];best=p;}
+                if(out[0]<=radius&&out[0]<nearest&&Alerts.eligible(this,p.optString("id"),now)){nearest=out[0];best=p;}
             }
             if(best!=null&&AlertReceiver.post(this,best.optString("id"),best.optString("name"),best.optString("emoji"),best.optString("dish"),best.optInt("videos",0),nearest))lastPing=now;
         }catch(Exception e){Log.w("FoodRadar","Nearby scan failed",e);}

@@ -36,11 +36,11 @@ final class Alerts {
     }
 
     /** Replace all alerts with this list: [{id,name,emoji,dish,lat,lng}]. Empty list turns alerts off. */
-    static int register(Context c, JSONArray places, int radiusM) {
+    static synchronized int register(Context c, JSONArray places, int radiusM) {
         clear(c);
         SharedPreferences.Editor e = prefs(c).edit();
         e.putString("places", places.toString()).putInt("radius", Math.max(100,Math.min(radiusM,16000))).apply();
-        if (places.length() == 0 || !canUse(c)) { e.putInt("count", 0).apply(); return 0; }
+        if (places.length() == 0 || !canUse(c) || !background(c)) { e.putInt("count", 0).apply(); return 0; }
         LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
         int n = 0;
         for (int i = 0; i < places.length() && n < MAX; i++) {
@@ -60,7 +60,7 @@ final class Alerts {
         return n;
     }
 
-    static void clear(Context c) {
+    static synchronized void clear(Context c) {
         int count = prefs(c).getInt("count", 0);
         if (count == 0) return;
         LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
@@ -103,6 +103,8 @@ final class Alerts {
             o.put("notifications", notifications(c));
             o.put("driving",DriveRadarService.running);
             o.put("lastFix",DriveRadarService.lastFix);
+            o.put("lastDelivered",prefs(c).getLong("lastDelivered",0));
+            o.put("lastDeliveredName",prefs(c).getString("lastDeliveredName",""));
             o.put("eligible",new JSONArray(prefs(c).getString("places","[]")).length());
             android.app.NotificationManager nm=c.getSystemService(android.app.NotificationManager.class);
             android.app.NotificationChannel channel=nm==null?null:nm.getNotificationChannel(AlertReceiver.CHANNEL);

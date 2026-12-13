@@ -58,6 +58,6 @@ public class AlertReceiver extends BroadcastReceiver {
                 .setAutoCancel(true)
                 .setCategory(Notification.CATEGORY_RECOMMENDATION)
                 .build();
-        try{nm.notify(id.hashCode(), n);Alerts.prefs(c).edit().putLong("last."+id,now).apply();return true;}catch(Exception e){return false;}
+        try{nm.notify(id.hashCode(), n);Alerts.prefs(c).edit().putLong("last."+id,now).putLong("lastDelivered",now).putString("lastDeliveredName",name==null?"":name).apply();return true;}catch(Exception e){return false;}
     }
 }
