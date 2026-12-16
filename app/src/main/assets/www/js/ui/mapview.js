@@ -111,6 +111,8 @@ export function createMapView({ container, onSelect, onOffline, initial }) {
   let mode = 'night';
   let offline = false;
   let raf = 0;
+  let labelSignature = '';
+  const LABEL_MIN_ZOOM = 14;
   let readyResolve;
   const ready = new Promise((r) => { readyResolve = r; });
 
@@ -143,6 +145,21 @@ export function createMapView({ container, onSelect, onOffline, initial }) {
     el.className = 'pin' + (p.status === 'been' ? ' been' : '') + (p.id === selected ? ' sel' : '');
     // No count badge on pins: "saved from N videos" is spelled out on the spot's page.
     el.innerHTML = esc(p.emoji || '🍽️');
+    if (typeof p.name === 'string' && p.name.trim()) {
+      const label = document.createElement('span');
+      label.className = 'pin-name';
+      label.textContent = p.name;
+      label.setAttribute('aria-hidden', 'true');
+      Object.assign(label.style, {
+        position: 'absolute', left: 'calc(100% + 8px)', top: '50%',
+        transform: 'translateY(-50%)', visibility: 'hidden', pointerEvents: 'none',
+        maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+        font: '700 12px/16px var(--body, sans-serif)', color: '#F4FAF8',
+        background: '#10222a', border: '1px solid #52666d', borderRadius: '5px',
+        padding: '3px 6px', boxShadow: '0 2px 6px rgba(0,0,0,.35)',
+      });
+      el.appendChild(label);
+    }
     el.setAttribute('role', 'button');
     el.setAttribute('aria-label', p.name || 'Saved spot');
     el.tabIndex = 0;
@@ -176,6 +193,48 @@ export function createMapView({ container, onSelect, onOffline, initial }) {
     return el;
   }
 
+  // DOM labels work with both online styles and the offline map (no glyph server).
+  // Reserve space for every visible icon before placing names, selected spot first.
+  function syncLabels() {
+    const center = map.getCenter();
+    const sig = JSON.stringify([map.getZoom(), center.lng, center.lat,
+      container.clientWidth, container.clientHeight, selected, [...markers.keys()]]);
+    if (sig === labelSignature) return;
+    labelSignature = sig;
+    const entries = [...markers].map(([key, marker]) => {
+      const el = marker.getElement();
+      return { key, el, label: el.querySelector('.pin-name') };
+    });
+    if (map.getZoom() < LABEL_MIN_ZOOM || heatOn) {
+      for (const e of entries) if (e.label) e.label.style.visibility = 'hidden';
+      return;
+    }
+    const viewport = container.getBoundingClientRect();
+    const intersects = (a, b, gap = 3) => a.left < b.right + gap && a.right > b.left - gap &&
+      a.top < b.bottom + gap && a.bottom > b.top - gap;
+    const occupied = [];
+    const candidates = [];
+    for (const e of entries) {
+      const r = e.el.getBoundingClientRect();
+      if (!intersects(r, viewport, 0)) {
+        if (e.label) e.label.style.visibility = 'hidden';
+        continue;
+      }
+      occupied.push(r);
+      if (e.label) candidates.push(e);
+    }
+    candidates.sort((a, b) => Number(b.key.startsWith('p' + selected + '|')) -
+      Number(a.key.startsWith('p' + selected + '|')) || a.key.localeCompare(b.key));
+    for (const e of candidates) {
+      const r = e.label.getBoundingClientRect();
+      const fits = r.width > 0 && r.left >= viewport.left + 4 && r.right <= viewport.right - 4 &&
+        r.top >= viewport.top + 4 && r.bottom <= viewport.bottom - 4 &&
+        !occupied.some(box => intersects(r, box));
+      e.label.style.visibility = fits ? 'visible' : 'hidden';
+      if (fits) occupied.push(r);
+    }
+  }
+
   function sync() {
     raf = 0;
     if (!map || !map.getSource('places') || !map.isSourceLoaded('places')) return;
@@ -194,10 +253,11 @@ export function createMapView({ container, onSelect, onOffline, initial }) {
     }
     for (const [k, m] of markers) if (!next.has(k)) m.remove();
     markers = next;
+    syncLabels();
   }
   const schedule = () => { if (!raf) raf = requestAnimationFrame(sync); };
 
-  function clearMarkers() { for (const m of markers.values()) m.remove(); markers = new Map(); }
+  function clearMarkers() { for (const m of markers.values()) m.remove(); markers = new Map(); labelSignature = ''; }
 
   async function init() {
     if (!webglAvailable()) { onOffline('This phone could not start the map view. Your spots are still in Nearby and Videos.'); return; }
@@ -244,6 +304,7 @@ export function createMapView({ container, onSelect, onOffline, initial }) {
     select(id, { fly = true, zoom = 15.2 } = {}) {
       selected = id;
       for (const [k, m] of markers) if (k.startsWith('p')) m.getElement().classList.toggle('sel', id != null && k.startsWith('p' + id + '|'));
+      schedule();
       if (id && fly && map) {
         const f = fc.features.find((x) => x.properties.id === id);
         if (f) map.flyTo({ center: f.geometry.coordinates, zoom: Math.max(map.getZoom(), zoom), offset: [0, -120], speed: 1.4 });
@@ -270,6 +331,8 @@ export function createMapView({ container, onSelect, onOffline, initial }) {
     },
     setHeat(on) {
       heatOn = on;
+      labelSignature = '';
+      schedule();
       if (map && map.getLayer('heat')) map.setLayoutProperty('heat', 'visibility', on ? 'visible' : 'none');
     },
     async setMode(m) {
