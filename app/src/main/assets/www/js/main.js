@@ -118,7 +118,7 @@ let lastMapSig = '';
 function refreshMap() {
   if (!ctx.mapView) return;
   const list = visiblePlaces();
-  const sig = list.map((p) => `${p.id}${p.status}${p.emoji}${p.sourceIds.length}${p.lat}${p.lng}`).join('|');
+  const sig = JSON.stringify(list.map((p) => [p.id, p.status, p.emoji, p.sourceIds.length, p.lat, p.lng, p.name]));
   if (sig !== lastMapSig) { lastMapSig = sig; ctx.mapView.setPlaces(list); }
   renderMapOverlay();
 }
