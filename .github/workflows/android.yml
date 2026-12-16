@@ -57,8 +57,8 @@ jobs:
         with:
           gradle-version: '8.13'
 
-      - name: Build APKs
-        run: gradle --no-daemon :app:assembleRelease :app:assembleDebug
+      - name: Build APKs and Google Play App Bundle
+        run: gradle --no-daemon :app:assembleRelease :app:assembleDebug :app:bundleRelease
 
       - name: Name the APK
         id: ver
@@ -67,6 +67,11 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           cp app/build/outputs/apk/release/app-release.apk "SnowFoodRadar-${VERSION}.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "CraveRadar-${VERSION}-play.aab"
+          jarsigner -verify "CraveRadar-${VERSION}-play.aab" | tee bundle-verification.txt
+          grep -Fq "jar verified." bundle-verification.txt
+          keytool -printcert -jarfile "CraveRadar-${VERSION}-play.aab" > bundle-certificate.txt
+          grep -Fiq "6F:EF:C6:AA:8B:57:8D:A6:C4:7C:92:A4:0A:B2:50:68:85:37:43:75:17:E6:91:18:37:20:DC:23:71:50:22:D2" bundle-certificate.txt
           CERT_REPORT=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "SnowFoodRadar-${VERSION}.apk")
           echo "$CERT_REPORT"
           echo "$CERT_REPORT" | grep -Fq "Signer #1 certificate SHA-256 digest: 6fefc6aa8b578da6c47c92a40ab250688537437517e691183720dc23715022d2" || { echo "::error::Signing certificate changed; this APK cannot update existing private-key releases"; exit 1; }
@@ -79,6 +84,12 @@ jobs:
         with:
           name: SnowFoodRadar-${{ env.VERSION }}
           path: SnowFoodRadar-*.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CraveRadar-${{ env.VERSION }}-play-bundle
+          path: CraveRadar-*-play.aab
+          if-no-files-found: error
 
       # For the automated emulator test only. Debuggable: do not install it on a real phone.
       - uses: actions/upload-artifact@v4
@@ -190,6 +201,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: SnowFoodRadar-${{ needs.build.outputs.version }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: CraveRadar-${{ needs.build.outputs.version }}-play-bundle
       - name: Publish tested release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -199,4 +213,4 @@ jobs:
           HEAD=$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)
           if [ "$HEAD" != "$GITHUB_SHA" ]; then echo "Superseded by $HEAD; not publishing"; exit 0; fi
           TAG="v${VERSION}-build.${{ github.run_number }}"
-          gh release create "$TAG" "SnowFoodRadar-${VERSION}.apk" --target "$GITHUB_SHA" --title "SnowFood Radar ${VERSION} (build ${{ github.run_number }})" --notes "Signed release candidate passed engine and Android emulator gates." --latest
+          gh release create "$TAG" "SnowFoodRadar-${VERSION}.apk" "CraveRadar-${VERSION}-play.aab" --target "$GITHUB_SHA" --title "SnowFood Radar ${VERSION} (build ${{ github.run_number }})" --notes "Signed release candidate passed engine and Android emulator gates." --latest
