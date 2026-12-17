@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "description": "Existing live share fixtures only. Restaurant identity and geographic bounds carried over from the previous gate; not independently established branch coordinates.",
+  "cases": [
+    {
+      "url": "https://www.tiktok.com/@bilaldawson/video/7601262793374829844",
+      "expected": "pin",
+      "restaurants": [
+        {
+          "name": "Ben's Chili Bowl",
+          "bounds": [
+            38.8,
+            -77.2,
+            39.1,
+            -76.8
+          ]
+        }
+      ]
+    },
+    {
+      "url": "https://www.tiktok.com/@tonycufoodtravel/video/7510251536283405610",
+      "expected": "pin",
+      "restaurants": [
+        {
+          "name": "Ben's Chili Bowl",
+          "bounds": [
+            38.8,
+            -77.2,
+            39.1,
+            -76.8
+          ]
+        }
+      ]
+    },
+    {
+      "url": "https://www.tiktok.com/@mr.chimetime/video/7296235137312836895",
+      "expected": "pin",
+      "restaurants": [
+        {
+          "name": "Ben's Chili Bowl",
+          "bounds": [
+            38.8,
+            -77.2,
+            39.1,
+            -76.8
+          ]
+        }
+      ]
+    },
+    {
+      "url": "https://www.youtube.com/shorts/kOWGnO-3_o0",
+      "expected": "pin",
+      "restaurants": [
+        {
+          "name": "Ben's Chili Bowl",
+          "bounds": [
+            38.8,
+            -77.2,
+            39.1,
+            -76.8
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -25,7 +25,9 @@ jobs:
           node-version: '22'
 
       - name: Engine tests (link reading, place matching, pipeline)
-        run: node --test tests/*.test.mjs
+        run: |
+          node --test tests/*.test.mjs
+          python3 tests/device/test_recognition_metrics.py
 
       - uses: actions/setup-java@v4
         with:
