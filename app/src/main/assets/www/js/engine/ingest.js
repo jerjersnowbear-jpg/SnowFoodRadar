@@ -9,10 +9,11 @@ import { CITIES, cityLabel } from '../data/cities.js';
 import { emojiFor } from '../data/food.js';
 import { matchMode, hasFullAddress, allowAutomatic } from './policy.js';
 import { geographicConflict, addressRegion, repairPatch } from './geography.js';
+import { readEvidence, combineAiEvidence, localMatches, mappedLocal, mergeCandidates, uniqueAddressHint, rememberCorrection } from './recognition.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = () => {} }) {
+export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, catalog = async () => [], log = () => {} }) {
   const queue = [];
   let running = false;
   let lastAi = 0;
@@ -168,6 +169,9 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       });
     }
 
+    const initial = analyzeText({caption:meta.caption||source.caption,sharedText:source.sharedText,hint:source.hint,location:meta.location||source.location,pageText:meta.pageText});
+    const fast = !source.mediaToken && !(hasAiKey()&&store.settings.useAi) && initial.places.length===1 && hasFullAddress(initial.places[0].address) && initial.places[0].confidence>=0.7 && !initial.recipe;
+
     // 3. Cover image: keep a local copy (social CDN links expire) and read its text.
     let coverB64 = null;
     let coverMime = 'image/jpeg';
@@ -187,30 +191,35 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     }
 
     let ocr = source.ocr || '';
+    let transcript = source.transcript || '';
     const useAi = hasAiKey() && store.settings.useAi;
-    if (!useAi && native.available) {
+    if (!fast && native.available) {
       if (coverB64) {
         step(source, 'Reading text on the cover');
         const o = await native.ocrImage(coverB64);
         if (o && o.ok && o.text) ocr += (ocr ? '\n' : '') + o.text;
         else if (o && o.error) notes.push(o.error);
       }
-      if (source.mediaToken) {
+      if (source.mediaToken && !useAi) {
         step(source, 'Reading signs in the video');
         const o = await native.ocrMedia(source.mediaToken);
         if (o && o.ok && o.text) ocr += (ocr ? '\n' : '') + o.text;
         else if (o && o.error) notes.push(o.error);
       }
-      if (ocr) store.updateSource(source.id, { ocr: ocr.slice(0, 4000) });
+      if (ocr) store.updateSource(source.id, { ocr: ocr.slice(0, 6000) });
+      if (source.mediaToken && /^video\//.test(source.mediaMime||'') && store.settings.offlineSpeech!==false && native.speechReady?.() && native.transcribeMedia) {
+        step(source, 'Listening to the video on your phone');
+        try {const hearing=await native.transcribeMedia(source.mediaToken);if(hearing?.ok&&hearing.text) {transcript=hearing.text.slice(0,8000);store.updateSource(source.id,{transcript});} else if(hearing?.error)notes.push(hearing.error);}catch(e){notes.push('Offline audio reader unavailable');}
+      }
     }
 
     // 4. Work out which restaurant(s) this is.
     const fresh = store.source(source.id);
     const ctx = {
       platform: fresh.platform, url: fresh.url, author: fresh.author, caption: fresh.caption, sharedText: fresh.sharedText,
-      ocr, hint: fresh.hint, userCity: nearestCityLabel(loc), location: fresh.location || '', pageText: fresh.pageText || '',
+      ocr, transcript, hint: fresh.hint, userCity: nearestCityLabel(loc), location: fresh.location || '', pageText: fresh.pageText || '',
     };
-    const free = analyzeText({ caption: ctx.caption, sharedText: ctx.sharedText, ocr: ctx.ocr, author: ctx.author, handle: meta.handle, hint: ctx.hint, location: ctx.location, pageText: ctx.pageText });
+    const free = readEvidence({...ctx,handle:meta.handle});
     let analysis = free;
     let by = 'free';
     if (useAi) {
@@ -222,22 +231,23 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
         const a = fresh.mediaToken && /^(video|image)\//.test(fresh.mediaMime || '')
           ? await ai.understandMedia(fresh.mediaToken, fresh.mediaMime, ctx)
           : await ai.understand(ctx, coverB64, coverMime);
-        if (a.places.length || !free.places.length) { analysis = a; by = 'ai'; }
+        if (a.places.length || !free.places.length) { analysis = combineAiEvidence(free,a); by = 'ai'; }
         if (!a.places.length && free.places.length) notes.push('AI found no restaurant; used text clues instead');
+        if(!a.places.length&&fresh.mediaToken&&native.available){const o=await native.ocrMedia(fresh.mediaToken);if(o?.ok&&o.text){ctx.ocr=[ctx.ocr,o.text].filter(Boolean).join('\n');store.updateSource(source.id,{ocr:ctx.ocr.slice(0,6000)});analysis=readEvidence(ctx);by='free';}}
       } catch (e) {
         notes.push(String(e.message || e) + ' (used the free reader)');
         if (fresh.mediaToken && native.available) {
           const o = await native.ocrMedia(fresh.mediaToken);
           if (o && o.ok && o.text) {
             ctx.ocr = (ctx.ocr ? ctx.ocr + '\n' : '') + o.text;
-            analysis = analyzeText({ caption: ctx.caption, sharedText: ctx.sharedText, ocr: ctx.ocr, author: ctx.author, hint: ctx.hint, location: ctx.location, pageText: ctx.pageText });
+            analysis = readEvidence(ctx);
           }
         }
       }
     }
     if (fresh.mediaToken) { native.releaseMedia(fresh.mediaToken); store.updateSource(source.id, { mediaToken: null }); }
 
-    const recipe = by === 'ai' ? !!analysis.recipe : !!free.recipe;
+    const recipe = !!analysis.recipe || !!free.recipe;
     // A single explicit address is useful even when the name reader found no
     // usable name. Do not turn recipes or unrelated text into restaurant pins.
     const addresses = [...new Set((free.addresses || []).map(a => a.trim()).filter(Boolean))];
@@ -249,7 +259,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       }
     }
     const storedAnalysis = {
-      by, summary: analysis.summary || '', isFood: analysis.isFood, recipe, cuisine: analysis.cuisine, dishes: analysis.dishes || [],
+      by, summary: analysis.summary || '', isFood: analysis.isFood, recipe, engine:'2.0', signals:{caption:!!ctx.caption,screen:!!ctx.ocr,voiceover:!!ctx.transcript,locationTag:!!ctx.location}, cuisine: analysis.cuisine, dishes: analysis.dishes || [],
       city: analysis.city ? cityLabel(analysis.city) : '',
       places: analysis.places.map(stripRefs),
     };
@@ -257,7 +267,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
 
     if (!analysis.places.length) {
       // Only call it "not food" when we could actually read it. An unreadable post waits for help.
-      const hadText = !!((fresh.caption && !isWallText(fresh.caption)) || (fresh.pageText && !isWallText(fresh.pageText)) || ctx.ocr || fresh.location || fresh.hint);
+      const hadText = !!(ctx.transcript || (fresh.caption && !isWallText(fresh.caption)) || (fresh.pageText && !isWallText(fresh.pageText)) || ctx.ocr || fresh.location || fresh.hint);
       const status = hadText && analysis.isFood < 0.15 && !fresh.hint ? 'notfood' : 'review';
       const why = hadText ? 'No restaurant name found in the post' : 'Could not read this post. Attach a screenshot or video, read it from the post, or type the name';
       store.updateSource(source.id, { status, step: '', notes, review: status === 'review' ? [{ want: { name: '', city: storedAnalysis.city, dishes: storedAnalysis.dishes }, options: [], why }] : [] });
@@ -274,7 +284,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       want.dishes = want.dishes && want.dishes.length ? want.dishes : (wants.length === 1 ? analysis.dishes || [] : []);
       want.cuisine = want.cuisine || analysis.cuisine;
       try {
-        const text = [fresh.location, fresh.caption, fresh.pageText, fresh.sharedText, fresh.hint, ctx.ocr].filter(Boolean).join('\n');
+        const text = [fresh.location, fresh.caption, fresh.pageText, fresh.sharedText, fresh.hint, ctx.ocr, ctx.transcript].filter(Boolean).join('\n');
         const res = await locate(want, { cityRef: want.cityRef || analysis.city || null, userLoc: loc, recipe, text }, fresh);
         if (res.placeId) pinned.push(res.placeId); else reviews.push(res.review);
       } catch (e) {
@@ -338,6 +348,18 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const auto = mode !== 'verify' && !ctx.recipe;
     const loose = mode === 'best';
     const near = ctx.cityRef || ctx.userLoc || null;
+    // A confirmed local address is a fast path; no network or current-position guess.
+    let local = [];
+    if (!ctx.recipe && want.name && store.settings.placeSearch!=='off') {
+      local = localMatches(want,ctx,store);
+      if(!local.some(c=>c.exactAddress&&c.place.provider==='your confirmed restaurants'&&c.place.lat!=null)) {
+        try {local=localMatches(want,ctx,store,await catalog());}catch{/* local data optional */}
+      }
+    }
+    const exactLocal = mappedLocal(local).filter(c=>c.exactAddress&&hasFullAddress(want.address));
+    if(auto&&exactLocal.length&&exactLocal.every(c=>haversine(c.place,exactLocal[0].place)<80)){
+      const p=pin(exactLocal[0].place,want,source.id,{by:'address',why:exactLocal[0].place.provider+'; explicit address matches',sourceAddress:want.address});return {placeId:p.id};
+    }
     // Address is stronger evidence than the spelling of a restaurant name.
     // Retain the post address even if a map provider cannot locate it today.
     if (!ctx.recipe && want.address && /^\s*\d{1,6}\s+\S/.test(want.address)) {
@@ -358,6 +380,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       // unique same-street result (small adjacent number differences only).
       let scored = [];
       if (want.name) try { scored = await geo.findRestaurant(want, ctx); } catch { /* save anyway */ }
+      scored=mergeCandidates(scored,mappedLocal(local));
       scored=scored.filter(o=>!geographicConflict(want,o.place,{cityRef:addressRegion(want.address)?null:ctx.cityRef}));
       const near = scored.filter(o => o.place.isFood && o.sim >= 0.68 && addressMatches(want.address, o.place, 2));
       if (auto && near.length && near.every(o => haversine(near[0].place, o.place) < 120) && (loose || near.every(o => addressMatches(want.address,o.place)))) {
@@ -387,8 +410,17 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
       return { placeId: p.id };
     }
 
-    const scored = (await geo.findRestaurant(want, ctx)).filter(o=>!geographicConflict(want,o.place,ctx));
+    let remote=[];
+    try {remote=await geo.findRestaurant(want,ctx);}catch(e){if(!local.length)throw e;}
+    let scored=mergeCandidates(remote,mappedLocal(local)).filter(o=>!geographicConflict(want,o.place,ctx));
+    if(!scored.length && local.length && !ctx.recipe){
+      const hint=uniqueAddressHint(local);
+      let verified=null;if(hint)try{verified=await geo.findAddress(hint,ctx,{loose:false});}catch{}
+      if(verified&&loose&&auto&&!geographicConflict(want,verified,ctx)){const p=pin({...verified,name:want.name,address:hint},want,source.id,{by:'catalog',why:'catalog name and city; matched street address',guess:true});return {placeId:p.id};}
+      return {review:{want:stripRefs(want),options:local.slice(0,6).map(slimOption),why:'Local catalog matches; confirm the branch'}};
+    }
     const d = loose ? decideRelaxed(scored, near) : decide(scored);
+    if(d.auto&&d.best?.place.provider&&!d.best.exactAddress&&!remote.some(c=>haversine(c.place,d.best.place)<80)){d.guess=true;d.why+='; local-only branch candidate';}
     if (ctx.recipe) d.why = 'This looks like a home recipe, not a visit. Pin it anyway?';
     if (auto && allowAutomatic(mode,d)) {
       if (d.branchGuess && !d.guess) {
@@ -396,7 +428,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
         const known = found.find((x) => !(x.match && x.match.branchGuess)) || found[0];
         if (known) { const p = pin(known, want, source.id, {}); return { placeId: p.id }; }
       }
-      const p = pin(d.best.place, want, source.id, { by: 'osm', score: Math.round(d.best.score * 100) / 100, why: d.why, branchGuess: !!d.branchGuess, ...(d.guess ? { guess: true } : {}) });
+      const p = pin(d.best.place, want, source.id, { by: d.best.place.provider?'catalog':'osm', score: Math.round(d.best.score * 100) / 100, why: d.why, branchGuess: !!d.branchGuess, ...(d.guess ? { guess: true } : {}) });
       if (d.branchGuess && !p.branches) store.updatePlace(p.id, { branches: d.branches.map((b) => slimBranch(b.place)) });
       return { placeId: p.id };
     }
@@ -444,6 +476,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const want = { ...(r ? r.want : {}), name: option.name || r?.want?.name };
     const p = pin(option, want, sourceId, { by: option.lat == null && option.address ? 'address-pending' : option.by || 'picked', why: 'you picked it', ...(option.address ? {sourceAddress:option.address}: {}) });
     const review = s.review.filter((_, i) => i !== reviewIndex);
+    rememberCorrection(store,p,[r?.want?.name]);
     store.updateSource(sourceId, { review, status: review.length ? 'review' : 'pinned' });
     native.haptic('success');
     return p;
@@ -460,7 +493,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, log = 
     const s = store.source(sourceId);
     if (!s) return;
     store.updateSource(sourceId, {
-      ...(media?.token ? {mediaToken:media.token,mediaMime:media.mime,ocr:''} : {}),
+      ...(media?.token ? {mediaToken:media.token,mediaMime:media.mime,ocr:'',transcript:''} : {}),
       hint: hint != null ? hint : s.hint,
       pageText: pageText != null ? String(pageText).slice(0, 3000) : s.pageText,
       location: location != null ? location : s.location,

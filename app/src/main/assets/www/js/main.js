@@ -6,6 +6,7 @@ import { createStore } from './store.js';
 import { createGeo } from './engine/geo.js';
 import { createAi } from './engine/ai.js';
 import { createIngest } from './engine/ingest.js';
+import { createTourRecognitionCatalog } from './engine/recognition.js';
 import { PLATFORMS } from './engine/links.js';
 import { normName } from './engine/match.js';
 import { cuisineById } from './data/food.js';
@@ -38,7 +39,7 @@ const state = {
 
 const geo = createGeo({ http: native.http, settings: () => store.settings, readCache: () => store.settings.placeSearchCache || {}, writeCache: v => store.setSetting('placeSearchCache',v) });
 const ai = createAi({ http: native.http, native, settings: () => store.settings, getKey: () => native.getSecret('gemini') });
-const ingest = createIngest({ store, geo, ai, native, userLoc: () => state.loc, hasAiKey: () => !!native.getSecret('gemini') });
+const ingest = createIngest({ store, geo, ai, native, userLoc: () => state.loc, hasAiKey: () => !!native.getSecret('gemini'), catalog:createTourRecognitionCatalog() });
 
 const ctx = {
   store, geo, ai, ingest, native, state, mapView: null,
