@@ -10,7 +10,7 @@ android {
         targetSdk 36
         // Use a monotonically increasing CI run number for every distributed build.
         versionCode (1000 + (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger())
-        versionName '1.9.5'
+        versionName '1.9.6'
     }
 
     // Release builds are signed only with your private key, which CI decodes from
@@ -49,6 +49,7 @@ android {
 }
 
 dependencies {
+    implementation 'androidx.car.app:app-projected:1.7.0'
     // On-device text recognition for screenshots and video frames (no account or key).
     // Play-services variant: the model is installed by Google Play, keeping the APK small.
     implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'
