@@ -9,7 +9,7 @@ import { CITIES, cityLabel } from '../data/cities.js';
 import { emojiFor } from '../data/food.js';
 import { matchMode, hasFullAddress, allowAutomatic } from './policy.js';
 import { geographicConflict, addressRegion, repairPatch } from './geography.js';
-import { readEvidence, combineAiEvidence, localMatches, mappedLocal, mergeCandidates, uniqueAddressHint, rememberCorrection } from './recognition.js';
+import { readEvidence, combineAiEvidence, localMatches, mappedLocal, mergeCandidates, uniqueAddressHint, rememberCorrection, wordmarkEvidence } from './recognition.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -258,6 +258,9 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, catalo
     if (fresh.mediaToken) { native.releaseMedia(fresh.mediaToken); store.updateSource(source.id, { mediaToken: null }); }
 
     const recipe = !!analysis.recipe || !!free.recipe;
+    if (!recipe && !analysis.places.length && ctx.ocr && store.settings.placeSearch!=='off') {
+      try { analysis=wordmarkEvidence(ctx,analysis,store,await catalog()); } catch (_) { /* offline catalog optional */ }
+    }
     // A single explicit address is useful even when the name reader found no
     // usable name. Do not turn recipes or unrelated text into restaurant pins.
     const addresses = [...new Set((free.addresses || []).map(a => a.trim()).filter(Boolean))];
@@ -269,7 +272,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, catalo
       }
     }
     const storedAnalysis = {
-      by, summary: analysis.summary || '', isFood: analysis.isFood, recipe, engine:'2.0', signals:{caption:!!ctx.caption,screen:!!ctx.ocr,voiceover:!!ctx.transcript,locationTag:!!ctx.location}, cuisine: analysis.cuisine, dishes: analysis.dishes || [],
+      by, summary: analysis.summary || '', isFood: analysis.isFood, recipe, engine:'2.1', signals:{caption:!!ctx.caption,screen:!!ctx.ocr,voiceover:!!ctx.transcript,locationTag:!!ctx.location}, cuisine: analysis.cuisine, dishes: analysis.dishes || [],
       city: analysis.city ? cityLabel(analysis.city) : '',
       places: analysis.places.map(stripRefs),
     };

@@ -57,6 +57,16 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Android Auto POI app. Only opted-in, saved restaurant alerts. -->
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1" />
+        <service android:name=".CraveCarAppService" android:exported="true" android:label="Crave Radar">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.POI" />
+            </intent-filter>
+        </service>
+
         <service android:name=".DriveRadarService" android:exported="false" android:foregroundServiceType="location" />
         <receiver android:name=".AlertReceiver" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="true">

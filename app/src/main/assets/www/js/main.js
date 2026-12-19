@@ -6,7 +6,7 @@ import { createStore } from './store.js';
 import { createGeo } from './engine/geo.js';
 import { createAi } from './engine/ai.js';
 import { createIngest } from './engine/ingest.js';
-import { createTourRecognitionCatalog } from './engine/recognition.js';
+import { createTourRecognitionCatalog, readEvidence } from './engine/recognition.js';
 import { PLATFORMS } from './engine/links.js';
 import { normName } from './engine/match.js';
 import { cuisineById } from './data/food.js';
@@ -397,6 +397,7 @@ window.SnowApp = {
   onPause() { store.flush(); },
   // Used by automated device tests (debug builds only) to move around the app.
   debug: {
+    async readOcrImage(b64) { const o = await native.ocrImage(b64); return {ocr:o,analysis:readEvidence({ocr:o.text||""})}; },
     go: (tab) => go(tab),
     openFirstPlace: () => { const p = store.db.places[0]; if (p) ctx.openPlace(p.id); },
     openFirstReview: () => { const s = store.db.sources.find((x) => x.status === 'review'); if (s) ctx.openReview(s.id, 0); },
