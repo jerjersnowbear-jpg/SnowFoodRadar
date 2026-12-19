@@ -2,7 +2,7 @@ name: Build SnowFood Radar APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/recognition-engine-2]
   workflow_dispatch:
 
 concurrency:
@@ -135,7 +135,7 @@ jobs:
           path: device-results/
 
       - name: Keep the latest results on the device-results branch
-        if: always()
+        if: always() && github.ref == 'refs/heads/main'
         run: |
           [ -d device-results ] || exit 0
           cd device-results
