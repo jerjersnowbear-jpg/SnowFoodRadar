@@ -200,7 +200,7 @@ export function decide(scored) {
   const best = list[0];
   if (!best) return { auto: false, best: null, list, why: 'no map results' };
   const sameName = list.filter((s) => s.sim >= 0.85 && s.place.isFood);
-  const second = list.find((s) => s !== best && s.place.osm !== best.place.osm);
+  const second = list.find((s) => s !== best && ((!s.place.osm || !best.place.osm) ? haversine(s.place,best.place)>80 : s.place.osm !== best.place.osm));
   if (!best.place.isFood) return { auto: false, best, list, why: 'top result is not a food place' };
   // The post names this branch's street and no other branch: that settles a chain.
   const streetHit = (x) => (x.reasons || []).some((r) => r === 'street named in the post' || r === 'address matches');
@@ -240,7 +240,7 @@ export function decideRelaxed(scored, near = null) {
   const best = near && near.lat != null
     ? ties.slice().sort((a, b) => haversine(near, a.place) - haversine(near, b.place))[0]
     : plausible[0];
-  const branches = plausible.filter((s) => s !== best && s.place.osm !== best.place.osm).slice(0, RELAXED.maxAlternates);
+  const branches = plausible.filter((s) => s !== best && ((!s.place.osm || !best.place.osm) ? haversine(s.place,best.place)>80 : s.place.osm !== best.place.osm)).slice(0, RELAXED.maxAlternates);
   return { auto: true, guess: true, best, list: strict.list, branchGuess: branches.length > 0, branches, why: `best guess (${strict.why})` };
 }
 

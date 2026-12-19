@@ -26,6 +26,7 @@ function item(ctx, s) {
       <div class="row wrap" style="gap:6px"><span class="plat"><i style="background:${pl.color}"></i>${esc(pl.label)}</span><span class="small muted ell" style="max-width:45%">${esc(s.author || '')}</span><span class="tiny dim">${timeAgo(s.createdAt)}</span></div>
       <div class="small clamp2" style="margin-top:5px">${esc(text)}</div>
       <div class="status ${status[0]}" style="margin-top:6px">${esc(status[1])}</div>
+      ${s.analysis?.signals?.voiceover?'<div class="tiny muted">Voiceover read on device</div>':''}
       ${places.length ? `<div class="placechips">${places.map((p) => `<button data-act="open-place" data-id="${esc(p.id)}">${esc(p.emoji)} ${esc(p.name)}</button>`).join('')}</div>` : ''}
       ${s.status === 'failed' && s.error ? `<div class="why" style="margin-top:6px">${esc(s.error)}</div>` : ''}
       ${s.notes && s.notes.length && s.status !== 'pinned' ? `<div class="why" style="margin-top:6px">${esc(s.notes.slice(0, 2).join(' · '))}</div>` : ''}
@@ -64,7 +65,7 @@ export function renderInbox(ctx) {
       <button class="btn" data-act="add-media">${icon('photo')} Screenshot / video</button>
       <button class="btn" data-act="bulk">${icon('stack')} Add old saves</button>
     </div>
-    <div class="tiny dim" style="margin-top:8px">${ai ? '✨ AI reading is on (Gemini): it also listens to the video.' : 'Free: it reads the caption and any words shown in the video. Optional: add a free Gemini key in You, Settings, so it can also listen to the video.'}</div>
+    <div class="tiny dim" style="margin-top:8px">${ai ? '✨ AI reading is on (Gemini): it also listens to the video.' : 'Free: it reads the caption and any words shown in the video. Optional: download the offline English speech model in You, Settings to listen to attached videos.'}</div>
     ${groups.review.length ? `<div class="section"><div class="section-h"><h2>Needs your eyes</h2><span class="muted small">${groups.review.length}</span></div>${groups.review.map((s) => item(ctx, s)).join('')}</div>` : ''}
     ${groups.working.length ? `<div class="section"><div class="section-h"><h2>On the radar</h2><span class="muted small">${groups.working.length}</span></div>${groups.working.map((s) => item(ctx, s)).join('')}</div>` : ''}
     <div class="section"><div class="section-h"><h2>Added</h2><span class="muted small">${groups.pinned.length}</span></div>

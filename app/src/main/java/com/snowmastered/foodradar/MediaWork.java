@@ -205,7 +205,7 @@ final class MediaWork {
         try { return ocrBitmap(b); } finally { b.recycle(); }
     }
 
-    /** Read on-screen text from an image or from up to 8 frames spread across a video. */
+    /** Read on-screen text from an image or from up to 20 adaptively spaced frames across a video. */
     static String ocrMedia(Context c, String token) throws Exception {
         File f = file(c, token);
         if (f == null) throw new IllegalArgumentException("Shared file is gone; share it again");
@@ -223,19 +223,28 @@ final class MediaWork {
             r.setDataSource(f.getAbsolutePath());
             String d = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
             long durMs = d == null ? 0 : Long.parseLong(d);
-            int samples = durMs <= 0 ? 1 : 8;
+            int samples = durMs <= 0 ? 1 : 20;
+            // First eight cover the whole clip, then sample gaps rather than making
+            // another expensive pass over the same keyframes.
+            double[] anchors={.02,.16,.30,.44,.58,.72,.86,.98,.09,.23,.37,.51,.65,.79,.92,.05,.12,.35,.63,.95};
+            int stale=0;
             for (int i = 0; i < samples && System.currentTimeMillis() < deadline; i++) {
-                long atUs = durMs <= 0 ? 0 : (long) ((durMs * 1000L) * (0.04 + 0.92 * i / Math.max(1, samples - 1)));
+                long atUs = durMs <= 0 ? 0 : (long) ((durMs * 1000L) * anchors[i]);
                 Bitmap frame = Build.VERSION.SDK_INT >= 27
-                        ? r.getScaledFrameAtTime(atUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 1280, 1280)
-                        : r.getFrameAtTime(atUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                        ? r.getScaledFrameAtTime(atUs, MediaMetadataRetriever.OPTION_CLOSEST, 1280, 1280)
+                        : r.getFrameAtTime(atUs, MediaMetadataRetriever.OPTION_CLOSEST);
                 if (frame == null) continue;
+                int previous=lines.size();
                 try {
                     for (String line : ocrBitmap(frame).split("\n")) {
                         String l = line.trim();
                         if (l.length() >= 2) lines.add(l);
                     }
                 } finally { frame.recycle(); }
+                stale=lines.size()==previous?stale+1:0;
+                // Keep looking when text is missing. Stop only after an explicit
+                // street-like clue and four frames with no new text.
+                if(i>=11 && stale>=4 && lines.stream().anyMatch(l->l.matches("(?i).*\\b\\d{1,6}\\s+.*\\b(street|st|road|rd|avenue|ave|drive|dr)\\b.*")))break;
             }
         } finally {
             try { r.release(); } catch (Exception ignored) { }

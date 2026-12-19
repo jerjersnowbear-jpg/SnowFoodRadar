@@ -243,6 +243,21 @@ public class Bridge {
     }
 
     @JavascriptInterface
+    public boolean speechReady() { return SpeechWork.ready(act); }
+    @JavascriptInterface
+    public void prepareSpeech(int cb) {
+        IO.execute(() -> {try{SpeechWork.prepare(act);resolve(cb,ok());}catch(Throwable e){resolve(cb,err("Offline speech model: "+e.getMessage()));}});
+    }
+    @JavascriptInterface
+    public void removeSpeech(int cb) {
+        HEAVY.execute(() -> {try{SpeechWork.remove(act);resolve(cb,ok());}catch(Throwable e){resolve(cb,err(e.getMessage()));}});
+    }
+    @JavascriptInterface
+    public void transcribeMedia(String token,int cb) {
+        HEAVY.execute(() -> {try{resolve(cb,ok().put("text",SpeechWork.transcribe(act,token)));}catch(Throwable e){resolve(cb,err("Offline voice reading failed: "+e.getMessage()));}});
+    }
+
+    @JavascriptInterface
     public void saveThumb(String id, String b64, int cb) {
         IO.execute(() -> {
             try { resolve(cb, ok().put("url", MediaWork.saveThumbBytes(act, id, Base64.decode(b64, Base64.DEFAULT)))); }

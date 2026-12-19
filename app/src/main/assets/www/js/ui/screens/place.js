@@ -1,3 +1,4 @@
+import { rememberCorrection } from '../../engine/recognition.js';
 // The restaurant sheet: what to order, which videos it came from, been/want, notes, lists.
 
 import { $, esc, icon, openSheet, updateSheet, closeSheet, sheetOpen, toast, dialog, confirmDialog, promptDialog, timeAgo, safeImg } from '../dom.js';
@@ -164,7 +165,9 @@ export const placeActions = {
     if (!v) return;
     const names = v.dishes.split(',').map((x) => x.trim()).filter(Boolean);
     const dishes = names.map((n) => p.dishes.find((d) => d.name.toLowerCase() === n.toLowerCase()) || { name: n, tried: false, sourceIds: [] });
-    ctx.store.updatePlace(p.id, { name: v.name || p.name, cuisine: v.cuisine, emoji: emojiFor(v.cuisine), price: v.price, address: v.address, dishes });
+    const former=p.name,addressChanged=v.address!==String(p.address||'');
+    const updated=ctx.store.updatePlace(p.id, { name: v.name || p.name, cuisine: v.cuisine, emoji: emojiFor(v.cuisine), price: v.price, address: v.address, dishes, ...(addressChanged?{lat:null,lng:null,osm:'',branches:[],recognitionConfirmedAt:0,match:{by:'address-pending',why:'address corrected by you',sourceAddress:v.address}}:{}) });
+    if(former!==updated.name || addressChanged)rememberCorrection(ctx.store, updated,[former]);
   },
   async 'add-dish'(ctx) {
     const p = cur(ctx); if (!p) return;
@@ -200,11 +203,13 @@ export const placeActions = {
       ${[here, ...p.branches].map((b, i) => `<button class="option" style="margin-top:8px" data-pick="${i}"><span style="font-size:20px">${i === 0 ? '✅' : '📍'}</span><div class="grow"><b class="ell" style="display:block">${esc(b.address || b.name)}</b><div class="small muted ell">${i === 0 ? 'On your map now' : 'Move the pin here'}</div></div></button>`).join('')}`,
     { actions: [{ label: 'Cancel', value: null, kind: 'ghost' }] });
     if (pick == null || +pick === 0) return;
+    const before=p.name;
     const b = p.branches[+pick - 1];
     if (!b) return;
     // A same-name chain keeps its other branches; a best guess is settled once you pick.
     const branches = guess ? [] : [here, ...p.branches.filter((_, i) => i !== +pick - 1)];
     ctx.store.updatePlace(p.id, { lat: b.lat, lng: b.lng, address: b.address, osm: b.osm, city: b.city || p.city, region: b.region || p.region, branches, ...(guess && b.name ? { name: b.name } : {}), match: { by: 'picked', why: guess ? 'you picked the right place' : 'you picked the branch' } });
+    rememberCorrection(ctx.store,ctx.store.place(p.id),[before]);
     ctx.native.haptic('success');
     toast('Moved to ' + (b.address || b.name));
     ctx.openPlace(p.id, { fly: true });
@@ -217,6 +222,7 @@ export const placeActions = {
     let address = p.address;
     try { const r = await ctx.geo.reverse(at.lat, at.lng); if (r && r.address) address = r.address; } catch { /* keep old address */ }
     ctx.store.updatePlace(id, { lat: at.lat, lng: at.lng, address, match: { by: 'dropped', why: 'you moved the pin' } });
+    rememberCorrection(ctx.store,ctx.store.place(id));
     ctx.openPlace(id, { fly: false });
   },
   async 'delete-place'(ctx) {

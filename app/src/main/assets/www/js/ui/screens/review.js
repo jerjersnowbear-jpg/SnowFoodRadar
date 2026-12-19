@@ -48,7 +48,7 @@ function optionHtml(ctx, o, i, ref, origin) {
   const d = ref && o.lat != null ? haversine(ref, o) : null;
   const kind = o.isFood ? '' : ' · not tagged as food';
   return `<button class="option ${o.isFood ? 'food' : ''}" data-act="choose-option" data-src="${origin}" data-i="${i}">
-    <div class="score" style="--p:${pct}"><span>${pct}</span></div>
+    <div class="score" title="Ranking score, not a measured probability" style="--p:${pct}"><span>${pct}</span></div>
     <div class="grow">
       <b class="ell" style="display:block">${esc(o.name || 'Unnamed place')}</b>
       <div class="small muted ell">${esc(o.address || [o.city, o.region].filter(Boolean).join(', '))}</div>
@@ -63,7 +63,7 @@ function html(ctx, s, idx, extra) {
   const ref = refPoint(ctx, want);
   const pl = PLATFORMS[s.platform] || PLATFORMS.web;
   const thumb = safeImg(s.thumb);
-  const evidence = want.evidence || s.caption || s.hint || s.ocr || '';
+  const evidence = want.evidence || s.caption || s.hint || s.ocr || s.transcript || '';
   const opts = r.options || [];
   return `
   <div class="kicker">${s.review.length > 1 ? `Check ${idx + 1} of ${s.review.length}` : 'Quick check'}</div>
@@ -72,13 +72,14 @@ function html(ctx, s, idx, extra) {
     <div class="src" style="padding:0;border:0"><div class="thumb">${thumb ? `<img src="${esc(thumb)}" alt="">` : '🎬'}</div></div>
     <div class="grow">
       <span class="plat"><i style="background:${pl.color}"></i>${esc(pl.label)}</span> <span class="small muted">${esc(s.author || '')}</span>
+      ${(want.evidenceSources||[]).length ? `<div class="tiny muted">Clues: ${esc(want.evidenceSources.join(', '))}</div>` : ''}
       ${evidence ? `<div class="evidence selectable">${esc(evidence.slice(0, 600))}</div>` : '<div class="small muted" style="margin-top:6px">The post didn\'t share any text.</div>'}
       ${s.url ? `<button class="btn small" data-act="open-url" data-url="${esc(s.url)}">${icon('play')} Watch it again</button>` : ''}
     </div>
   </div>
   <div class="small muted" style="margin:12px 0">${esc(r.why ? 'Why I asked: ' + r.why + '.' : '')} ${want.city ? `Looking around <b>${esc([want.city, want.region].filter(Boolean).join(', '))}</b>.` : ''} ${s.analysis?.by === 'ai' ? 'Read by AI.' : ''}</div>
 
-  ${opts.length || extra.length ? `<div class="section-h"><h3>Tap the right one</h3></div>` : `<div class="card small muted">No match in OpenStreetMap yet. Search a different spelling, use Google Maps, or drop the pin yourself.</div>`}
+  ${opts.length || extra.length ? `<div class="section-h"><h3>Tap the right one</h3></div>` : `<div class="card small muted">No matching restaurant was found in the available sources. Search a different spelling, use Google Maps, or drop the pin yourself.</div>`}
   ${opts.map((o, i) => optionHtml(ctx, o, i, ref, 'opt')).join('')}
   ${extra.map((o, i) => optionHtml(ctx, o, i, ref, 'extra')).join('')}
 

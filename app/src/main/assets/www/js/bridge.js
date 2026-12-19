@@ -79,6 +79,10 @@ export const native = {
         { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
     });
   },
+  speechReady: () => {try{return !!N&&!!N.speechReady();}catch{return false;}},
+  prepareSpeech: () => N ? callWithin(300000,'Model download took too long','prepareSpeech') : Promise.resolve({ok:false,error:'Android required'}),
+  removeSpeech: () => N ? callWithin(120000,'Model removal took too long','removeSpeech') : Promise.resolve({ok:false,error:'Android required'}),
+  transcribeMedia: token => N ? callWithin(130000,'Offline audio reading took too long','transcribeMedia',token) : Promise.resolve({ok:false,error:'Android required'}),
   ocrMedia: (token) => (N ? callWithin(LIMITS.ocrMedia, 'Reading the video took too long; skipped it', 'ocrMedia', token) : Promise.resolve({ ok: false, error: 'OCR needs the Android app' })),
   ocrImage: (b64) => (N ? callWithin(LIMITS.ocrImage, 'Reading text on the cover took too long; skipped it', 'ocrImage', b64) : Promise.resolve({ ok: false, error: 'OCR needs the Android app' })),
   saveThumb: (id, b64) => (N ? callWithin(LIMITS.thumb, '', 'saveThumb', id, b64) : Promise.resolve({ ok: false })),
