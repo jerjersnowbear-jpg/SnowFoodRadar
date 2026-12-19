@@ -85,7 +85,7 @@ public class AlertReceiver extends BroadcastReceiver {
                 String detail = distance >= 0
                         ? String.format(java.util.Locale.US, "%.1f mi away (straight line)", distance / 1609.344)
                         : "On your saved food map";
-                Notification car = new NotificationCompat.Builder(c, CHANNEL)
+                NotificationCompat.Builder car = new NotificationCompat.Builder(c, CHANNEL)
                         .setSmallIcon(R.drawable.ic_stat_radar)
                         .setContentTitle(title)
                         .setContentText(body)
@@ -100,8 +100,7 @@ public class AlertReceiver extends BroadcastReceiver {
                                 .setContentIntent(carTap)
                                 .setImportance(carPopup ? NotificationManager.IMPORTANCE_HIGH
                                         : NotificationManager.IMPORTANCE_DEFAULT)
-                                .build())
-                        .build();
+                                .build());
                 CarNotificationManager.from(c).notify(id.hashCode(), car);
                 extended = true;
             } catch (RuntimeException carUnavailable) {
