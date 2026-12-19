@@ -1,0 +1,196 @@
+12-19 13:28:48.612   501   526 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.android.chrome/org.chromium.chrome.browser.quickactionsearchwidget.QuickActionSearchWidgetProvider$QuickActionSearchWidgetProviderSearch} won't be persisted.
+12-19 13:28:48.612   501   526 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.android.chrome/org.chromium.chrome.browser.quickactionsearchwidget.QuickActionSearchWidgetProvider$QuickActionSearchWidgetProviderDino} won't be persisted.
+12-19 13:28:48.612   501   526 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.android.chrome/org.chromium.chrome.browser.searchwidget.SearchWidgetProvider} won't be persisted.
+12-19 13:28:50.675  3200  3291 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.snowmastered.foodradar/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-19 13:28:50.675  3200  3291 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-19 13:28:50.675  3200  3290 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.snowmastered.foodradar/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-19 13:28:50.675  3200  3290 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-19 13:28:50.774   501  1798 I ActivityManager: Start proc 3316:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {com.snowmastered.foodradar/org.chromium.content.app.SandboxedProcessService0:0}
+12-19 13:28:51.057  3316  3316 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-19 13:28:51.299   501   528 I ActivityManager: Start proc 3401:com.google.android.webview:webview_apk/u0a133 for service {com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+12-19 13:28:53.966  3401  3662 W cr_AWNetworkFetcherTask: 	at org.chromium.android_webview.nonembedded.NetworkFetcherTask.download(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:48)
+12-19 13:29:01.737  2997  3188 W earchbox:search: Verification of void org.chromium.net.impl.CronetUrlRequestContext.<init>(hr) took 665.332ms (1518.04 bytecodes/s) (27720B approximate peak alloc)
+12-19 13:29:02.894  3316  3365 E chromium: [ERROR:font_unique_name_lookup_android.cc(219)] Received platform font handle invalid, fd: -1
+12-19 13:29:31.309  4518  5160 I cr_CronetUrlRequestContext: destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@6e2336
+12-19 13:30:18.510  3200  3200 D SnowFoodRadar: Expected value to be of type number, but found null instead. (blob:https://appassets.androidplatform.net/3f6a896c-d214-4996-af0e-372600517bf0:1)
+12-19 13:30:18.510  3200  3200 D SnowFoodRadar: Expected value to be of type number, but found null instead. (blob:https://appassets.androidplatform.net/3f6a896c-d214-4996-af0e-372600517bf0:1)
+12-19 13:30:18.510  3200  3200 D SnowFoodRadar: Expected value to be of type number, but found null instead. (blob:https://appassets.androidplatform.net/3f6a896c-d214-4996-af0e-372600517bf0:1)
+12-19 13:30:18.528  3200  3200 D SnowFoodRadar: Image "us-interstate_5" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. (https://appassets.androidplatform.net/www/vendor/maplibre-gl.js:42)
+12-19 13:30:34.090  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Feature xr-spatial-tracking's parameters are ignored.", source:  (0)
+12-19 13:30:34.090  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'attribution-reporting'.", source:  (0)
+12-19 13:30:34.090  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'bluetooth'.", source:  (0)
+12-19 13:30:34.090  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'compute-pressure'.", source:  (0)
+12-19 13:30:34.090  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'hid'.", source:  (0)
+12-19 13:30:34.090  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'interest-cohort'.", source:  (0)
+12-19 13:30:34.090  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'local-fonts'.", source:  (0)
+12-19 13:30:34.090  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'otp-credentials'.", source:  (0)
+12-19 13:30:34.090  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'payment'.", source:  (0)
+12-19 13:30:34.091  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'private-state-token-issuance'.", source:  (0)
+12-19 13:30:34.091  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'serial'.", source:  (0)
+12-19 13:30:34.091  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'shared-storage'.", source:  (0)
+12-19 13:30:34.091  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'shared-storage-select-url'.", source:  (0)
+12-19 13:30:34.091  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'private-state-token-redemption'.", source:  (0)
+12-19 13:30:34.091  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'usb'.", source:  (0)
+12-19 13:30:34.091  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'unload'.", source:  (0)
+12-19 13:30:34.091  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'xr-spatial-tracking'.", source:  (0)
+12-19 13:30:34.093  3200  3200 I chromium: [INFO:CONSOLE(0)] "Document-Policy HTTP header: Unrecognized document policy feature name include-js-call-stacks-in-crash-reports.", source: https://www.instagram.com/p/BbuvUAFF4b5/embed/captioned/ (0)
+12-19 13:30:35.156  3200  3200 I chromium: [INFO:CONSOLE(0)] "
+12-19 13:30:35.156  3200  3200 I chromium: %cStop! font-family:helvetica; font-size:20px; font-size:50px; font-weight:bold; color:red; -webkit-text-stroke:1px black;", source:  (0)
+12-19 13:30:35.156  3200  3200 I chromium: [INFO:CONSOLE(0)] "
+12-19 13:30:35.156  3200  3200 I chromium: %cThis is a browser feature intended for developers. If someone told you to copy-paste something here to enable an Instagram feature or "hack" someone's account, it is a scam and will give them access to your Instagram account. font-family:helvetica; font-size:20px; ", source:  (0)
+12-19 13:30:35.156  3200  3200 I chromium: [INFO:CONSOLE(0)] "
+12-19 13:30:35.156  3200  3200 I chromium: %cSee https://www.facebook.com/selfxss for more information. font-family:helvetica; font-size:20px; ", source:  (0)
+12-19 13:30:35.156  3200  3200 I chromium: [INFO:CONSOLE(0)] "
+12-19 13:30:35.156  3200  3200 I chromium: %c ", source:  (0)
+12-19 13:30:35.279  3200  3200 I chromium: [INFO:CONSOLE(84)] "ErrorUtils caught an error:
+12-19 13:30:35.279  3200  3200 I chromium: 
+12-19 13:30:35.279  3200  3200 I chromium: Got unexpected null or undefined
+12-19 13:30:35.279  3200  3200 I chromium: 
+12-19 13:30:35.279  3200  3200 I chromium: Subsequent non-fatal errors won't be logged; see https://fburl.com/debugjs. [object Object]", source: https://static.cdninstagram.com/rsrc.php/v4/yC/r/EcuOphTGFJ4.js (84)
+12-19 13:30:38.222  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Feature xr-spatial-tracking's parameters are ignored.", source:  (0)
+12-19 13:30:38.222  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'attribution-reporting'.", source:  (0)
+12-19 13:30:38.222  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'bluetooth'.", source:  (0)
+12-19 13:30:38.222  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'compute-pressure'.", source:  (0)
+12-19 13:30:38.223  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'hid'.", source:  (0)
+12-19 13:30:38.223  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'interest-cohort'.", source:  (0)
+12-19 13:30:38.223  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'local-fonts'.", source:  (0)
+12-19 13:30:38.223  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'otp-credentials'.", source:  (0)
+12-19 13:30:38.223  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'payment'.", source:  (0)
+12-19 13:30:38.223  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'private-state-token-issuance'.", source:  (0)
+12-19 13:30:38.223  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'serial'.", source:  (0)
+12-19 13:30:38.223  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'shared-storage'.", source:  (0)
+12-19 13:30:38.223  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'shared-storage-select-url'.", source:  (0)
+12-19 13:30:38.223  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'private-state-token-redemption'.", source:  (0)
+12-19 13:30:38.223  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'usb'.", source:  (0)
+12-19 13:30:38.223  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'unload'.", source:  (0)
+12-19 13:30:38.223  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'xr-spatial-tracking'.", source:  (0)
+12-19 13:30:38.223  3200  3200 I chromium: [INFO:CONSOLE(0)] "Document-Policy HTTP header: Unrecognized document policy feature name include-js-call-stacks-in-crash-reports.", source: https://www.instagram.com/p/BbuvUAFF4b5/ (0)
+12-19 13:30:40.932  3200  3200 I chromium: [INFO:CONSOLE(255)] "
+12-19 13:30:40.932  3200  3200 I chromium: %cStop! font-family:helvetica; font-size:20px; font-size:50px; font-weight:bold; color:red; -webkit-text-stroke:1px black;", source: https://static.cdninstagram.com/rsrc.php/v4/y-/r/ZpF-zEJEJoA.js (255)
+12-19 13:30:40.932  3200  3200 I chromium: [INFO:CONSOLE(255)] "
+12-19 13:30:40.932  3200  3200 I chromium: %cThis is a browser feature intended for developers. If someone told you to copy-paste something here to enable an Instagram feature or "hack" someone's account, it is a scam and will give them access to your Instagram account. font-family:helvetica; font-size:20px; ", source: https://static.cdninstagram.com/rsrc.php/v4/y-/r/ZpF-zEJEJoA.js (255)
+12-19 13:30:40.932  3200  3200 I chromium: [INFO:CONSOLE(255)] "
+12-19 13:30:40.932  3200  3200 I chromium: %cSee https://www.facebook.com/selfxss for more information. font-family:helvetica; font-size:20px; ", source: https://static.cdninstagram.com/rsrc.php/v4/y-/r/ZpF-zEJEJoA.js (255)
+12-19 13:30:40.932  3200  3200 I chromium: [INFO:CONSOLE(255)] "
+12-19 13:30:40.932  3200  3200 I chromium: %c ", source: https://static.cdninstagram.com/rsrc.php/v4/y-/r/ZpF-zEJEJoA.js (255)
+12-19 13:30:40.965  3200  3200 I chromium: [INFO:CONSOLE(164)] "Failed to create WebGPU Context Provider", source: https://static.cdninstagram.com/rsrc.php/v4iWOY4/y9/l/en_US-j/CvvdgqP6JlV.js (164)
+12-19 13:30:45.159  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Feature xr-spatial-tracking's parameters are ignored.", source:  (0)
+12-19 13:30:45.160  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'attribution-reporting'.", source:  (0)
+12-19 13:30:45.160  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'bluetooth'.", source:  (0)
+12-19 13:30:45.160  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'compute-pressure'.", source:  (0)
+12-19 13:30:45.160  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'hid'.", source:  (0)
+12-19 13:30:45.160  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'interest-cohort'.", source:  (0)
+12-19 13:30:45.160  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'local-fonts'.", source:  (0)
+12-19 13:30:45.160  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'otp-credentials'.", source:  (0)
+12-19 13:30:45.160  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'payment'.", source:  (0)
+12-19 13:30:45.160  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'private-state-token-issuance'.", source:  (0)
+12-19 13:30:45.160  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'serial'.", source:  (0)
+12-19 13:30:45.161  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'shared-storage'.", source:  (0)
+12-19 13:30:45.161  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'shared-storage-select-url'.", source:  (0)
+12-19 13:30:45.161  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'private-state-token-redemption'.", source:  (0)
+12-19 13:30:45.161  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'usb'.", source:  (0)
+12-19 13:30:45.161  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'unload'.", source:  (0)
+12-19 13:30:45.161  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'xr-spatial-tracking'.", source:  (0)
+12-19 13:30:45.161  3200  3200 I chromium: [INFO:CONSOLE(0)] "Document-Policy HTTP header: Unrecognized document policy feature name include-js-call-stacks-in-crash-reports.", source: https://www.instagram.com/p/BcJMfH7BlFi/embed/captioned/ (0)
+12-19 13:30:46.096  3200  3200 I chromium: [INFO:CONSOLE(84)] "ErrorUtils caught an error:
+12-19 13:30:46.096  3200  3200 I chromium: 
+12-19 13:30:46.096  3200  3200 I chromium: Got unexpected null or undefined
+12-19 13:30:46.096  3200  3200 I chromium: 
+12-19 13:30:46.096  3200  3200 I chromium: Subsequent non-fatal errors won't be logged; see https://fburl.com/debugjs. [object Object]", source: https://static.cdninstagram.com/rsrc.php/v4/yC/r/EcuOphTGFJ4.js (84)
+12-19 13:30:46.104  3200  3200 I chromium: [INFO:CONSOLE(0)] "
+12-19 13:30:46.104  3200  3200 I chromium: %cStop! font-family:helvetica; font-size:20px; font-size:50px; font-weight:bold; color:red; -webkit-text-stroke:1px black;", source:  (0)
+12-19 13:30:46.104  3200  3200 I chromium: [INFO:CONSOLE(0)] "
+12-19 13:30:46.104  3200  3200 I chromium: %cThis is a browser feature intended for developers. If someone told you to copy-paste something here to enable an Instagram feature or "hack" someone's account, it is a scam and will give them access to your Instagram account. font-family:helvetica; font-size:20px; ", source:  (0)
+12-19 13:30:46.104  3200  3200 I chromium: [INFO:CONSOLE(0)] "
+12-19 13:30:46.104  3200  3200 I chromium: %cSee https://www.facebook.com/selfxss for more information. font-family:helvetica; font-size:20px; ", source:  (0)
+12-19 13:30:46.105  3200  3200 I chromium: [INFO:CONSOLE(0)] "
+12-19 13:30:46.105  3200  3200 I chromium: %c ", source:  (0)
+12-19 13:30:49.134  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Feature xr-spatial-tracking's parameters are ignored.", source:  (0)
+12-19 13:30:49.134  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'attribution-reporting'.", source:  (0)
+12-19 13:30:49.134  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'bluetooth'.", source:  (0)
+12-19 13:30:49.134  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'compute-pressure'.", source:  (0)
+12-19 13:30:49.135  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'hid'.", source:  (0)
+12-19 13:30:49.135  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'interest-cohort'.", source:  (0)
+12-19 13:30:49.135  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'local-fonts'.", source:  (0)
+12-19 13:30:49.135  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'otp-credentials'.", source:  (0)
+12-19 13:30:49.135  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'payment'.", source:  (0)
+12-19 13:30:49.135  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'private-state-token-issuance'.", source:  (0)
+12-19 13:30:49.135  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'serial'.", source:  (0)
+12-19 13:30:49.135  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'shared-storage'.", source:  (0)
+12-19 13:30:49.135  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'shared-storage-select-url'.", source:  (0)
+12-19 13:30:49.135  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'private-state-token-redemption'.", source:  (0)
+12-19 13:30:49.135  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'usb'.", source:  (0)
+12-19 13:30:49.135  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'unload'.", source:  (0)
+12-19 13:30:49.135  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'xr-spatial-tracking'.", source:  (0)
+12-19 13:30:49.135  3200  3200 I chromium: [INFO:CONSOLE(0)] "Document-Policy HTTP header: Unrecognized document policy feature name include-js-call-stacks-in-crash-reports.", source: https://www.instagram.com/p/BcJMfH7BlFi/ (0)
+12-19 13:30:53.141  3200  3200 I chromium: [INFO:CONSOLE(412)] "
+12-19 13:30:53.141  3200  3200 I chromium: %cStop! font-family:helvetica; font-size:20px; font-size:50px; font-weight:bold; color:red; -webkit-text-stroke:1px black;", source: https://static.cdninstagram.com/rsrc.php/v4iMqk4/yr/l/en_US/Vud37bT5LPFG8wh83xpkQ3L4CA9luumEubY7A87Vu4wKOnwodZBgfTo0b2UQoWZnnyiubaGa_J5ji7v3TF8pwEW24qDMWin4vdm2BQqGyHsfeoXV61x5bF-O0.js (412)
+12-19 13:30:53.170  3200  3200 I chromium: [INFO:CONSOLE(412)] "
+12-19 13:30:53.170  3200  3200 I chromium: %cThis is a browser feature intended for developers. If someone told you to copy-paste something here to enable an Instagram feature or "hack" someone's account, it is a scam and will give them access to your Instagram account. font-family:helvetica; font-size:20px; ", source: https://static.cdninstagram.com/rsrc.php/v4iMqk4/yr/l/en_US/Vud37bT5LPFG8wh83xpkQ3L4CA9luumEubY7A87Vu4wKOnwodZBgfTo0b2UQoWZnnyiubaGa_J5ji7v3TF8pwEW24qDMWin4vdm2BQqGyHsfeoXV61x5bF-O0.js (412)
+12-19 13:30:53.170  3200  3200 I chromium: [INFO:CONSOLE(412)] "
+12-19 13:30:53.170  3200  3200 I chromium: %cSee https://www.facebook.com/selfxss for more information. font-family:helvetica; font-size:20px; ", source: https://static.cdninstagram.com/rsrc.php/v4iMqk4/yr/l/en_US/Vud37bT5LPFG8wh83xpkQ3L4CA9luumEubY7A87Vu4wKOnwodZBgfTo0b2UQoWZnnyiubaGa_J5ji7v3TF8pwEW24qDMWin4vdm2BQqGyHsfeoXV61x5bF-O0.js (412)
+12-19 13:30:53.170  3200  3200 I chromium: [INFO:CONSOLE(412)] "
+12-19 13:30:53.170  3200  3200 I chromium: %c ", source: https://static.cdninstagram.com/rsrc.php/v4iMqk4/yr/l/en_US/Vud37bT5LPFG8wh83xpkQ3L4CA9luumEubY7A87Vu4wKOnwodZBgfTo0b2UQoWZnnyiubaGa_J5ji7v3TF8pwEW24qDMWin4vdm2BQqGyHsfeoXV61x5bF-O0.js (412)
+12-19 13:30:53.196  3200  3200 I chromium: [INFO:CONSOLE(456)] "Failed to create WebGPU Context Provider", source: https://static.cdninstagram.com/rsrc.php/v4iMqk4/yr/l/en_US/Vud37bT5LPFG8wh83xpkQ3L4CA9luumEubY7A87Vu4wKOnwodZBgfTo0b2UQoWZnnyiubaGa_J5ji7v3TF8pwEW24qDMWin4vdm2BQqGyHsfeoXV61x5bF-O0.js (456)
+12-19 13:30:56.372  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Feature xr-spatial-tracking's parameters are ignored.", source:  (0)
+12-19 13:30:56.372  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'attribution-reporting'.", source:  (0)
+12-19 13:30:56.373  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'bluetooth'.", source:  (0)
+12-19 13:30:56.373  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'browsing-topics'.", source:  (0)
+12-19 13:30:56.373  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'compute-pressure'.", source:  (0)
+12-19 13:30:56.373  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'hid'.", source:  (0)
+12-19 13:30:56.373  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'interest-cohort'.", source:  (0)
+12-19 13:30:56.373  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'local-fonts'.", source:  (0)
+12-19 13:30:56.373  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'otp-credentials'.", source:  (0)
+12-19 13:30:56.376  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'payment'.", source:  (0)
+12-19 13:30:56.377  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'private-state-token-issuance'.", source:  (0)
+12-19 13:30:56.377  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'serial'.", source:  (0)
+12-19 13:30:56.377  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'shared-storage'.", source:  (0)
+12-19 13:30:56.378  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'shared-storage-select-url'.", source:  (0)
+12-19 13:30:56.378  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'private-state-token-redemption'.", source:  (0)
+12-19 13:30:56.378  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'usb'.", source:  (0)
+12-19 13:30:56.378  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'unload'.", source:  (0)
+12-19 13:30:56.379  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'xr-spatial-tracking'.", source:  (0)
+12-19 13:30:56.380  3200  3200 I chromium: [INFO:CONSOLE(0)] "Document-Policy HTTP header: Unrecognized document policy feature name include-js-call-stacks-in-crash-reports.", source: https://m.facebook.com/unified/login_via/app/?next=https%3A%2F%2Fwww.facebook.com%2Frerendc&wtsid=rdr_08UMla3UVPfTWAYGx&lid=1A8EK3bDZji6lG5uK&lva_id=5620cc16-96b2-4f80-83c4-9519e17509e4&bn=Y29tLmFuZHJvaWQuY2hyb21l&lvafg=0&lvaar=0&tade=Q7fLBQJus7RRMp8Jdq3fwxr4w4R6ww5vAI9sro4qSGFyr%2BJaNu0VjrssWOdFbTAHrvj53bTYbpgmDM%2Be%2Fei%2Bf2mikZ3Mb7P1IYhi2WEQ4RK6LNgeLblKKpfXNE8qhNkOkSVLgruckQ%3D%3D&lva_universal_aaid_exp=1 (0)
+12-19 13:30:57.590  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Feature xr-spatial-tracking's parameters are ignored.", source:  (0)
+12-19 13:30:57.591  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'attribution-reporting'.", source:  (0)
+12-19 13:30:57.591  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'bluetooth'.", source:  (0)
+12-19 13:30:57.591  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'compute-pressure'.", source:  (0)
+12-19 13:30:57.591  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'hid'.", source:  (0)
+12-19 13:30:57.591  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'interest-cohort'.", source:  (0)
+12-19 13:30:57.591  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'local-fonts'.", source:  (0)
+12-19 13:30:57.591  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'otp-credentials'.", source:  (0)
+12-19 13:30:57.591  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'payment'.", source:  (0)
+12-19 13:30:57.591  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'private-state-token-issuance'.", source:  (0)
+12-19 13:30:57.591  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'serial'.", source:  (0)
+12-19 13:30:57.591  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'shared-storage'.", source:  (0)
+12-19 13:30:57.591  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'shared-storage-select-url'.", source:  (0)
+12-19 13:30:57.591  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'private-state-token-redemption'.", source:  (0)
+12-19 13:30:57.591  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'usb'.", source:  (0)
+12-19 13:30:57.591  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Origin trial controlled feature not enabled: 'unload'.", source:  (0)
+12-19 13:30:57.592  3200  3200 I chromium: [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'xr-spatial-tracking'.", source:  (0)
+12-19 13:30:57.592  3200  3200 I chromium: [INFO:CONSOLE(0)] "Document-Policy HTTP header: Unrecognized document policy feature name include-js-call-stacks-in-crash-reports.", source: https://www.fbsbx.com/paid_ads_pixel/iframe/?tag_ids%5B0%5D=AW-1032622309&labels%5B0%5D=6c_qCJOa36MaEOWhsuwD&sub_categories_ints=-5707957657942219787&funnel_id=d1e7fdc4-1723-49c9-8a1e-627115050ca2&caller=bloks&sem_pixel_category=33&is_remarketing&__cci=FQAREiIVABn1mwEC5ALSAvoCJC6KAz5ARkhKTE5QVFhcXmBiZGhqbHJ0eHqAAYIBhAGGAYgBigGMAYwDlAGWA5wBngGgAaQBuAHOAdIB2gLaAd4B4AHiAewC6gHsAe4B8AHyAfQB%2FgGAAoYClgKaAqACBIIDBgr4AgwOEBIWGBweICImKCosMDI2ODo8sgJCROoCZm5wdr4CfJoDjgGQAZQDwgKSAZYBmAGaAYQD5gKiAcgCugKoAawBrgGwAbIBtAHOAroBvgHWAsABwgHKAsYByAHKAcwBzALQAdQB2AHoAoYD1ALyAvAC5AH8AugB%2BAH6AeAC%2FAGKAsYCjAKOApAC2AKcA5gCogIYDEZhY2Vib29rSG9zdBgBbRgXWFdlYkxpdGVMb2dpbkNvbnRyb2xsZXIA.AasH2SRAhRVhQHFe5JnMoH7vw-KXOOm9Lvz3t21C5SAsEk9u (0)
+12-19 13:30:58.787  3200  3200 I chromium: [INFO:CONSOLE(74)] "Uncaught TypeError: Cannot read properties of undefined (reading 'getElementsByTagName')", source: https://z-m-static.xx.fbcdn.net/rsrc.php/v4iczx4/yG/l/en_US-j/QI5yQAIDeSc.js (74)
+12-19 13:31:12.134  2997  3220 E cr_CronetUrlRequestContext: 	at org.chromium.net.impl.r.run(PG:5)
+12-19 13:31:43.522  3200  3200 D SnowFoodRadar: TOUR_SEARCH PASS (:1)
+12-19 13:31:46.793  3200  3200 D SnowFoodRadar: TOUR_FAVORITE PASS (:1)
+12-19 13:31:49.455  3200  3200 D SnowFoodRadar: TOUR_CATALOG PASS (:1)
+12-19 13:31:54.494  3200  3200 D SnowFoodRadar: TOUR_DETAIL PASS (:1)
+12-19 13:31:57.527  3200  3200 D SnowFoodRadar: TOUR_VISIT PASS (:1)
+12-19 13:32:06.822  3200  3200 D SnowFoodRadar: CUSTOM_TOUR PASS (:1)
+12-19 13:32:13.104  3200  3200 D SnowFoodRadar: MATCH_SETTING PASS (:1)
+12-19 13:32:20.215   501   929 I ActivityManager: Killing 3316:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a190i0 (adj 0): isolated not needed
+12-19 13:32:21.731   501   528 I ActivityManager: Start proc 6831:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i1 for  {com.snowmastered.foodradar/org.chromium.content.app.SandboxedProcessService0:0}
+12-19 13:32:21.776  6831  6831 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-19 13:32:30.831  6790  6790 D SnowFoodRadar: Expected value to be of type number, but found null instead. (blob:https://appassets.androidplatform.net/bae49aad-097c-442a-8121-0084a36341c2:1)
+12-19 13:32:30.832  6790  6790 D SnowFoodRadar: Expected value to be of type number, but found null instead. (blob:https://appassets.androidplatform.net/bae49aad-097c-442a-8121-0084a36341c2:1)
+12-19 13:32:30.833  6790  6790 D SnowFoodRadar: Expected value to be of type number, but found null instead. (blob:https://appassets.androidplatform.net/bae49aad-097c-442a-8121-0084a36341c2:1)
+12-19 13:32:33.136  6790  6790 D SnowFoodRadar: SECRET_SELFTEST PASS (:1)
+12-19 13:33:12.936   501   515 I ActivityManager: Killing 6831:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a190i1 (adj 0): isolated not needed
+12-19 13:33:14.268   501  2081 I ActivityManager: Start proc 7120:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i2 for  {com.snowmastered.foodradar/org.chromium.content.app.SandboxedProcessService0:0}
+12-19 13:33:14.297  7120  7120 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-19 13:33:14.308  7093  7126 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+12-19 13:33:14.308  7093  7125 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.snowmastered.foodradar/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-19 13:33:14.309  7093  7125 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-19 13:33:21.653  7093  7093 D SnowFoodRadar: Expected value to be of type number, but found null instead. (blob:https://appassets.androidplatform.net/aa95ca0e-01fe-418c-aac0-9cd2e5e41aed:1)
+12-19 13:33:21.653  7093  7093 D SnowFoodRadar: Expected value to be of type number, but found null instead. (blob:https://appassets.androidplatform.net/aa95ca0e-01fe-418c-aac0-9cd2e5e41aed:1)
+12-19 13:33:21.653  7093  7093 D SnowFoodRadar: Expected value to be of type number, but found null instead. (blob:https://appassets.androidplatform.net/aa95ca0e-01fe-418c-aac0-9cd2e5e41aed:1)
