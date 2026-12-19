@@ -7,6 +7,8 @@ PKG=com.snowmastered.foodradar
 APK="${1:-app-debug.apk}"
 OUT=device-results
 mkdir -p "$OUT"
+# Capture crash and WebView diagnostics even if a gate exits before the report.
+trap 'adb logcat -d > "$OUT/logcat-full.txt" 2>/dev/null || true' EXIT
 
 adb wait-for-device
 adb shell settings put global window_animation_scale 0
@@ -131,10 +133,21 @@ adb emu geo fix -77.0364 38.8951 || true
 adb shell am force-stop "$PKG" || exit 1
 adb shell run-as "$PKG" cp files/data/snowfood.json files/data/snowfood.bak1.json || exit 1
 data > "$OUT/before-recovery.json"
+adb shell run-as "$PKG" cat files/data/snowfood.bak1.json > "$OUT/recovery-backup.json" || exit 1
+cmp "$OUT/before-recovery.json" "$OUT/recovery-backup.json" || exit 1
+expected_sources=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert len(d["places"])>0; print(len(d["sources"]))' "$OUT/before-recovery.json") || exit 1
 adb shell "run-as $PKG sh -c 'echo {} > files/data/snowfood.json'" || exit 1
 adb shell am start -W -n "$PKG/.MainActivity" || exit 1
-sleep 8
-ui "SnowApp.onPause()" 3
+# Explicit acknowledgement from the reinitialized WebView, not a fixed
+# sleep. The source count must be recovered in memory as well as on disk.
+ui "SnowApp.onPause(); console.log('MAP_RECOVERY_READY '+(JSON.parse(SnowApp.debug.summary()).length===$expected_sources?'PASS':'FAIL'))" 1
+for n in $(seq 1 60); do
+  adb logcat -d > "$OUT/recovery-log.txt"
+  if grep -Eq 'MAP_RECOVERY_READY (PASS|FAIL)' "$OUT/recovery-log.txt"; then break; fi
+  sleep 2
+done
+grep -oE 'MAP_RECOVERY_READY (PASS|FAIL)' "$OUT/recovery-log.txt" | tail -1 | tee "$OUT/recovery-test.txt"
+grep -qx 'MAP_RECOVERY_READY PASS' "$OUT/recovery-test.txt" || exit 1
 data > "$OUT/data.json"
 python3 - "$OUT/before-recovery.json" "$OUT/data.json" <<'PY'
 import json,sys

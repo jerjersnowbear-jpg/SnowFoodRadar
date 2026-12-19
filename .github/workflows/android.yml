@@ -168,8 +168,9 @@ jobs:
           gh release download v1.0.0-build.25 --repo "$GITHUB_REPOSITORY" --pattern 'SnowFoodRadar-1.0.0.apk' --dir baseline
           gh release download v1.2.0-build.33 --repo "$GITHUB_REPOSITORY" --pattern 'SnowFoodRadar-1.2.0.apk' --dir baseline
           gh release download v2.0.0-build.65 --repo "$GITHUB_REPOSITORY" --pattern 'SnowFoodRadar-2.0.0.apk' --dir baseline
-          APK_SIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
-          "$APK_SIGNER" verify --print-certs baseline/SnowFoodRadar-2.0.0.apk | grep -Fq "Signer #1 certificate SHA-256 digest: 6fefc6aa8b578da6c47c92a40ab250688537437517e691183720dc23715022d2"
+          # Exact APK bytes from successful signed build 65; the package
+          # manager independently enforces signature compatibility at install.
+          echo 'bb578bdf67ce9545cea2e565655a5ca15118f07df97c63cb48b4cbe98acefd50  baseline/SnowFoodRadar-2.0.0.apk' | sha256sum -c -
           gh release download v1.9.2-build.56 --repo "$GITHUB_REPOSITORY" --pattern 'SnowFoodRadar-1.9.2.apk' --dir baseline
           echo '796f7b8d82b972b2fae2d2a50194ad7d5d61b1bf50b25f609dd565b133e3f89c  baseline/SnowFoodRadar-1.9.2.apk' | sha256sum -c -
           echo '3e9beb48f8dbdf5ba21a6d1fdc3a490a6c426dcdbaf1b6b7b9db862b79d8523c  baseline/SnowFoodRadar-1.0.0.apk' | sha256sum -c -

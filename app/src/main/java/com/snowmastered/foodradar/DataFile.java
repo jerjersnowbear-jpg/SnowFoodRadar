@@ -26,10 +26,21 @@ final class DataFile {
     }
 
     static synchronized String load(Context c) {
-        File[] order = { main(c), backup(c, 1), backup(c, 2), backup(c, 3) };
-        for (File f : order) {
-            String s = readValid(f);
-            if (s != null) return s;
+        File primary = main(c);
+        String current = readValid(primary);
+        if (current != null) return current;
+        for (int i = 1; i <= 3; i++) {
+            String recovered = readValid(backup(c, i));
+            if (recovered == null) continue;
+            // Restore the validated snapshot atomically before exposing it to
+            // the WebView. Leave all backups intact if the write fails.
+            try {
+                write(primary, recovered);
+                android.util.Log.i("FoodRadar", "Recovered saved map from backup " + i);
+            } catch (Exception e) {
+                android.util.Log.e("FoodRadar", "Restored map in memory; primary repair failed", e);
+            }
+            return recovered;
         }
         return "";
     }
