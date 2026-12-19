@@ -9,7 +9,7 @@ import { CITIES, cityLabel } from '../data/cities.js';
 import { emojiFor } from '../data/food.js';
 import { matchMode, hasFullAddress, allowAutomatic } from './policy.js';
 import { geographicConflict, addressRegion, repairPatch } from './geography.js';
-import { readEvidence, combineAiEvidence, localMatches, mappedLocal, mergeCandidates, uniqueAddressHint, rememberCorrection } from './recognition.js';
+import { readEvidence, combineAiEvidence, localMatches, mappedLocal, mergeCandidates, uniqueAddressHint, rememberCorrection, wordmarkEvidence } from './recognition.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -172,34 +172,44 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, catalo
     const initial = analyzeText({caption:meta.caption||source.caption,sharedText:source.sharedText,hint:source.hint,location:meta.location||source.location,pageText:meta.pageText});
     const fast = !source.mediaToken && !(hasAiKey()&&store.settings.useAi) && initial.places.length===1 && hasFullAddress(initial.places[0].address) && initial.places[0].confidence>=0.7 && !initial.recipe;
 
-    // 3. Cover image: keep a local copy (social CDN links expire) and read its text.
+    // 3. Read up to three distinct, public cover URLs supplied by the exact post.
+    // A valid image is retained even if OCR finds nothing; another cover may contain a sign.
     let coverB64 = null;
     let coverMime = 'image/jpeg';
-    if (meta.thumb && native.available) {
-      const r = await native.http({ url: meta.thumb, as: 'base64', maxBytes: 2500000, timeoutMs: 15000, headers: { 'User-Agent': BROWSER_UA } });
-      if (r && r.ok && r.body && !r.truncated) {
-        coverB64 = r.body;
-        const ct = String(r.contentType || '').split(';')[0].trim().toLowerCase();
-        if (/^image\/(jpeg|png|webp|heic|heif)$/.test(ct)) coverMime = ct;
-        const saved = await native.saveThumb(source.id, coverB64);
-        if (saved && saved.ok) store.updateSource(source.id, { thumb: saved.url });
+    let ocr = source.ocr || '';
+    let transcript = source.transcript || '';
+    const useAi = hasAiKey() && store.settings.useAi;
+    const coverUrls = [...new Set([meta.thumb, ...(meta.thumbAlternates || [])]
+      .filter(u => typeof u === 'string' && /^https:\/\//i.test(u)))].slice(0, 3);
+    if (native.available) {
+      for (const url of coverUrls) {
+        try {
+          const r = await native.http({ url, as: 'base64', maxBytes: 2500000, timeoutMs: 15000, headers: { 'User-Agent': BROWSER_UA } });
+          const ct = String(r?.contentType || '').split(';')[0].trim().toLowerCase();
+          if (!r?.ok || !r.body || r.truncated || (ct && !/^image\/(jpeg|png|webp|heic|heif|gif|avif|bmp)$/.test(ct) && ct !== 'application/octet-stream')) continue;
+          if (!coverB64) {
+            coverB64 = r.body;
+            if (/^image\/(jpeg|png|webp|heic|heif)$/.test(ct)) coverMime = ct;
+            const saved = await native.saveThumb(source.id, coverB64);
+            if (saved?.ok) store.updateSource(source.id, { thumb: saved.url });
+          }
+          if (fast) break;
+          step(source, 'Reading text on the cover');
+          const o = await native.ocrImage(r.body);
+          if (o?.ok && o.text?.trim()) {
+            ocr += (ocr ? '\n' : '') + o.text;
+            // A complete name clue is enough; avoid downloading extra images.
+            if (readEvidence({caption:meta.caption,ocr,location:meta.location}).places.length) break;
+          } else if (o?.error) notes.push(o.error);
+        } catch (e) { notes.push('Could not read a public cover image'); }
       }
+      if (coverUrls.length && !coverB64) notes.push('Public thumbnail unavailable; attach a screenshot or video for recognition');
     }
     if (source.mediaToken && native.available && !store.source(source.id).thumb) {
       const t = await native.mediaThumb(source.mediaToken);
       if (t && t.ok) store.updateSource(source.id, { thumb: t.url });
     }
-
-    let ocr = source.ocr || '';
-    let transcript = source.transcript || '';
-    const useAi = hasAiKey() && store.settings.useAi;
     if (!fast && native.available) {
-      if (coverB64) {
-        step(source, 'Reading text on the cover');
-        const o = await native.ocrImage(coverB64);
-        if (o && o.ok && o.text) ocr += (ocr ? '\n' : '') + o.text;
-        else if (o && o.error) notes.push(o.error);
-      }
       if (source.mediaToken && !useAi) {
         step(source, 'Reading signs in the video');
         const o = await native.ocrMedia(source.mediaToken);
@@ -248,6 +258,9 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, catalo
     if (fresh.mediaToken) { native.releaseMedia(fresh.mediaToken); store.updateSource(source.id, { mediaToken: null }); }
 
     const recipe = !!analysis.recipe || !!free.recipe;
+    if (!recipe && !analysis.places.length && ctx.ocr && store.settings.placeSearch!=='off') {
+      try { analysis=wordmarkEvidence(ctx,analysis,store,await catalog()); } catch (_) { /* offline catalog optional */ }
+    }
     // A single explicit address is useful even when the name reader found no
     // usable name. Do not turn recipes or unrelated text into restaurant pins.
     const addresses = [...new Set((free.addresses || []).map(a => a.trim()).filter(Boolean))];
@@ -259,7 +272,7 @@ export function createIngest({ store, geo, ai, native, userLoc, hasAiKey, catalo
       }
     }
     const storedAnalysis = {
-      by, summary: analysis.summary || '', isFood: analysis.isFood, recipe, engine:'2.0', signals:{caption:!!ctx.caption,screen:!!ctx.ocr,voiceover:!!ctx.transcript,locationTag:!!ctx.location}, cuisine: analysis.cuisine, dishes: analysis.dishes || [],
+      by, summary: analysis.summary || '', isFood: analysis.isFood, recipe, engine:'2.1', signals:{caption:!!ctx.caption,screen:!!ctx.ocr,voiceover:!!ctx.transcript,locationTag:!!ctx.location}, cuisine: analysis.cuisine, dishes: analysis.dishes || [],
       city: analysis.city ? cityLabel(analysis.city) : '',
       places: analysis.places.map(stripRefs),
     };

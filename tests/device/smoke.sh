@@ -7,6 +7,8 @@ PKG=com.snowmastered.foodradar
 APK="${1:-app-debug.apk}"
 OUT=device-results
 mkdir -p "$OUT"
+# Capture crash and WebView diagnostics even if a gate exits before the report.
+trap 'adb logcat -d > "$OUT/logcat-full.txt" 2>/dev/null || true' EXIT
 
 adb wait-for-device
 adb shell settings put global window_animation_scale 0
@@ -23,6 +25,19 @@ data() { adb shell run-as "$PKG" cat files/data/snowfood.json 2>/dev/null; }
 adb shell am start -W -n "$PKG/.MainActivity"
 sleep 15
 shot 01-launch
+
+# Deterministic first-use OCR test on a fresh emulator. It calls the same Java
+# image reader and recognition parser used for shared covers, using an original
+# locally generated image. It never depends on a social media CDN or download.
+ui "const c=document.createElement('canvas');c.width=1400;c.height=380;const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.fillStyle='black';g.font='bold 58px sans-serif';g.fillText('Restaurant: Blue Moon Kitchen',35,120);g.font='44px sans-serif';g.fillText('123 Main Street, Richmond, VA 23219',35,235);SnowApp.debug.readOcrImage(c.toDataURL('image/png').split(',')[1]).then(({ocr:o,analysis:a})=>{console.log('OCR_BUNDLED '+(o.ok&&a.places.some(p=>p.name.toLowerCase().includes('blue moon kitchen'))?'PASS':'FAIL')+' '+JSON.stringify(o));}).catch(e=>console.log('OCR_BUNDLED FAIL '+e))" 2
+for n in $(seq 1 30); do
+  adb logcat -d > "$OUT/ocr-log.txt"
+  if grep -Eq 'OCR_BUNDLED (PASS|FAIL)' "$OUT/ocr-log.txt"; then break; fi
+  sleep 2
+done
+grep -oE 'OCR_BUNDLED (PASS|FAIL)' "$OUT/ocr-log.txt" | tail -1 | tee "$OUT/ocr-test.txt"
+grep -qx 'OCR_BUNDLED PASS' "$OUT/ocr-test.txt" || exit 1
+rm -f "$OUT/ocr-log.txt"
 
 # Share each link exactly like Android's Share sheet would.
 grep -vE '^\s*(#|$)' tests/device/links.txt | while read -r expect url; do
@@ -118,10 +133,21 @@ adb emu geo fix -77.0364 38.8951 || true
 adb shell am force-stop "$PKG" || exit 1
 adb shell run-as "$PKG" cp files/data/snowfood.json files/data/snowfood.bak1.json || exit 1
 data > "$OUT/before-recovery.json"
+adb shell run-as "$PKG" cat files/data/snowfood.bak1.json > "$OUT/recovery-backup.json" || exit 1
+cmp "$OUT/before-recovery.json" "$OUT/recovery-backup.json" || exit 1
+expected_sources=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert len(d["places"])>0; print(len(d["sources"]))' "$OUT/before-recovery.json") || exit 1
 adb shell "run-as $PKG sh -c 'echo {} > files/data/snowfood.json'" || exit 1
 adb shell am start -W -n "$PKG/.MainActivity" || exit 1
-sleep 8
-ui "SnowApp.onPause()" 3
+# Explicit acknowledgement from the reinitialized WebView, not a fixed
+# sleep. The source count must be recovered in memory as well as on disk.
+ui "SnowApp.onPause(); console.log('MAP_RECOVERY_READY '+(JSON.parse(SnowApp.debug.summary()).length===$expected_sources?'PASS':'FAIL'))" 1
+for n in $(seq 1 60); do
+  adb logcat -d > "$OUT/recovery-log.txt"
+  if grep -Eq 'MAP_RECOVERY_READY (PASS|FAIL)' "$OUT/recovery-log.txt"; then break; fi
+  sleep 2
+done
+grep -oE 'MAP_RECOVERY_READY (PASS|FAIL)' "$OUT/recovery-log.txt" | tail -1 | tee "$OUT/recovery-test.txt"
+grep -qx 'MAP_RECOVERY_READY PASS' "$OUT/recovery-test.txt" || exit 1
 data > "$OUT/data.json"
 python3 - "$OUT/before-recovery.json" "$OUT/data.json" <<'PY'
 import json,sys

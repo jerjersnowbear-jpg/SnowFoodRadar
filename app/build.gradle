@@ -10,7 +10,7 @@ android {
         targetSdk 36
         // Use a monotonically increasing CI run number for every distributed build.
         versionCode (1000 + (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger())
-        versionName '2.0.0'
+        versionName '2.1.0'
     }
 
     // Release builds are signed only with your private key, which CI decodes from
@@ -49,9 +49,14 @@ android {
 }
 
 dependencies {
+    // Cars and ML Kit carry different Kotlin transitive versions; align the
+    // stdlib / jdk7 / jdk8 modules to prevent duplicate packaged classes.
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+    implementation 'androidx.car.app:app:1.7.0'
+    implementation 'androidx.car.app:app-projected:1.7.0'
     implementation 'net.java.dev.jna:jna:5.18.1@aar'
     implementation 'com.alphacephei:vosk-android:0.3.75@aar'
     // On-device text recognition for screenshots and video frames (no account or key).
-    // Play-services variant: the model is installed by Google Play, keeping the APK small.
-    implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'
+    // Bundled Latin model: ready on fresh sideloads and offline, no optional module download.
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
 }

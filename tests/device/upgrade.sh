@@ -48,8 +48,11 @@ adb uninstall "$PKG"
 adb install -g baseline/SnowFoodRadar-1.9.2.apk
 launch
 snapshot current-before
+adb install -r baseline/SnowFoodRadar-2.0.0.apk
+snapshot current-intermediate
+python3 tests/device/upgrade_identity.py compare upgrade-results/current-before.json upgrade-results/current-intermediate.json 1
 adb install -r "$CANDIDATE"
 snapshot current-after
 python3 tests/device/upgrade_identity.py compare upgrade-results/current-before.json upgrade-results/current-after.json 1
 launch
-echo "PASS: current public 1.9.2 -> candidate signed in-place update."
+echo "PASS: 1.9.2 -> public 2.0.0 -> candidate signed in-place update."

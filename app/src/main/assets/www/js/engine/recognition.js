@@ -125,7 +125,7 @@ export function parseRestaurantPack(raw) {
       region,country:clean(a.country||p.country,40),
       phones:(Array.isArray(p.phones)?p.phones:[]).slice(0,4).map(x=>clean(x,40)),
       websites:(Array.isArray(p.websites)?p.websites:[]).slice(0,4).map(x=>clean(x,250)),
-      catalogId:clean(p.id,100)},'regional data pack');
+      catalogId:clean(p.id,100),dataSource:clean(p.dataSource||input?.metadata?.source,160),dataRelease:clean(p.dataRelease||input?.metadata?.release,80)},'regional data pack');
     const key=[normName(r.name),normName(r.address),r.lat.toFixed(4),r.lng.toFixed(4)].join('|');
     if(!seen.has(key)){seen.add(key);out.push(r);}
   }
@@ -151,26 +151,89 @@ export function createTourRecognitionCatalog(fetcher=globalThis.fetch) {
     return tourCache;
   };
 }
+// The two comparatively large, immutable catalog arrays are indexed once per
+// import. Saved restaurants are small and re-indexed so corrections take effect.
+const indexes=new WeakMap();
+const phoneKey=x=>String(x||'').replace(/\D/g,'').slice(-10);
+function catalogIndex(rows,cache=true) {
+  if(cache&&indexes.has(rows))return indexes.get(rows);
+  const byName=new Map(),byPhone=new Map();
+  const push=(m,k,p)=>{if(!k)return;let a=m.get(k);if(!a)m.set(k,a=[]);a.push(p);};
+  for(const p0 of rows){
+    if(!p0?.name)continue;
+    const p=p0.provider?p0:record(p0,'regional data pack');
+    for(const n of new Set([p.name,...(p.recognitionAliases||[])].map(normName)))push(byName,n,p);
+    for(const n of new Set((p.phones||[]).map(phoneKey)))if(n.length===10)push(byPhone,n,p);
+  }
+  const index={byName,byPhone};
+  if(cache)indexes.set(rows,index);
+  return index;
+}
+function indexesFor(store,tourRows){
+  return [catalogIndex(store.db.places.filter(confirmed).map(p=>record(p,'your confirmed restaurants')),false),
+    catalogIndex(store.settings.recognitionPack||[]),catalogIndex(tourRows)];
+}
+const genericSign=new Set(['restaurant','food','menu','order','open','pizza','coffee','bar','grill','kitchen','cafe','welcome','special','fresh','delicious','best','the','house','and']);
+// Exact OCR wordmarks on otherwise unrecognised covers, with independent city
+// or branch-phone evidence. This is text recognition, not image classification.
+export function wordmarkEvidence(ctx,analysis,store,tourRows=[]) {
+  if(analysis.recipe||analysis.places.length||!ctx.ocr)return analysis;
+  const idx=indexesFor(store,tourRows),clues=identityClues([ctx.ocr,ctx.caption,ctx.location,ctx.sharedText].join(' '));
+  const lines=[...new Set(String(ctx.ocr).split(/\r?\n/).map(normName))].filter(n=>{
+    const w=n.split(' ');return n.length>=6&&w.length>=2&&w.length<=8&&w.some(t=>t.length>=3&&!genericSign.has(t)&&!/\d/.test(t));
+  }).slice(0,80);
+  const found=[];
+  for(const key of lines){
+    const rows=[...new Set(idx.flatMap(i=>i.byName.get(key)||[]))];
+    const matches=rows.filter(p=>{
+      const city=analysis.city;
+      const phone=(p.phones||[]).some(x=>clues.phones.includes(phoneKey(x)));
+      return (cityAgrees({},p,{cityRef:city})||phone)&&!geographicConflict({},p,{cityRef:city});
+    });
+    if(!matches.length)continue;
+    const representative=matches[0],city=analysis.city;
+    found.push({name:representative.name,city:city?.name||'',region:city?.region||'',country:city?.country||'',
+      cityRef:city||null,address:'',confidence:0.76,evidence:'Exact text on a sign matched a local listing',
+      evidenceSources:['on-screen text','local wordmark index']});
+  }
+  if(!found.length)return analysis;
+  return {...analysis,isFood:Math.max(analysis.isFood||0,0.5),places:found.slice(0,6)};
+}
 export function localMatches(want,ctx,store,tourRows=[]) {
-  const rows=[...store.db.places.filter(confirmed).map(p=>record(p,'your confirmed restaurants')),
-    ...(store.settings.recognitionPack||[]),...tourRows];
   const clues=identityClues(ctx.text), candidates=[];
   const name=normName(want.name);
   if(!name)return candidates;
-  for(const p0 of rows) {
-    const p=p0.provider?p0:record(p0,'regional data pack');
+  const idx=indexesFor(store,tourRows);
+  const rows=new Set(idx.flatMap(i=>[...(i.byName.get(name)||[]),...clues.phones.flatMap(n=>i.byPhone.get(n)||[])]));
+  for(const p of rows) {
     const exact=name===normName(p.name)||(p.recognitionAliases||[]).some(a=>normName(a)===name);
     const address=!!want.address&&addressMatches(want.address,p)&&(!addressRegion(want.address)||cityAgrees(want,p,ctx))&&!geographicConflict(want,p,ctx);
     const city=cityAgrees(want,p,ctx);
-    const contact=(p.phones||[]).some(x=>clues.phones.includes(x.replace(/\D/g,'').slice(-10)))||
-      (p.websites||[]).some(x=>identityClues(/^https?:|^www\./i.test(x)?x:'https://'+x).domains.some(d=>clues.domains.includes(d)));
-    // A name alone may describe a nationwide chain. Require location/contact evidence.
-    if((!exact&&!contact)||!(address||city||contact)||geographicConflict(want,p,ctx))continue;
+    const phone=(p.phones||[]).some(x=>clues.phones.includes(phoneKey(x)));
+    // Chain-wide websites never prove a particular branch, even if the phone's
+    // current location happens to be close. Require city/address or phone.
+    const website=(p.websites||[]).some(x=>identityClues(/^https?:|^www\./i.test(x)?x:'https://'+x).domains.some(d=>clues.domains.includes(d)));
+    if((!exact&&!phone)||!(address||city||phone)||geographicConflict(want,p,ctx))continue;
     const score=scoreCandidate({...want,name:exact?p.name:want.name},p,ctx);
     if(!exact&&score.sim<0.68)continue;
-    candidates.push({place:p,sim:exact?1:score.sim,score:Math.min(1,score.score+(contact?0.12:0)),raw:score.raw+(contact?0.12:0),reasons:[...score.reasons,p.provider,...(contact?['contact matches']:[])],exactAddress:address});
+    const bonus=phone?0.12:(website?0.03:0);
+    candidates.push({place:p,sim:exact?1:score.sim,score:Math.min(1,score.score+bonus),raw:score.raw+bonus,
+      reasons:[...score.reasons,p.provider,...(phone?['phone matches']:website?['website corroborates name']:[])],exactAddress:address});
   }
   return mergeCandidates([],candidates).sort((a,b)=>b.raw-a.raw).slice(0,12);
+}
+// Merge imports without silently throwing away an earlier regional extract.
+// Keep the existing 50,000-row bound so map storage/backup remains manageable.
+export function mergeRestaurantPacks(previous,added){
+  const rows=new Map();
+  for(const p of [...previous,...added]){
+    const k=[normName(p.name),normName(p.address),p.lat?.toFixed(4),p.lng?.toFixed(4)].join('|');
+    const old=rows.get(k);
+    rows.set(k,old?{...old,...p,phones:[...new Set([...(old.phones||[]),...(p.phones||[])])].slice(0,4),
+      websites:[...new Set([...(old.websites||[]),...(p.websites||[])])].slice(0,4)}:p);
+    if(rows.size>50000)throw Error('Combined local packs exceed 50,000 records. Remove old data or import a smaller region.');
+  }
+  return [...rows.values()];
 }
 export function mergeCandidates(remote,local) {
   const out=[];

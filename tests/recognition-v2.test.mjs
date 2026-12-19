@@ -70,3 +70,30 @@ test('attached media pipeline reads audio locally and can resolve its name',asyn
  await new Promise((resolve,reject)=>{const until=Date.now()+2000;const t=setInterval(()=>{if(!ingest.busy){clearInterval(t);resolve();}else if(Date.now()>until){clearInterval(t);reject(Error('timed out'));}},5);});
  assert.equal(store.db.sources[0].analysis.signals.voiceover,true);assert.equal(store.db.places[0].name,'Tacos El Rey');store.flush();
 });
+
+test('generic caption can recover from an expired preview using alternate public cover OCR',async()=>{
+ const link='https://www.tiktok.com/@fixture/video/7312345678901234567';
+ const urls=['https://cdn.example/expired.jpg','https://cdn.example/blank.jpg','https://cdn.example/sign.jpg'];
+ const calls=[],caption='This was amazing! #foodreview #richmondva';
+ let saved='';
+ const native={available:true,loadData:()=>saved,saveData:v=>(saved=v,true),haptic(){},releaseMedia(){},
+  http:async req=>{
+   if(req.url.includes('/oembed?'))return {ok:true,body:JSON.stringify({title:caption,thumbnail_url:urls[0]})};
+   if(req.url===link)return {ok:true,body:'<meta property="og:image" content="'+urls[2]+'"><script>{"cover":"'+urls[1]+'","desc":"'+caption+'"}</script>'};
+   calls.push(req.url);
+   return req.url===urls[0]?{ok:false,status:403}:{ok:true,body:req.url===urls[1]?'blank':'sign',contentType:'image/jpeg'};
+  },saveThumb:async()=>({ok:true,url:'https://appassets.androidplatform.net/local/thumbs/test.jpg'}),
+  ocrImage:async b=>({ok:true,text:b==='sign'?'Restaurant: Blue Moon Kitchen\nAddress: 123 Main Street, Richmond, VA 23219':''})
+ };
+ const p={name:'Blue Moon Kitchen',address:'123 Main Street, Richmond, VA 23219',lat:37.54,lng:-77.44,city:'Richmond',region:'VA',country:'US',isFood:true,kind:'amenity:restaurant'};
+ const store=createStore(native);store.load();
+ const geo={findAddress:async()=>p,findRestaurant:async()=>[{place:p,score:.98,raw:.98,sim:1,reasons:['fixture']} ]};
+ const ingest=createIngest({store,geo,ai:{},native,userLoc:()=>null,hasAiKey:()=>false});
+ await ingest.handleShare({text:link});
+ await new Promise((resolve,reject)=>{const until=Date.now()+2000;const t=setInterval(()=>{if(!ingest.busy){clearInterval(t);resolve();}else if(Date.now()>until){clearInterval(t);reject(Error('timed out'));}},5);});
+ assert.deepEqual(calls,urls);
+ assert.equal(store.db.sources[0].analysis.signals.screen,true);
+ assert.equal(store.db.sources[0].status,'pinned',JSON.stringify(store.db.sources[0]));
+ assert.equal(store.db.places[0].name,p.name);
+ store.flush();
+});
