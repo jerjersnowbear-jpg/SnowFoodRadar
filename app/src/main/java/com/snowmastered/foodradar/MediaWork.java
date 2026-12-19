@@ -12,8 +12,6 @@ import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.util.Base64OutputStream;
 
-import com.google.android.gms.common.moduleinstall.ModuleInstall;
-import com.google.android.gms.common.moduleinstall.ModuleInstallRequest;
 import com.google.android.gms.tasks.Tasks;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.Text;
@@ -157,44 +155,20 @@ final class MediaWork {
     }
 
     static String ocrBitmap(Bitmap bmp) throws Exception {
-        // On a sideloaded install, Google Play services fetches the text reader the first time it is
-        // used and answers "waiting for the module to be downloaded" until it arrives. Wait for it.
-        long until = System.currentTimeMillis() + 45_000;
-        while (true) {
-            try {
-                Text t = Tasks.await(ocr().process(InputImage.fromBitmap(bmp, 0)), 20, TimeUnit.SECONDS);
-                return t == null ? "" : t.getText();
-            } catch (Exception e) {
-                if (!moduleDownloading(e) || System.currentTimeMillis() > until) throw e;
-                Thread.sleep(3000);
-            }
-        }
+        // Bundled model: no Google Play Services module download required.
+        Text t = Tasks.await(ocr().process(InputImage.fromBitmap(bmp, 0)), 20, TimeUnit.SECONDS);
+        return t == null ? "" : t.getText();
     }
 
-    private static boolean moduleDownloading(Throwable e) {
-        for (Throwable x = e; x != null; x = x.getCause()) {
-            String m = String.valueOf(x.getMessage()).toLowerCase(Locale.US);
-            if (m.contains("optional module") || m.contains("to be downloaded")) return true;
-        }
-        return false;
-    }
-
-    /** Ask for the text reader at startup so it is downloaded before the first share needs it. */
+    /** Warm up the bundled reader without requiring a network connection. */
     static void warmUpOcr(Context c) {
-        try {
-            // The official way to request an on-demand Play services module right away.
-            ModuleInstall.getClient(c.getApplicationContext())
-                    .installModules(ModuleInstallRequest.newBuilder().addApi(ocr()).build());
-        } catch (Throwable ignored) {
-            // Older Play services: the first real read triggers the download instead.
-        }
         new Thread(() -> {
             Bitmap b = null;
             try {
                 b = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
                 Tasks.await(ocr().process(InputImage.fromBitmap(b, 0)), 20, TimeUnit.SECONDS);
             } catch (Throwable ignored) {
-                // Not ready yet; the first real read waits for it.
+                // A real image read will retry initialization.
             } finally { if (b != null) b.recycle(); }
         }, "ocr-warmup").start();
     }
