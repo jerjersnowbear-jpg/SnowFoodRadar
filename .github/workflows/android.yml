@@ -2,7 +2,7 @@ name: Build SnowFood Radar APK
 
 on:
   push:
-    branches: [main, feature/recognition-engine-2]
+    branches: [main, feature/recognition-offline-ocr]
   workflow_dispatch:
 
 concurrency:

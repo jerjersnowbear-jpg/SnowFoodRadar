@@ -24,6 +24,19 @@ adb shell am start -W -n "$PKG/.MainActivity"
 sleep 15
 shot 01-launch
 
+# Deterministic first-use OCR test on a fresh emulator. It calls the same Java
+# image reader and recognition parser used for shared covers, using an original
+# locally generated image. It never depends on a social media CDN or download.
+ui "const c=document.createElement('canvas');c.width=1400;c.height=380;const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.fillStyle='black';g.font='bold 58px sans-serif';g.fillText('Restaurant: Blue Moon Kitchen',35,120);g.font='44px sans-serif';g.fillText('123 Main Street, Richmond, VA 23219',35,235);Promise.all([import('./js/bridge.js'),import('./js/engine/recognition.js')]).then(async ([{native},{readEvidence}])=>{const o=await native.ocrImage(c.toDataURL('image/png').split(',')[1]);const a=readEvidence({ocr:o.text||''});console.log('OCR_BUNDLED '+(o.ok&&a.places.some(p=>p.name.toLowerCase().includes('blue moon kitchen'))?'PASS':'FAIL')+' '+JSON.stringify(o));}).catch(e=>console.log('OCR_BUNDLED FAIL '+e))" 2
+for n in $(seq 1 30); do
+  adb logcat -d > "$OUT/ocr-log.txt"
+  if grep -Eq 'OCR_BUNDLED (PASS|FAIL)' "$OUT/ocr-log.txt"; then break; fi
+  sleep 2
+done
+grep -oE 'OCR_BUNDLED (PASS|FAIL)' "$OUT/ocr-log.txt" | tail -1 | tee "$OUT/ocr-test.txt"
+grep -qx 'OCR_BUNDLED PASS' "$OUT/ocr-test.txt" || exit 1
+rm -f "$OUT/ocr-log.txt"
+
 # Share each link exactly like Android's Share sheet would.
 grep -vE '^\s*(#|$)' tests/device/links.txt | while read -r expect url; do
   echo "Sharing $url (expect $expect)"
